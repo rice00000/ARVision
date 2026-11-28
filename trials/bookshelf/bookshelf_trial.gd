@@ -33,16 +33,14 @@ var _chosen: Array = []
 
 
 func _setup(round_condition: TrialCondition) -> void:
-	var head := App.head().global_position
 	var table := App.reality.work_surface()
-	var toward := table.transform.origin - head
-	var ahead := Vector3(toward.x, 0.0, toward.z).normalized()
-	var height := head.y - App.rig.global_position.y
+	var seat := App.reality.facing_surface(table)
+	var height := seat.origin.y - App.rig.global_position.y
 	var scale_to_reach := clampf(height / 1.22, 0.84, 1.0)
 	var distance := clampf(0.347 + 0.29 * (height - 1.02), 0.343, 0.41)
-	var below := minf(-toward.y - 0.003, 0.41)
-	_start_layout("Bookshelf", Transform3D(Basis.looking_at(ahead).scaled(Vector3.ONE * scale_to_reach),
-		head + ahead * distance + Vector3.DOWN * below))
+	var drop := seat.origin.y - table.transform.origin.y
+	var below := minf(drop - 0.003, 0.41)
+	_start_layout("Bookshelf", seat.translated_local(Vector3(0, -below, -distance)).scaled_local(Vector3.ONE * scale_to_reach))
 	var mirror_shelf := randf() < 0.5
 	var mirror_tray := randf() < 0.5
 	round_condition.set_value(&"shelf_mirrored", mirror_shelf)
@@ -51,7 +49,7 @@ func _setup(round_condition: TrialCondition) -> void:
 	_chosen.shuffle()
 	_chosen = _chosen.slice(0, clampi(roundi(round_condition.value(&"objects", 5.0)), 3, 5))
 	round_condition.set_value(&"chosen", ",".join(_chosen))
-	_build_shelf(mirror_shelf, (-toward.y - below) / scale_to_reach)
+	_build_shelf(mirror_shelf, (drop - below) / scale_to_reach)
 	for key: String in _chosen:
 		var factor: float = SCALES.get(key, 1.0)
 		var home: Vector3 = TRAY_SPOTS[key] + Vector3.UP * Props.size_of(key).y * factor * 0.5

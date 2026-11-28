@@ -53,7 +53,7 @@ func play(condition: TrialCondition, frame: Transform3D, arrived: MotionCloud = 
 		add_child(_cloud)
 		_cloud.global_transform = frame
 		_cloud.show_flow(condition, flow, int(condition.value(&"dots")), 7)
-	var eye := App.head().global_position
+	var eye := App.reality.placement_frame().origin
 	var ahead := -frame.basis.z
 	hand_from = eye + ahead * HAND_AHEAD + Vector3.DOWN * HAND_BELOW - _flow_world * SWEEP_LENGTH * 0.5
 	hand_to = hand_from + _flow_world * SWEEP_LENGTH
@@ -106,7 +106,7 @@ func _process(delta: float) -> void:
 ## The same strike as in a successful round, outside the research log.
 func _effect() -> void:
 	_sweeping = false
-	WallBreak.strike_with(_cloud, App.head().global_position, _flow_world, WallBreak.Style.CRACK, false)
+	WallBreak.strike_with(_cloud, App.reality.placement_frame().origin, _flow_world, WallBreak.Style.CRACK, false)
 	effect_started.emit()
 
 

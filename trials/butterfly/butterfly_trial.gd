@@ -82,10 +82,9 @@ func _setup(round_condition: TrialCondition) -> void:
 	else:
 		_setup_circles(round_condition)
 	if not _net.held():
-		var rest := in_front(0.4).origin
-		rest.y = App.reality.work_surface().transform.origin.y
+		var rest := App.reality.on_work_plane(0.4).origin
 		_net.lay(rest, _frame.origin)
-		say("Pick up the net from the table.")
+		say("Pick up the net in front of you.")
 	if swarm:
 		instruct("Which way do most butterflies fly? Swing your net to meet them.", false)
 	else:
@@ -94,7 +93,7 @@ func _setup(round_condition: TrialCondition) -> void:
 
 ## Catch them all: a fresh flock on one or two circles.
 func _setup_circles(round_condition: TrialCondition) -> void:
-	_frame = in_front(0.0)
+	_frame = App.reality.placement_frame()
 	_swarm.radius = round_condition.value(&"radius")
 	_swarm.reset(_frame.origin)
 	var count := int(round_condition.value(&"butterflies"))
@@ -116,7 +115,7 @@ func _setup_circles(round_condition: TrialCondition) -> void:
 func _setup_swarm(round_condition: TrialCondition) -> void:
 	_flow = 1.0 if _rng.randf() < 0.5 else -1.0
 	if _swarm.size() == 0:
-		_frame = in_front(0.0)
+		_frame = App.reality.placement_frame()
 		_swarm.radius = round_condition.value(&"radius")
 		_swarm.reset(_frame.origin)
 		for i in int(round_condition.value(&"butterflies")):

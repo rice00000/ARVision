@@ -24,11 +24,12 @@ func _ready() -> void:
 	var entry: Entry = app.get_node(^"Intro/Entry")
 	entry.plan_at_start = false
 	App.main.progress.done[&"tidy_shelf"] = [&"size"]   # a child who has finished Size Match before
+	HubMemory.get_or_make().mark_played(&"shelf")
 	entry.run()
 	await _until(func() -> bool: return entry.tools_ready and entry.zones_available() and entry.get("_layout") != null, 2400)
 	await _pause(1.0)
 	_look(-0.6)
-	entry.call(&"_to_shelf", false)
+	entry.call(&"_to_workshop", false)
 	await _until(func() -> bool: return App.main.current_scene == &"first_visit" and not App.main.switching)
 	await _until(func() -> bool:
 		_hub = app.find_child("WorkshopController", true, false) as WorkshopController

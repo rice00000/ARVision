@@ -2,7 +2,7 @@ extends TestCase
 ## Megan's opening (Entry in main.tscn, direction of Oct 30): it plays before the
 ## World unless a session plan is given. Setup for the adult (table check, then
 ## Start or a part to jump to), then Onion's hello, the cauldron touch, the things
-## coming out, the ripple, and Wei's shelf with Onion as the guide.
+## coming out, the ripple, and the workshop with Onion as the guide.
 
 const TIDY := preload("res://trials/tidy/tidy.tres")
 const Tidy := preload("res://trials/tidy/tidy_trial.gd")
@@ -32,7 +32,7 @@ func _choose_game(kind: StringName, timeout := 60.0) -> bool:
 		if hub == null or hub.state != &"hub" or hub.ring == null or hub.ring.turning:
 			return false
 		for impression in hub.ring.impressions:
-			if is_instance_valid(impression) and impression.kind == kind:
+			if is_instance_valid(impression) and impression.kind == kind and not impression.sealed:
 				found.target = impression.target
 				return true
 		return false
@@ -144,9 +144,10 @@ func test_setup_is_quiet_and_waits_for_start() -> void:
 	expect(App.module(&"Music").playing(), "the piano is already playing (it plays from the start)")
 
 
-func test_start_plays_everything_into_the_world() -> void:
+func test_start_leads_to_the_desk_then_the_shelf_tutorial() -> void:
 	await _boot_entry()
 	var said := record(Events.said)
+	var rounds := record(Events.trial_ended)
 	await _to_setup_panel()
 	expect(await _press(&"entry_part_all"), "Start is pressed")
 	expect(await _until_said(said, "Oh! Hello there."), "Onion says hello")
@@ -154,13 +155,45 @@ func test_start_plays_everything_into_the_world() -> void:
 	await _touch_cauldron()
 	expect(await until(func() -> bool: return (entry.get("_gear") as Node3D).visible, 30.0), "the gear comes out of the cauldron")
 	expect(await _until_said(said, Entry.REVEAL_LINE, 60.0), "the reveal: the cauldron's puff, then Onion's line")
-	expect(await _until_said(said, "Welcome to the workshop.", 60.0), "the hub: the shelf rises into the ring, then welcome")
+	expect(await _until_said(said, "Welcome to the workshop.", 60.0), "Onion welcomes the child to the hub")
 	expect_eq(App.main.current_scene, &"first_visit", "the hub is in the first visit's scene")
-	expect(App.session.trial == null, "nothing plays until the child chooses the shelf")
-	expect(await _choose_game(&"shelf"), "the child pinches the shelf in the ring")
-	expect(await _until_said(said, "The shapes on the shelf show where things go.", 60.0), "Onion leads the first shelf level")
-	expect(await _until_said(said, "Pick whichever one you'd like to start with.", 60.0), "and invites")
-	expect_eq(App.main.current_scene, &"first_visit", "in its own scene")
+	expect(App.session.trial == null, "the menu waits for the child's pinch")
+	expect(await _choose_game(&"real_life"), "the child pinches Everyday Objects")
+	if not await _until_said(said, "Match each thing to its outline. Pinch, carry, then let go.", 20.0):
+		expect(false, "Ready to Study gives its instruction")
+		return
+	for round_index in 2:
+		if not await until(func() -> bool:
+			var trial := App.session.trial
+			return trial != null and trial.is_running() and trial.condition.round_index == round_index, 15.0):
+			expect(false, "desk round %d starts" % (round_index + 1))
+			return
+		var layout: Dictionary = App.session.trial.layout()
+		for thing: Dictionary in layout.things:
+			var slot: Dictionary = layout.cells.filter(func(cell: Dictionary) -> bool: return cell.key == thing.key)[0]
+			await _point_desk_hand(thing.centre)
+			input.press(&"right", &"trigger_click", true)
+			await frames(3)
+			await _point_desk_hand(slot.position)
+			input.press(&"right", &"trigger_click", false)
+			await wait(0.7)
+	expect(await until(func() -> bool: return rounds.size() == 2, 15.0), "both desk rounds finish")
+	expect(rounds.all(func(args: Array) -> bool:
+		return args[0] == &"desk_outline_matching" and args[1] and args[2].ending == "studying"),
+		"both sets of placements lead to the study animation")
+	expect(await _choose_game(&"shelf"), "the child chooses the newly opened Find Objects")
+	expect(await _until_said(said, "The shapes on the shelf show where things go.", 20.0), "Onion leads Shadow Match")
+	expect(await _until_said(said, "Pick whichever one you'd like to start with.", 10.0), "Onion invites the child to start")
+	var visit := App.main.get_node(^"FirstVisit/Visit") as FirstVisit
+	var reminder := visit.get("_reminder") as ShelfReminder
+	expect(reminder != null and await until(func() -> bool: return reminder.find_children("*", "DemoHand", true, false).any(
+		func(hand: DemoHand) -> bool: return hand.visible), 25.0), "the shelf teaches pickup even after the desk")
+
+
+func _point_desk_hand(at: Vector3) -> void:
+	var along := (at - (App.head().global_position + Vector3.DOWN * 0.2)).normalized()
+	input.point(&"right", at - along * App.rig.pointer(&"right").tip_reach, at)
+	await frames(3)
 
 
 ## Megan, Nov 18: a jump sets everything as its part finds it, plays that part and then the rest of the story.
@@ -534,7 +567,7 @@ func test_a_game_jump_keeps_every_bubble() -> void:
 		return found != null and found.state == &"game", 30.0), "the shelf starts")
 	var hub := app.find_child("WorkshopController", true, false) as WorkshopController
 	var kinds := hub.ring.impressions.map(func(i: Impression) -> StringName: return i.kind)
-	expect_eq(kinds, [&"shelf", &"real_life", &"dots", &"butterflies", &"odd_color", &"turn_to_fit"], "every game's bubble")
+	expect_eq(kinds, [&"real_life", &"shelf", &"dots", &"butterflies", &"odd_color", &"turn_to_fit"], "every game's bubble")
 
 
 ## Megan, Nov 18: Restart in the hub rebuilds the room: a fresh hub with the cauldron, Onion and the gear.

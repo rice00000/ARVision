@@ -146,6 +146,44 @@ func test_play_mode_has_skip_setup_and_it_starts_the_opening() -> void:
 	_done()
 
 
+func test_play_without_table_starts_in_front_and_keeps_that_seat_for_games() -> void:
+	_remember()
+	await boot(null, &"intro")
+	var table := _scanned_table()
+	SetupMemory.remember(table, 0.45)
+	app.autostart = true
+	entry = app.intro()
+	entry.skip_setup = false
+	entry.run()
+	expect(_target(&"entry_reuse_yes") != null, "the headset already knows the saved table")
+	App.rig.head.rotation = Vector3(-0.25, 0.9, 0.0)
+	await frames(2)
+	var seat := Transform3D(Basis(Vector3.UP, 0.9), App.head().global_position)
+	await _press(&"entry_without_table")
+	expect(await until(func() -> bool: return entry._part_running), "one pinch starts the opening")
+	var surface := App.reality.work_surface()
+	var frame := seat.translated_local(Vector3(0.0, -Reality.BELOW_EYE, -Reality.REACH))
+	expect(surface.transform.is_equal_approx(frame), "the patch uses the seat and level heading at the pinch")
+	var layout := entry._layout
+	expect(not layout.real_table and is_zero_approx(layout.reach), "the saved table and reach are bypassed")
+	for at: Vector3 in [layout.cauldron, layout.socket, layout.gear_rest, layout.bench.origin]:
+		expect((seat.affine_inverse() * at).z < 0.0, "the opening is in front of the seat")
+	expect(is_equal_approx(entry._box.global_position.y, surface.transform.origin.y), "the cauldron rests on the chosen plane")
+	App.rig.head.rotation.y = -0.6
+	App.rig.global_position += Vector3.RIGHT * 0.25
+	Entry.go_to(&"dots")
+	expect(await until(func() -> bool: return app.current_scene == &"first_visit" and App.session.trial != null and App.session.trial.is_running(), 45.0),
+		"the workshop can open the dots game")
+	expect_eq(App.reality.work_surface(), surface, "the game inherits the original surface")
+	if App.session.trial != null:
+		var cloud: Transform3D = App.session.trial.get("_frame")
+		var local := seat.affine_inverse() * cloud
+		expect(local.basis.is_equal_approx(Basis.IDENTITY) and is_zero_approx(local.origin.x) and local.origin.z < 0.0,
+			"the dots appear straight ahead of the starting seat after the player turns and moves")
+	expect_eq(SetupMemory.last().reach, 0.45, "the physical calibration remains available")
+	_done()
+
+
 func test_redo_setup_in_the_staff_tools_runs_every_step_without_the_offer() -> void:
 	_remember()
 	await boot(null, &"intro")

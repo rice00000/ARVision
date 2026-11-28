@@ -1739,29 +1739,11 @@ func test_in_a_headset_a_fingertip_going_into_onion_cuts_its_line_once_and_a_res
 	expect_eq(log.filter(func(e: Array) -> bool: return e[0] == "ended" and e[2] == false).size(), ended, "and a finger that stays in does not cut the next one")
 
 
-func test_the_invitation_in_the_first_visit_is_not_cut_until_the_child_has_taken_a_shape() -> void:
+func test_the_shelf_invitation_is_not_cut_until_the_child_has_taken_a_shape() -> void:
 	var entry := await _opening_at_start()
-	var log := _line_log()
-	App.main.change_scene(&"first_visit")
-	expect(await until(func() -> bool: return App.main.current_scene == &"first_visit" and not is_instance_valid(entry), 15.0), "in the first visit")
-	# The hub (Scene 7): the child pinches the shelf in the ring; then Onion's shelf lines are the invitation.
-	var found := {}
-	expect(await until(func() -> bool:
-		var hub := app.find_child("WorkshopController", true, false) as WorkshopController
-		if hub == null or hub.state != &"hub" or hub.ring == null or hub.ring.turning or hub.ring.impressions.is_empty():
-			return false
-		found.target = hub.ring.impressions[0].target
-		found.hub = hub
-		return true, 30.0), "the shelf waits in the hub's menu")
-	if found.has("target"):
-		var hub: WorkshopController = found.hub
-		await until(func() -> bool: return not app.get_tree().paused, 10.0)
-		if not hub.ring.opened:   # the cauldron is the menu: one tap opens it
-			Events.selected.emit(&"right", hub.cauldron_menu.target, Vector3.ZERO, Vector3.FORWARD)
-			await until(func() -> bool: return hub.ring.opened and not hub.ring.turning, 10.0)
-		Events.selected.emit(&"right", found.target, Vector3.ZERO, Vector3.FORWARD)
-	expect(await until(func() -> bool: return _voice().speaking() != "", 30.0), "Onion speaks")
-	var line: String = _voice().speaking()
+	entry.jump_to(&"shelf")
+	var line := "Oh! I'd nearly forgotten about these."
+	expect(await until(func() -> bool: return _voice().speaking() == line, 30.0), "Onion starts the shelf invitation")
 	var skip: LineSkip = App.main.get_node(^"LineSkip")
 	expect(not skip.skip(), "a skip is refused while the invitation is open (%s)" % line)
 	expect_eq(_voice().speaking(), line, "and the line goes on")

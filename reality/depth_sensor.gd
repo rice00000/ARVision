@@ -42,6 +42,7 @@ var _looks := 0
 var _read_ms := 0.0
 var _record_folder := ""
 var _generation := 0
+var _timer: Timer
 
 
 ## Starts the depth and looks every [member interval] seconds from now on.
@@ -51,11 +52,19 @@ func start() -> void:
 		return
 	OpenXRMetaEnvironmentDepthExtension.start_environment_depth()
 	OpenXRMetaEnvironmentDepthExtension.set_hand_removal_enabled(true)
-	var timer := Timer.new()
-	timer.wait_time = interval
-	timer.timeout.connect(_look)
-	add_child(timer)
-	timer.start()
+	if _timer == null:
+		_timer = Timer.new()
+		_timer.timeout.connect(_look)
+		add_child(_timer)
+	_timer.start(interval)
+
+
+func stop() -> void:
+	if _timer == null or _timer.is_stopped():
+		return
+	_timer.stop()
+	invalidate()
+	OpenXRMetaEnvironmentDepthExtension.stop_environment_depth()
 
 
 ## One look now: renders the grid and reads it back. The depth globals must exist.

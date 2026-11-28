@@ -261,7 +261,7 @@ const BRASS := Color(0.74, 0.56, 0.24)   # the house's porthole rim: a place, no
 const POP_DROPS := 7
 ## What the chosen bubble's title says (and the sound label).
 const TITLES := {&"shelf": "Find Objects", &"dots": "The Dots", &"turn_to_fit": "Turn to Fit", &"house": "Virtual Workshop", &"butterflies": "Butterflies",
-		&"real_life": "Real Life", &"odd_color": "Odd Color",
+		&"real_life": "Everyday Objects", &"odd_color": "Odd Color",
 		&"stop": "Stop", &"finish": "Finish", &"help": "Help", &"eye": "Looks"}
 ## The looks the eye offers (design chat, Nov 18, DESIGN_STONES_AND_LEVELS §6): their names, said and shown.
 const LOOK_TITLES := {&"normal": "Normal", &"high_contrast": "High contrast", &"edges": "Edges", &"black_white": "Black and white",

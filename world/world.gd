@@ -96,7 +96,7 @@ func position_of(where: Place) -> Vector3:
 	var table := App.reality.work_surface().transform.origin
 	if where.where == "table":
 		return table
-	var eye := App.head().global_position
+	var eye := App.reality.placement_frame().origin
 	return eye + Vector3(eye.x - table.x, 0.0, eye.z - table.z).normalized() * BEHIND
 
 
@@ -150,7 +150,7 @@ func _facing(where: Place) -> bool:
 func _choose() -> Array:
 	menu = TaskMenu.new(place, self, _menu_row)
 	App.stage.add_child(menu)
-	var eye := App.head().global_position
+	var eye := App.reality.placement_frame().origin
 	var to_place := position_of(place) - eye
 	menu.place_at(eye, Vector3(to_place.x, 0.0, to_place.z).normalized())
 	menu.chosen.connect(_picked.emit)

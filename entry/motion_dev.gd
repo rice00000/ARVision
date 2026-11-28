@@ -17,7 +17,7 @@ func _init(block: Block) -> void:
 
 
 func _ready() -> void:
-	var head := App.head().global_transform
+	var head := App.reality.placement_frame()
 	_readout = Label3D.new()
 	_readout.font_size = 26
 	_readout.pixel_size = 0.0006

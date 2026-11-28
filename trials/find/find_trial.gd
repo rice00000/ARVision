@@ -83,10 +83,8 @@ func _setup(round_condition: TrialCondition) -> void:
 ## without stretching: near a shoulder and in front. Facing the surface's
 ## nearest edge, not where the head looks: turning the head does not move the shoulders.
 func _scatter(surface: Surface, count: int, spacing: float, size: float) -> Array[Vector3]:
-	var eye := App.head().global_position
-	var local := surface.transform.affine_inverse() * eye
-	var edge := surface.transform * Vector3(clampf(local.x, -surface.size.x * 0.5, surface.size.x * 0.5), 0.0,
-		clampf(local.z, -surface.size.y * 0.5, surface.size.y * 0.5))
+	var eye := App.reality.placement_frame().origin
+	var edge := surface.closest_point(eye)
 	var forward := Vector3(edge.x - eye.x, 0.0, edge.z - eye.z).normalized()
 	var side := Vector3(-forward.z, 0.0, forward.x) * SHOULDER_HALF
 	var neck := eye + Vector3.DOWN * SHOULDERS

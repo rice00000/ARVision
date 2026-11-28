@@ -25,16 +25,13 @@ var _celebrating := false
 
 func _setup(round_condition: TrialCondition) -> void:
 	_celebrating = false
-	var head := App.head().global_position
 	var table := App.reality.work_surface()
-	var toward := table.transform.origin - head
-	var ahead := Vector3(toward.x, 0, toward.z).normalized()
-	var height := head.y - App.rig.global_position.y
+	var seat := App.reality.facing_surface(table)
+	var height := seat.origin.y - App.rig.global_position.y
 	var reach_scale := clampf(height / 1.22, 0.83, 1.0)
-	var below := clampf(head.y - table.transform.origin.y - 0.012, 0.28, 0.40)
+	var below := clampf(seat.origin.y - table.transform.origin.y - 0.012, 0.28, 0.40)
 	var setback := clampf(0.4 * (height - 1.0), 0.01, 0.07)
-	_start_layout("Desk", Transform3D(Basis.looking_at(ahead).scaled(Vector3.ONE * reach_scale),
-		head + ahead * setback + Vector3.DOWN * below))
+	_start_layout("Desk", seat.translated_local(Vector3(0, -below, -setback)).scaled_local(Vector3.ONE * reach_scale))
 	Visuals.build_table(_board)
 
 	# Mirror the packed tray between rounds; the narrow pieces never hide beneath a bigger prop.

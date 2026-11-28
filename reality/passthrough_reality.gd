@@ -30,6 +30,7 @@ var _finder := TableFinder.new()
 ## The table found without the room scan (depth or hands); null while none.
 var _table: Surface
 var _rescan_after := 0
+var _search_timer := Timer.new()
 
 
 func kind() -> String:
@@ -69,6 +70,9 @@ func _ready() -> void:
 	else:
 		get_tree().on_request_permissions_result.connect(_on_scene_permission)
 	_apply()
+	_search_timer.one_shot = true
+	_search_timer.timeout.connect(_table_search_timeout)
+	add_child(_search_timer)
 	get_tree().create_timer(ROOM_READY_AFTER).timeout.connect(_room_ready)
 
 
@@ -116,7 +120,7 @@ static func note(what: StringName, data: Dictionary = {}) -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if not _hands_asked or _table or _selected_patch or work_surface() in _surfaces:
+	if not _hands_asked or _table or _pinned or is_measured(work_surface()):
 		return
 	var eye := App.head().global_position
 	var tips: Array[Vector3] = []
@@ -144,12 +148,14 @@ func _physics_process(delta: float) -> void:
 
 
 ## The real thing along a ray: the room scan's colliders first, else the live depth.
-func hit(from: Vector3, direction: Vector3) -> Dictionary:
+func _room_hit(from: Vector3, direction: Vector3) -> Dictionary:
 	var found := super(from, direction)
 	return found if found else _depth.hit(from, direction)
 
 
 func _rescan_table() -> void:
+	if without_table:
+		return
 	_rescan_after = Time.get_ticks_msec() + RECENTER_SETTLE_MS
 	_depth.invalidate()
 	_finder.reset()
@@ -177,7 +183,7 @@ func _finish_rescan(surface: Surface) -> void:
 	var was_settled := is_settled
 	for old in surfaces(&"table"):
 		if not old.anchor and old != surface:
-			_surfaces.erase(old)
+			remove_surface(old)
 	_rescan_after = 0
 	set_process(false)
 	note(&"room_table_rescanned", {centre = surface.transform.origin, forward = -surface.transform.basis.z, size = surface.size})
@@ -188,7 +194,7 @@ func _finish_rescan(surface: Surface) -> void:
 
 ## Every depth look: finds the table, or checks the one found ([TableFinder]).
 func _look_for_table() -> void:
-	if _rescan_after != 0 and not _rescan_ready():
+	if without_table or (_rescan_after != 0 and not _rescan_ready()):
 		return
 	if _rescan_after == 0 and work_surface().anchor:
 		return
@@ -197,7 +203,7 @@ func _look_for_table() -> void:
 			_set_table(&"room_depth_table")
 		&"lost":
 			note(&"room_table_lost", {centre = _table.transform.origin})
-			_surfaces.erase(_table)
+			remove_surface(_table)
 			_table = null
 	if not _table:
 		note(&"depth_table", {support = _finder.support})
@@ -221,20 +227,56 @@ func _room_ready() -> void:
 	var surface := work_surface()
 	App.xr.pose_recentered.connect(_rescan_table)
 	_depth.refreshed.connect(_look_for_table)
-	_depth.start()
-	if surface in _surfaces:
-		_settle()
-	elif not is_settled:
-		# No scanned table: find it in the depth, and ask for the hands if that fails.
-		get_tree().create_timer(ASK_HANDS_AFTER).timeout.connect(func() -> void:
-			if not is_settled and work_surface() not in _surfaces:
-				_hands_asked = true
-				Events.say("Put both hands flat on the table for a moment."))
-		get_tree().create_timer(ASK_HANDS_AFTER + GIVE_UP_AFTER).timeout.connect(_settle)
+	if not without_table:
+		_depth.start()
+	_wait_for_table()
 	note(&"room_ready", {head = App.head().global_position, surfaces = _surfaces.size(),
 		camera = {feeds = CameraServer.get_feed_count(), frame = camera_frame() != null},
 		work_surface = {kind = surface.kind, scanned = surface in _surfaces, centre = surface.transform.origin,
 			normal = surface.transform.basis.y, size = surface.size}})
+
+
+func _wait_for_table() -> void:
+	if is_measured(work_surface()):
+		_settle()
+	elif not is_settled:
+		_search_timer.start(ASK_HANDS_AFTER)
+
+
+func _table_search_timeout() -> void:
+	if is_settled:
+		return
+	if _hands_asked or is_measured(work_surface()):
+		_settle()
+	else:
+		_hands_asked = true
+		Events.say("Put both hands flat on the table for a moment.")
+		_search_timer.start(GIVE_UP_AFTER)
+
+
+func play_without_table() -> void:
+	_search_timer.stop()
+	_depth.stop()
+	_hands_asked = false
+	_rescan_after = 0
+	set_process(false)
+	super()
+
+
+func begin_table_setup() -> void:
+	var resuming := without_table
+	super()
+	if resuming:
+		for table in surfaces(&"table"):
+			if not table.anchor:
+				remove_surface(table)
+		_table = null
+		_finder.reset()
+		_hands_flat = 0.0
+		is_settled = false
+		if _depth.refreshed.is_connected(_look_for_table):
+			_depth.start()
+			_wait_for_table()
 
 
 func camera_frame() -> CameraFrame:

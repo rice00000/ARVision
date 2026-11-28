@@ -54,7 +54,7 @@ func begin_game(activity: Node3D, reach: float) -> void:
 	in_game = true
 	_activity = activity
 	_table = App.reality.work_surface()
-	_eye = _table_point(App.head().global_position)
+	_eye = _table_point(App.reality.placement_frame().origin)
 	_reach = reach
 	if not _parked.is_finite():
 		_parked = _table_point(_table_pose.origin)

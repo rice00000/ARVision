@@ -103,7 +103,7 @@ func begin(round_condition: TrialCondition) -> void:
 			add_child(_tutorial_button)
 			_tutorial_button.setup("Replay tutorial", &"replay_tutorial", Color(0.24, 0.31, 0.40), Vector2(0.20, 0.052), 0.01, 34)
 			_tutorial_button.target.show_ray = false
-		_tutorial_button.global_transform = in_front(0.85, -0.36).translated_local(Vector3(-0.42, 0.0, 0.0))
+		_tutorial_button.global_transform = App.reality.in_front(0.85, -0.36).translated_local(Vector3(-0.42, 0.0, 0.0))
 		_tutorial_button.show()
 		_tutorial_button.target.collision_layer = Pointer.UI_LAYER
 	App.reality.focus_on(focus_point())
@@ -184,18 +184,6 @@ func pick(target: String, what: String) -> void:
 ## Feedback at [param at]: &"good", &"bad" or &"hint".
 func judge(kind: StringName, at: Vector3) -> void:
 	Events.feedback.emit(kind, at)
-
-
-func eye() -> Transform3D:
-	return App.head().global_transform
-
-
-## A level frame [param distance] in front of the eyes and [param below] them,
-## its -Z pointing away from the child: where to put things to look at.
-func in_front(distance: float, below := 0.0) -> Transform3D:
-	var frame := eye()
-	var forward := Vector3(-frame.basis.z.x, 0.0, -frame.basis.z.z).normalized()
-	return Transform3D(Basis.looking_at(forward), frame.origin + forward * distance + Vector3.DOWN * below)
 
 
 ## Centre of a spotlight View. Override when the action is elsewhere.

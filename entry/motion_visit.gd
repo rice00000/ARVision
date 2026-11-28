@@ -277,9 +277,7 @@ const ARRIVAL_SECONDS := 1.4
 
 ## The dot cloud's place for the demonstration: straight ahead at the rounds' distance.
 func _tutorial_frame() -> Transform3D:
-	var eye := App.head().global_transform
-	var ahead := Vector3(-eye.basis.z.x, 0.0, -eye.basis.z.z).normalized()
-	return Transform3D(Basis.looking_at(ahead), eye.origin + ahead * MotionCloud.distance(_motion_condition()))
+	return App.reality.in_front(MotionCloud.distance(_motion_condition()))
 
 
 ## The dots arrive (Megan, Nov 18): the demonstration's cloud rises into its place from below and behind the table,

@@ -52,10 +52,10 @@ COLOURS = ["#2a6fdb", "#d9822b", "#2f9e6a", "#b54aa8", "#c43d3d", "#5c6bc0", "#8
 
 
 def skill_name(skill):
-    """A level's own staircase ("visual_matching.similar_shadows") reads "Shapes on the shelf · Similar shadows"."""
+    """A level's own staircase ("visual_matching.similar_shadows") reads "Shapes on the shelf (similar shadows)"."""
     base, _, level = skill.partition(".")
     name = SKILL_NAMES.get(base, base.replace("_", " ").capitalize())
-    return f"{name} · {level.replace('_', ' ').capitalize()}" if level else name
+    return f"{name} ({level.replace('_', ' ')})" if level else name
 
 
 def user_data():
@@ -241,9 +241,9 @@ def section(kid):
                 check_skills.append(skill)
     colours = colour_of(sorted(set(check_skills) | set(kid["levels"]) | set(kid["practice"])))
     parts = [f'<section><h2>{esc(kid["name"])}</h2>',
-             f'<p class="meta">{kid["days"]} day{"s" if kid["days"] != 1 else ""} played · {kid["sessions"]} sessions · '
-             f'{kid["minutes"]:.0f} minutes · {kid["finished"]} levels finished'
-             + (f' · last played {day(kid["last"])}' if kid["last"] else "") + "</p>"]
+             f'<p class="meta">{kid["days"]} day{"s" if kid["days"] != 1 else ""} played, {kid["sessions"]} sessions, '
+             f'{kid["minutes"]:.0f} minutes, {kid["finished"]} levels finished'
+             + (f', last played {day(kid["last"])}' if kid["last"] else "") + "</p>"]
 
     parts.append("<h3>Check-ins</h3><p class=\"why\">No help, new things, the same rounds each time: "
                  "the score going up means the child sees better, not just that they know the game.</p>")
@@ -294,7 +294,7 @@ def section(kid):
                     "adaptive levels" if vision.get("adaptive_levels", vision.get("adaptive", True)) else "fixed levels"]
         if vision.get("preset"):
             settings.insert(0, f'started from {esc(vision["preset"])}')
-        parts.append(f'<h3>Vision settings now</h3><p>{" · ".join(settings)} '
+        parts.append(f'<h3>Vision settings now</h3><p>{", ".join(settings)} '
                      f'<span class="small">({vision.get("revision", 0)} changes so far)</span></p>')
     parts.append("</section>")
     return "".join(parts)
@@ -321,7 +321,7 @@ def page(kids, source):
     return (f'<!doctype html><html lang="en"><head><meta charset="utf-8">'
             f'<meta name="viewport" content="width=device-width, initial-scale=1"><title>ARVision progress</title>'
             f"<style>{STYLE}</style></head><body><main><h1>ARVision progress</h1>"
-            f'<p class="meta">{len(kids)} child{"ren" if len(kids) != 1 else ""} · from {esc(source)} · made {datetime.now().strftime("%d %b %Y %H:%M")}</p>'
+            f'<p class="meta">{len(kids)} child{"ren" if len(kids) != 1 else ""} from {esc(source)}, made {datetime.now().strftime("%d %b %Y %H:%M")}</p>'
             f"{body}</main></body></html>")
 
 

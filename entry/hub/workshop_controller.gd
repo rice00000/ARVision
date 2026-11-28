@@ -9,11 +9,9 @@ extends Node
 ##   first time, after the reveal, the menu waits for that tap; after ~5 s with none, the teaching hand shows a
 ##   tap at the cauldron (no line). Once open it stays open until a choice (it rests after ~20 s with no hand
 ##   near, and wakes when one comes).
-## * **Tasks** on a still arc of bubbles: one press picks any; the chosen bubble pops. A hand coming to a bubble
-##   hears its name. The first visit offers the shelf, with the dots beside it in a closed bubble ("Soon")
-##   ("Welcome to the workshop."); after ~5 s with the menu open and no choice the teaching hand shows
-##   aim-and-pinch. After the first game the dots' bubble opens ("There are more waiting.", once). Turn to fit
-##   joins only when it can run.
+## * **Tasks** on an arc of bubbles: one pinch picks an open game. Everyday Objects is the first choice.
+##   The teaching hand shows aim-and-pinch after a wait. Find Objects and the later games unlock as the child
+##   tries the games in order. Turn to fit also needs a cup setup and the CV server.
 ## * **Places:** below the tasks from after the first game: ? (the controls tour) · eye (the child's look for the
 ##   real room) · the Virtual Workshop house (with the stones badge) · ✕ (finish, after Onion asks).
 ## * **Check-in:** when due, its own optional button above the games. It returns directly to this menu.
@@ -47,8 +45,7 @@ const BREATH := 0.7             # seconds between Onion's lines (story chat: ~0.
 ## The other games' first unlocks (story chat revision, Nov 18), once per child.
 const BUTTERFLIES_BACK := "The butterflies have returned. I wonder where they've been."
 const CUP_DIFFERENT := "This one's a little different. We'll need something from your world."
-## Placeholders for the story chat: Real Life and Odd Color's first unlocks.
-const REAL_LIFE_AWAKE := "Oh! These look just like things at home."
+const SHELF_AWAKE := "Oh! The shelf is ready, too."
 const ODD_COLOR_AWAKE := "Someone has mixed up the colours. Can you spot the odd one?"
 ## The first time the child picks the house (not waited for: the child goes in at once).
 const COME_ALONG := "Come along. There's something I'd like to show you."
@@ -75,11 +72,14 @@ const TOUR_LINES: Array[String] = ["Tap the cauldron to find your games.", "Pinc
 		"This little house leads to your Virtual Workshop.", "When you're ready to finish, lift the gear."]
 const LABEL_QUIET := 1.2        # seconds of Onion's quiet before a label may play
 const LABEL_SETTLE := 2.0       # no label in the hub's first seconds (a resting hand sits near)
-## What opens when: Real Life after the first game (Nov 18: the most fun, so it comes first), then the dots, the
-## butterflies, Odd Color, and Turn to fit (the cup, the last game) only once it can run (a saved cup setup and
-## the CV server answering). One unlock per return to the hub. Locked games show with a padlock from the first visit.
-const UNLOCKS: Array[Array] = [[&"real_life", &""], [&"dots", &"real_life"], [&"butterflies", &"dots"],
-		[&"odd_color", &"butterflies"], [&"turn_to_fit", &"odd_color"]]
+## Dots needs both opening games so children with an earlier save that has only played the shelf still try the desk.
+const PLAY_AFTER := {
+	&"shelf": [&"real_life"],
+	&"dots": [&"real_life", &"shelf"],
+	&"butterflies": [&"dots"],
+	&"odd_color": [&"butterflies"],
+	&"turn_to_fit": [&"odd_color"],
+}
 ## Games played on Wei's bench (the socket fades under it; the pause offers the eye).
 const BENCH_GAMES: Array[StringName] = [&"shelf", &"real_life", &"odd_color"]
 
@@ -168,20 +168,21 @@ func run(on: Workshop, list: Array, first := &"", welcome := false, closing := C
 	Events.trial_started.connect(_on_check_in_round)
 	cauldron_menu = WorkshopCauldronMenu.new()
 	add_child(cauldron_menu)
-	cauldron_menu.build(workshop.cauldron() if workshop != null else null, _mouth(), App.head().global_position)
+	cauldron_menu.build(workshop.cauldron() if workshop != null else null, _mouth(), App.reality.placement_frame().origin)
 	_build_carry()
 	_hang_lanterns()
 	ambience = HubAmbience.make(self)
 	if first == &"motion":
 		first = &"dots"
 	var activity := _activity(first)
-	# The whole menu, also for a jump (Staff tools → Scenes): Megan, Nov 18, a jump to the dots showed one bubble,
-	# no locked games and no places. The jumped-to game is open for this visit even if it would still be locked.
-	await _offer(_activity(&"shelf"))
-	for unlock: Array in UNLOCKS:   # there's more: each waits in a locked bubble until it opens
-		var next := _activity(unlock[0])
-		if next != null:
-			await _offer(next, false, next != activity and not _unlocked(unlock))
+	for game in activities:
+		await _offer(game, game != activity and not _unlocked(game))
+	var next_game := ring.impressions.find_custom(func(piece: Impression) -> bool:
+		return not piece.sealed and piece.kind not in played)
+	if activity != null:
+		ring.offset = float(ring.impressions.find(_impression_of(activity)))
+	elif next_game >= 0:
+		ring.offset = float(next_game)
 	if not played.is_empty():
 		_show_places()   # a later visit: the places row is there from the start
 	if activity != null:
@@ -270,7 +271,7 @@ func _restart() -> bool:
 	if workshop != null:
 		workshop.onion_back(_onion_spot())
 		await workshop.socket_back()
-		var eye := App.head().global_position
+		var eye := App.reality.placement_frame().origin
 		var toward := Vector3(eye.x - socket.x, 0.0, eye.z - socket.z).normalized()
 		await workshop.gear_out(Vector3(socket.x, seat.y - GEAR_SEAT, socket.z) + toward * 0.14)   # clear of the socket, toward the child
 	var gear := workshop.gear_node() if workshop != null else null
@@ -344,7 +345,7 @@ func _hub() -> StringName:
 			waited = 0.0
 		if played.is_empty() and cued == &"" and waited > CUE_AFTER and ring.leader() != null:
 			cued = &"pinch"
-			_demo.aim_pinch(ring.leader().target)   # shows aim-and-pinch on the shelf: no words
+			_demo.aim_pinch(ring.leader().target)
 	_demo.stop()
 	print("HUB choice: ", _picked)
 	return _picked
@@ -364,14 +365,9 @@ func _open_menu() -> void:
 	_opening = false
 
 
-## A game's impression rises into the menu (and comes to the front); with the menu closed it simply joins.
-## [param welcome]: Onion's "Welcome to the workshop." then a look at the cauldron (the first visit).
-func _offer(activity: Summonable, welcome := false, locked := false) -> void:
-	if activity == null or _impression_of(activity) != null:
-		return
+## Add the game's bubble to the menu before it opens.
+func _offer(activity: Summonable, locked: bool) -> void:
 	var impression := activity.make_impression() as Impression
-	if impression == null:
-		return
 	var levels := activity.levels()
 	if levels.size() == 1:
 		impression.level = levels[0]
@@ -380,11 +376,8 @@ func _offer(activity: Summonable, welcome := false, locked := false) -> void:
 		impression.set_sealed(true)   # shown, not open yet: a press says "Soon" (Megan: there's more to explore)
 	if impression.kind == &"shelf":
 		impression.set_rows(_shelf_rows())   # one row more for each shelf level finished
-	if welcome:
-		await Onion.line(WELCOME, self)
 	if workshop != null:
-		# Onion looks at it (attention cue, no words); at the cauldron while the menu is closed.
-		workshop.attend(impression.global_position if ring.opened else _rim())
+		workshop.attend(_rim())
 
 
 func _run(activity: Summonable) -> void:
@@ -420,6 +413,10 @@ func _run(activity: Summonable) -> void:
 		await _game_resumed
 	print("HUB ", activity.id(), " finished: ", outcome)
 	Events.report(&"hub_activity_finished", {activity = activity.id(), outcome = outcome})
+	if memory != null:
+		memory.mark_played(activity.id())
+	elif not played.has(activity.id()):
+		played.append(activity.id())
 	var stones_before := _stones()
 	var grew := activity.id() == &"shelf" and activity.played_level != null \
 			and not App.main.progress.is_done(activity.task(), activity.played_level)
@@ -429,21 +426,18 @@ func _run(activity: Summonable) -> void:
 	cauldron_menu.end_game()
 	current = null
 	ever_opened = true
+	var woke := _next_unlock()
+	if woke != null:
+		ring.offset = float(ring.impressions.find(woke))
 	await ring.rise(_mouth())   # and the menu rises again by itself, back at the hub
-	if memory != null:
-		memory.mark_played(activity.id())
-	elif not played.has(activity.id()):
-		played.append(activity.id())
-	ring.wake()
 	# After the first game: the places row (with the stones badge) appears below, the next game opens.
 	if ring.door == null:
 		_show_places(stones_before)
 	elif badge != null:
 		badge.set_count(stones_before)
-	var woke := await _unlock_next()
-	for a in activities:   # Turn to fit (or anything) that can run now
-		if a.is_available() and _impression_of(a) == null and a.id() != &"dots":
-			await _offer(a)
+	if woke != null:
+		await woke.unseal()
+	ring.wake()
 	_after_game(woke, stones, grew)   # not awaited: presses on the bubbles work while Onion talks and stones fly
 
 
@@ -515,26 +509,11 @@ func _on_check_in_round(_trial: StringName, condition: Dictionary) -> void:
 		Events.say("Magic dots! Sweep your hand the way they flow.")
 
 
-## Opens the next locked game whose time has come (UNLOCKS), once per return: its lock clicks open and drops away,
-## Returns the game that opened (its lines come after, in [method _after_game]), or null.
-func _unlock_next() -> Summonable:
-	for unlock: Array in UNLOCKS:
-		var activity := _activity(unlock[0])
-		if activity == null or not activity.is_available():
-			continue
-		var after: StringName = unlock[1]
-		if after != &"" and not played.has(after):
-			continue
-		if after == &"" and played.is_empty():
-			continue
-		var piece := _impression_of(activity)
-		if piece != null and not piece.sealed:
-			continue
-		if piece != null:
-			await piece.unseal()
-		else:
-			await _offer(activity)
-		return activity
+## At most one new game opens on each return to the hub.
+func _next_unlock() -> Impression:
+	for piece in ring.impressions:
+		if piece.sealed and _unlocked(_activity(piece.kind)):
+			return piece
 	return null
 
 
@@ -564,7 +543,8 @@ func _closing_starts() -> void:
 
 func _build_ring() -> void:
 	var mouth := _mouth()
-	ring = ImpressionRing.make(self, [] as Array[Impression], ImpressionRing.spot(mouth, App.head().global_position), App.head().global_position, mouth)
+	var eye := App.reality.placement_frame().origin
+	ring = ImpressionRing.make(self, [] as Array[Impression], ImpressionRing.spot(mouth, eye), eye, mouth)
 	ring.visible = false   # closed: the child's tap on the cauldron opens it
 	ring.opened = false
 	ring.chosen.connect(func(impression: Impression) -> void:
@@ -709,8 +689,9 @@ func _build_carry() -> void:
 	var socket: Node3D = workshop.get("_mechanism") if workshop != null else null
 	if gear != null and socket != null and is_instance_valid(socket):
 		var pot := workshop.cauldron()
-		carry.configure(socket.global_position.y - 0.012, App.head().global_position,
-				maxf(App.head().global_position.distance_to(socket.global_position), 0.45) + 0.15,
+		var eye := App.reality.placement_frame().origin
+		carry.configure(socket.global_position.y - 0.012, eye,
+				maxf(eye.distance_to(socket.global_position), 0.45) + 0.15,
 				socket.rotation.y, pot.global_position if pot != null else Vector3.INF, 0.2)
 		carry.follow(pot, socket)
 	carry.picked_up.connect(func() -> void:
@@ -755,7 +736,7 @@ func _hang_lanterns() -> void:
 	if not lanterns.is_empty():
 		return
 	var middle := workshop.layout.table.origin if workshop != null and workshop.layout != null else _mouth() + Vector3.LEFT * 0.4
-	lanterns = Lantern.hang_style(self, _mouth(), App.head().global_position, middle)
+	lanterns = Lantern.hang_style(self, _mouth(), App.reality.placement_frame().origin, middle)
 	for lantern in lanterns:
 		lantern.appear(2.0)
 
@@ -871,13 +852,11 @@ func _label(text: String, anywhere := false, then := "") -> bool:
 
 # --- Places, stones and levels (design chat, Nov 18, `claude/DESIGN_STONES_AND_LEVELS.md`) -------------------
 
-## Is [param unlock] (a row of UNLOCKS) open for this child? (Saved: what they've played.)
-func _unlocked(unlock: Array) -> bool:
-	var activity := _activity(unlock[0])
-	if activity == null or not activity.is_available():
-		return false
-	var after: StringName = unlock[1]
-	return not played.is_empty() if after == &"" else played.has(after)
+## Previously played games stay unlocked, including games opened from Staff tools.
+func _unlocked(activity: Summonable) -> bool:
+	var id := activity.id()
+	var before: Array = PLAY_AFTER.get(id, [])
+	return activity.is_available() and (id in played or before.all(func(game: StringName) -> bool: return game in played))
 
 
 ## The places row: ? · eye · house · ✕ (design chat, Nov 18), the house with the stones badge showing
@@ -954,7 +933,7 @@ func _welcome() -> void:
 		await get_tree().create_timer(BREATH, false).timeout
 		_play(&"unlock", _mouth())   # the mechanism clicks ready
 		cauldron_menu.glow = 1.0
-		# Megan, Nov 18: the menu opens by itself here and Find Objects waits in front, glowing; the child pinches it.
+		# The menu opens by itself with the next playable game in front.
 		_open_menu()
 		if workshop != null:
 			workshop.attend(_mouth() + Vector3.UP * 0.25)
@@ -966,16 +945,14 @@ func _welcome() -> void:
 
 ## After a game, once the menu is back (not awaited): a game that just opened gets its lines (the dots, the first
 ## time: "Oh! Looks like we've woken another one!" / "The Dots are awake…"; story chat, Nov 18), then the stones.
-func _after_game(woke: Summonable, stones: int, grew: bool) -> void:
-	var other_line := {&"butterflies": BUTTERFLIES_BACK, &"turn_to_fit": CUP_DIFFERENT, &"real_life": REAL_LIFE_AWAKE,
+func _after_game(woke: Impression, stones: int, grew: bool) -> void:
+	var other_line := {&"shelf": SHELF_AWAKE, &"butterflies": BUTTERFLIES_BACK, &"turn_to_fit": CUP_DIFFERENT,
 			&"odd_color": ODD_COLOR_AWAKE}
-	if woke != null and woke.id() in other_line and (memory == null or memory.first_time(StringName("%s_awake" % woke.id()))):
-		var piece := _impression_of(woke)
-		if piece != null:
-			piece.touched()   # a gentle flutter of the icon
-			if workshop != null:
-				workshop.attend(piece.global_position)
-		await Onion.line(other_line[woke.id()], self)
+	if woke != null and woke.kind in other_line and (memory == null or memory.first_time(StringName("%s_awake" % woke.kind))):
+		woke.touched()
+		if workshop != null:
+			workshop.attend(woke.global_position)
+		await Onion.line(other_line[woke.kind], self)
 		if workshop != null:
 			workshop.attend(null)
 		if state != &"hub":
@@ -983,10 +960,9 @@ func _after_game(woke: Summonable, stones: int, grew: bool) -> void:
 				badge.land_all()
 			return
 		await get_tree().create_timer(BREATH, false).timeout
-	if woke != null and woke.id() == &"dots" and (memory == null or memory.first_time(&"dots_awake")):
-		var piece := _impression_of(woke)
-		if workshop != null and piece != null:
-			workshop.attend(piece.global_position)   # Onion looks toward it with interest
+	if woke != null and woke.kind == &"dots" and (memory == null or memory.first_time(&"dots_awake")):
+		if workshop != null:
+			workshop.attend(woke.global_position)
 		await Onion.line(DOTS_WOKE, self)
 		if state == &"hub":
 			await get_tree().create_timer(BREATH, false).timeout
@@ -1401,7 +1377,7 @@ func _play(sound: StringName, at: Vector3, pitch := 1.0) -> void:
 func _mouth() -> Vector3:
 	if workshop != null and is_instance_valid(workshop):
 		return workshop.mouth()
-	return App.head().global_position + Vector3(0, -0.4, -0.6)
+	return App.reality.in_front(0.6, 0.4).origin
 
 
 func _menu_mouth() -> Vector3:
@@ -1409,10 +1385,9 @@ func _menu_mouth() -> Vector3:
 
 
 func _menu_spot() -> Vector3:
-	var eye := App.head().global_transform
 	if cauldron_menu.in_game:
-		return eye * Vector3(0.0, 0.14, -0.45)
-	return ImpressionRing.spot(_mouth(), eye.origin)
+		return App.reality.in_front(0.45, -0.14).origin
+	return ImpressionRing.spot(_mouth(), App.reality.placement_frame().origin)
 
 
 ## Where Onion waits in the hub: beside the cauldron, lifted (the layout's reveal spot).
@@ -1426,7 +1401,7 @@ func _onion_spot() -> Vector3:
 func _workspace() -> Transform3D:
 	if workshop != null and workshop.layout != null:
 		return workshop.layout.bench
-	return Transform3D(Basis.IDENTITY, App.head().global_position)
+	return App.reality.placement_frame()
 
 
 func _exit_tree() -> void:

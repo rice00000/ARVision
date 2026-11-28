@@ -61,4 +61,6 @@ On a Quest 3 so far: the passthrough camera gives frames (left camera, feed `50`
 
 ## The room frame
 
+Reality owns gameplay placement. `placement_frame()` gives the level seat pose, `in_front()` places a stimulus ahead, and `work_surface()` supplies the play plane. **Play without table** fixes all three at the start pinch and skips room geometry for placement. Tracking and camera input stay live.
+
 After Quest recenter, Reality reads a tracked table anchor or measures a new tabletop from four agreeing depth looks. The activity rebuilds its layout from that table. First Visit returns to Intro to rebuild the workshop. The save is kept and interrupted rounds are unscored.

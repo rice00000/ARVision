@@ -483,12 +483,8 @@ func _problems() -> float:
 	return -bad
 
 
-## The cauldron's real height: the top at [param spot] (from depth) and its rim [param height]
-## (measured on the model). Moves everything standing on the table up or down with it.
-func set_cauldron(spot: Vector3, height: float) -> void:
-	var lift := spot.y - cauldron.y
-	cauldron.y += lift
-	mechanism.y += lift
+## Recompute dependent positions with the rim height measured on the model.
+func set_rim_height(height: float) -> void:
 	rim = height
 	_finish()
 

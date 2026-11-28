@@ -38,7 +38,7 @@ func _ready() -> void:
 	await _until(func() -> bool: return entry.tools_ready and entry.zones_available() and entry.get("_layout") != null, 2400)
 	await _pause(1.0)
 	_look(-0.45, 0.0)
-	entry.call(&"_to_shelf", false)
+	entry.call(&"_to_workshop", false)
 	await _until(func() -> bool:
 		_hub = app.find_child("WorkshopController", true, false) as WorkshopController
 		return _hub != null and _hub.state == &"hub" and not _hub.ring.turning, 1800)

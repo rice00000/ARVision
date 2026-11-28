@@ -76,10 +76,9 @@ func place_offer(menu_at: Vector3) -> void:
 
 
 func begin(place: Place) -> void:
-	var head := App.head()
 	_motion = _is_motion(place)
 	_subtitle.position = Vector3(0.0, -0.133 if _motion else 0.121, 0.0)
-	var focus := head.global_position - head.global_basis.z if _motion \
+	var focus := App.reality.in_front(1.0).origin if _motion \
 			else App.reality.work_surface().transform.origin + Vector3.UP * 0.1
 	place_status(focus)
 	var rounds := place.check_in.round_count()
@@ -96,7 +95,7 @@ func begin(place: Place) -> void:
 
 ## Settle the board in the direction of the real work, with room for the work and the guide's captions.
 func place_status(focus: Vector3) -> void:
-	var eye := App.head().global_position
+	var eye := App.reality.placement_frame().origin
 	var towards := focus - eye
 	var flat := Vector3(towards.x, 0.0, towards.z)
 	var ahead := flat.normalized()

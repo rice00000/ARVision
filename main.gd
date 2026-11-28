@@ -100,8 +100,8 @@ func intro() -> Entry:
 
 
 func _restart_for_table() -> void:
-	if switching:
-		return # the incoming scene will use the new table
+	if switching or App.reality.without_table:
+		return # placement may have changed since the deferred measurement
 	if current_scene == &"first_visit":
 		change_scene(&"intro") # rebuild the workshop and Onion from the new tabletop
 	else:

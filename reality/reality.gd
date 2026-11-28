@@ -32,8 +32,9 @@ var is_settled := true
 var announce_table := true
 
 var _surfaces: Array[Surface] = []
-var _selected_table: Surface
-var _selected_patch := false
+var _pinned: Surface
+var _start_frame: Transform3D
+var without_table := false
 var _focus := Vector3.ZERO
 ## Leisure rooms are separate from measured AR surfaces; training is paused.
 var home_room: Node3D
@@ -99,11 +100,12 @@ func kind() -> String:
 	return ""
 
 
-## Known flat surfaces of [param surface_kind] (&"table", &"floor", &"wall"...),
-## nearest the eyes first.
+## Measured surfaces available for placement, nearest first. Table-free play uses only its virtual plane.
 func surfaces(surface_kind: StringName) -> Array[Surface]:
-	var eye := App.head().global_position
 	var found: Array[Surface] = []
+	if without_table:
+		return found
+	var eye := App.head().global_position
 	found.assign(_surfaces.filter(func(surface: Surface) -> bool: return surface.kind == surface_kind))
 	found.sort_custom(func(a: Surface, b: Surface) -> bool:
 		return a.transform.origin.distance_to(eye) < b.transform.origin.distance_to(eye))
@@ -113,26 +115,55 @@ func surfaces(surface_kind: StringName) -> Array[Surface]:
 ## Where tabletop stimuli go: the nearest table in reach, else a virtual patch
 ## in front of the child (no room scan, or no table in it).
 func work_surface() -> Surface:
-	if _selected_patch or _selected_table in _surfaces:
-		return _selected_table
-	var eye := App.head().global_transform
+	if _pinned:
+		return _pinned
+	var eye := App.head().global_position
 	for table in surfaces(&"table"):
-		if table.transform.origin.distance_to(eye.origin) < TABLE_REACH:
+		if table.transform.origin.distance_to(eye) < TABLE_REACH:
 			return table
 	return patch()
 
 
-## A virtual patch [constant REACH] in front of the eyes and [constant BELOW_EYE] below them.
-func patch() -> Surface:
+## Level placement frame at the eyes. Table-free play keeps the seat and heading from the pinch.
+func placement_frame() -> Transform3D:
+	return _start_frame if without_table else _live_frame()
+
+
+func _live_frame() -> Transform3D:
 	var eye := App.head().global_transform
-	var forward := Vector3(-eye.basis.z.x, 0.0, -eye.basis.z.z).normalized()
-	var centre := eye.origin + forward * REACH + Vector3.DOWN * BELOW_EYE
-	return Surface.new(&"table", Transform3D(Basis.looking_at(forward), centre), Vector2(0.8, 0.5))
+	return Transform3D(Basis(Vector3.UP, eye.basis.get_euler().y), eye.origin)
+
+
+func in_front(distance: float, below := 0.0) -> Transform3D:
+	return placement_frame().translated_local(Vector3(0, -below, -distance))
+
+
+## In front of the seat, resting on the chosen work plane.
+func on_work_plane(distance: float) -> Transform3D:
+	var frame := in_front(distance)
+	frame.origin.y = work_surface().transform.origin.y
+	return frame
+
+
+## Eye-height frame facing the work surface for boards that scale to the child's reach.
+func facing_surface(surface: Surface) -> Transform3D:
+	var frame := placement_frame()
+	var toward := surface.transform.origin - frame.origin
+	toward.y = 0.0
+	if not toward.is_zero_approx():
+		frame.basis = Basis.looking_at(toward.normalized())
+	return frame
+
+
+func patch() -> Surface:
+	return Surface.new(&"table", in_front(REACH, BELOW_EYE), Vector2(0.8, 0.5))
 
 
 ## No real thing inside a ball of [param radius] resting on [param point]: room
 ## for something virtual of that size, e.g. a toy on the table between real objects.
 func is_free(point: Vector3, radius: float) -> bool:
+	if without_table:
+		return true
 	var ball := SphereShape3D.new()
 	ball.radius = radius
 	var query := PhysicsShapeQueryParameters3D.new()
@@ -145,22 +176,76 @@ func is_free(point: Vector3, radius: float) -> bool:
 ## The first real thing along the ray from [param from]: {position, normal}, the
 ## normal facing [param from]. Empty when nothing real is known there.
 func hit(from: Vector3, direction: Vector3) -> Dictionary:
+	return {} if without_table else _room_hit(from, direction)
+
+
+func _room_hit(from: Vector3, direction: Vector3) -> Dictionary:
 	var query := PhysicsRayQueryParameters3D.create(from, from + direction * HIT_RANGE, REALITY_LAYER)
 	var found := get_world_3d().direct_space_state.intersect_ray(query)
 	return {position = found.position, normal = found.normal} if found else {}
+
+
+## A calibration ray hit, including whether the point can be used as a tabletop.
+func table_hit(from: Vector3, direction: Vector3) -> Dictionary:
+	var result := hit(from, direction)
+	if result.is_empty():
+		return result
+	var at: Vector3 = result.position
+	var eye_y := App.head().global_position.y
+	var drop := eye_y - at.y
+	result.usable = drop > 0.2 and drop < 0.9 and (result.normal.y > 0.8 or _flat_top(at, eye_y))
+	return result
+
+
+func _flat_top(at: Vector3, eye_y: float) -> bool:
+	var heights: Array[float] = []
+	for offset: Vector3 in [Vector3.ZERO, Vector3.RIGHT, Vector3.LEFT, Vector3.FORWARD, Vector3.BACK]:
+		var found := hit(at + Vector3.UP * 0.1 + offset * 0.08, Vector3.DOWN)
+		if found.is_empty() or found.normal.y < 0.95:
+			return false
+		heights.append(found.position.y)
+	var drop := eye_y - heights[0]
+	return drop >= 0.25 and drop <= 0.8 and heights.max() - heights.min() <= 0.015
 
 
 func add_surface(surface: Surface) -> void:
 	_surfaces.append(surface)
 
 
-## Pins the work surface and ends the initial search. A virtual patch stays out of the measured surfaces.
-func select_table(surface: Surface, real := true) -> void:
-	_selected_table = surface
-	_selected_patch = not real
-	if real and surface not in _surfaces:
+func is_measured(surface: Surface) -> bool:
+	return surface in _surfaces
+
+
+func remove_surface(surface: Surface) -> void:
+	_surfaces.erase(surface)
+	if _pinned == surface:
+		_pinned = null
+
+
+func select_table(surface: Surface) -> void:
+	if not is_measured(surface):
 		add_surface(surface)
+	_pinned = surface
 	_settle()
+
+
+func pin_work_surface() -> Surface:
+	_pinned = work_surface()
+	_settle()
+	return _pinned
+
+
+func play_without_table() -> void:
+	_start_frame = _live_frame()
+	without_table = true
+	_pinned = patch()
+	_settle()
+
+
+## Starting a fresh calibration releases the previous visit's placement.
+func begin_table_setup() -> void:
+	_pinned = null
+	without_table = false
 
 
 func _settle() -> void:

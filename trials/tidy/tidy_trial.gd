@@ -655,20 +655,16 @@ func _build_shelf() -> void:
 		_frame = shelf_frame
 		_below = shelf_below
 	else:
-		var eye := App.head().global_position
 		var table := App.reality.work_surface()
-		var toward := table.transform.origin - eye
-		var ahead := Vector3(toward.x, 0.0, toward.z).normalized()
-		var local := table.transform.affine_inverse() * eye
-		var half := table.size * 0.5
-		var edge := table.transform * Vector3(clampf(local.x, -half.x, half.x), 0.0, clampf(local.z, -half.y, half.y))
-		var table_setback := (edge - eye).dot(ahead) - BENCH_NEAR
+		var seat := App.reality.facing_surface(table)
+		var eye := seat.origin
+		var table_setback := (table.closest_point(eye) - eye).dot(-seat.basis.z) - BENCH_NEAR
 		# Leave reach for thin pieces that sit deeper in the top cubbies.
 		var eye_height := eye.y - App.rig.global_position.y
 		var reach_setback := clampf(0.52 * (eye_height - 1.0), 0.01, 0.14)
 		var setback := minf(maxf(PREFERRED_SETBACK, table_setback), reach_setback)
-		_frame = Transform3D(Basis.looking_at(ahead), eye + ahead * setback)
-		_below = clampf(-toward.y - 0.01, BENCH_HIGHEST, BENCH_LOWEST)
+		_frame = seat.translated_local(Vector3.FORWARD * setback)
+		_below = clampf(eye.y - table.transform.origin.y - 0.01, BENCH_HIGHEST, BENCH_LOWEST)
 	_shelf = Node3D.new()
 	_shelf.name = "Shelf"
 	add_child(_shelf)

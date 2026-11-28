@@ -368,11 +368,7 @@ func _frame_image() -> Image:
 
 ## On the table, AHEAD in front of the eyes, facing the child.
 func _place() -> void:
-	var eye := App.head().global_transform
-	var forward := Vector3(-eye.basis.z.x, 0.0, -eye.basis.z.z).normalized()
-	var table_y := App.reality.work_surface().transform.origin.y
-	var spot := Vector3(eye.origin.x, table_y, eye.origin.z) + forward * AHEAD
-	global_transform = Transform3D(Basis.looking_at(forward), spot)
+	global_transform = App.reality.on_work_plane(AHEAD)
 
 
 func _build() -> void:

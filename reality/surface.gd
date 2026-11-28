@@ -27,6 +27,13 @@ func point(u: float, v: float) -> Vector3:
 	return transform * Vector3(u * size.x * 0.5, 0.0, v * size.y * 0.5)
 
 
+## Closest point on the bounded top face, including its edges.
+func closest_point(at: Vector3) -> Vector3:
+	var local := transform.affine_inverse() * at
+	var half := size * 0.5
+	return transform * Vector3(clampf(local.x, -half.x, half.x), 0.0, clampf(local.z, -half.y, half.y))
+
+
 ## Nearest sampled point on a plane accepted by [param free], or Vector2.INF.
 static func nearest_free(wanted: Vector2, distance: float, free: Callable) -> Vector2:
 	if free.call(wanted):

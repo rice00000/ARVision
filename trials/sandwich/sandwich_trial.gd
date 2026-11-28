@@ -32,18 +32,16 @@ var _celebrating := false
 
 func _setup(round_condition: TrialCondition) -> void:
 	_clear()
-	var head := App.head().global_position
-	var table := App.reality.work_surface().transform.origin
-	var forward := Vector3(table.x - head.x, 0, table.z - head.z).normalized()
-	var eye_height := head.y - App.rig.global_position.y
+	var table := App.reality.work_surface()
+	var seat := App.reality.facing_surface(table)
+	var eye_height := seat.origin.y - App.rig.global_position.y
 	var reach_scale := clampf(eye_height / 1.22, 0.83, 1.0)
-	var below := clampf(head.y - table.y - 0.02, 0.26, 0.37)
+	var below := clampf(seat.origin.y - table.transform.origin.y - 0.02, 0.26, 0.37)
 	var setback := clampf(0.4 * (eye_height - 1.0), 0.02, 0.07)
 	_counter = Node3D.new()
 	_counter.name = "Counter"
 	add_child(_counter)
-	_counter.global_transform = Transform3D(Basis.looking_at(forward).scaled(Vector3.ONE * reach_scale),
-		head + forward * setback + Vector3.DOWN * below)
+	_counter.global_transform = seat.translated_local(Vector3(0, -below, -setback)).scaled_local(Vector3.ONE * reach_scale)
 	Visuals.counter(_counter, WELL_POSITIONS, PLATE)
 	_recipe = ["lettuce", "tomato", "cheese"]
 	_recipe.shuffle() # fewer fillings are easier

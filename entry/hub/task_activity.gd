@@ -1,6 +1,6 @@
 class_name TaskActivity
 extends Summonable
-## One of Wei's tasks as a hub game (Real Life, Odd Color): a slice of its levels, easiest first, each played as
+## One of Wei's tasks as a hub game (Everyday Objects, Odd Color): a slice of its levels, easiest first, each played as
 ## Wei's own level at his bench spot with his own lines. Its bubble and its levels' row show the levels' own
 ## drawings (TaskLevel.picture, Wanchun's tools/card_pictures.py) in the game's frame (LevelPiece.drawn).
 
@@ -45,6 +45,8 @@ func summon(_workspace: Transform3D) -> void:
 	_left = false
 	SceneMarker.show_text("%s: %s" % [Impression.title_for(_id), take_level().title])
 	await App.session.play(played_level.plan)
+	if _left:
+		await Onion.line(WorkshopController.LEFT_EARLY, self)
 	finished.emit(&"done" if App.session.won and not _left else &"left")
 
 

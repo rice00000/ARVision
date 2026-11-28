@@ -92,7 +92,7 @@ func skip() -> void:
 		var beat := String(entry.beat)
 		var number := beat.get_slice(":", 0)
 		if number == "6":
-			entry.call(&"_to_shelf", false)
+			entry.call(&"_to_workshop", false)
 			_say("into the hub")
 			return
 		if NEXT_PART.has(number):

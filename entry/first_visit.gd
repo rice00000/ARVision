@@ -37,12 +37,10 @@ func run() -> void:
 		await App.reality.settled
 	Events.reported.connect(_on_reported)
 	Events.trial_ended.connect(func(_skill: StringName, success: bool, data: Dictionary) -> void:
-		if not data.get("probe", false) and not _motion.in_motion():
+		if _reminder != null and not data.get("probe", false):
 			_rounds_ended += 1
 			if success:
 				_rounds_won += 1)
-	_reminder = ShelfReminder.new()
-	add_child(_reminder)
 	var skip := App.main.get_node_or_null(^"LineSkip") as LineSkip
 	if skip != null:   # the invitation is an instruction until the child has taken a shape
 		skip.guards.append(_invitation_open)
@@ -61,11 +59,11 @@ func run() -> void:
 	start_with = &""
 	var welcome := invite
 	invite = false
-	# Real Life has no check-in: the table's (shelf shapes, odd colour) is not its skill.
-	var real_life := TaskActivity.new(&"real_life", SHELF_TASK, [&"outline", &"bookshelf", &"sandwich"], null)
+	# Everyday Objects does not use the shelf and odd-colour check-in.
+	var everyday := TaskActivity.new(&"real_life", SHELF_TASK, [&"outline", &"bookshelf", &"sandwich"], null)
 	var odd_color := TaskActivity.new(&"odd_color", SHELF_TASK, [&"odd_color_1", &"odd_color_2"],   # not the endless one
 			preload("res://content/places/table.tres"))
-	await controller.run(_onion, [shelf, real_life, dots, ButterflyActivity.new(), odd_color, TurnToFitActivity.new()],
+	await controller.run(_onion, [everyday, shelf, dots, ButterflyActivity.new(), odd_color, TurnToFitActivity.new()],
 			first, welcome, _motion.closing, _go_home)
 
 
@@ -88,6 +86,8 @@ func play_shelf(level: TaskLevel = null) -> StringName:
 		return await _more_shelf(level)
 	Tidy.onion_voice = true
 	_started = false
+	_reminder = ShelfReminder.new()
+	add_child(_reminder)
 	SceneMarker.show_text("Shelf")
 	var done := [false]
 	var outcome := [&"left"]
@@ -121,11 +121,13 @@ func play_shelf(level: TaskLevel = null) -> StringName:
 		_reminder.start()   # the invitation is done: if the child waits, the hand shows how to pick one up
 	while not done[0]:
 		await get_tree().process_frame
+	_reminder.queue_free()
+	_reminder = null
 	return outcome[0]
 
 
 func _invitation_open() -> bool:
-	return not _started
+	return _reminder != null and not _started
 
 
 func _play() -> StringName:
@@ -179,10 +181,12 @@ func leave_shelf() -> void:
 func _on_reported(what: StringName, data: Dictionary) -> void:
 	if App.session.block != null and App.session.block.probe:
 		return
-	if what == &"taken" or what == &"put":
-		_started = true
 	if what == &"put" and data.get("correct", false) and not _motion.in_motion():
 		_place_signal(StringName(str(data.get("thing", ""))))
+	if _reminder == null:
+		return
+	if what == &"taken" or what == &"put":
+		_started = true
 	if what == &"put" and data.get("correct", false) and not _fits_said and _shelf_plays == 1:
 		_fits_said = true
 		var ended := _rounds_ended

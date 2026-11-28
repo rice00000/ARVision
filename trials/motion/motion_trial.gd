@@ -93,7 +93,7 @@ func _setup(round_condition: TrialCondition) -> void:
 	var coherence: float = round_condition.value(&"coherence")
 	var signal_dots := roundi(coherence * _dots)
 	_tolerance = round_condition.value(&"tolerance")
-	_frame = in_front(MotionCloud.distance(round_condition))
+	_frame = App.reality.in_front(MotionCloud.distance(round_condition))
 	_cloud.global_transform = _frame
 	var trial_seed := _rng.randi_range(1, 1000000)
 	_signal_dots = signal_dots

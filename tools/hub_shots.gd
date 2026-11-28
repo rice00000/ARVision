@@ -2,7 +2,7 @@ extends Node
 ## Pictures of the workshop hub (Scenes 7–11, Hub chat Nov 17) for the full-pass review, to build/hub_flow/:
 ##   xvfb-run -a -s "-screen 0 1280x800x24" godot --rendering-driver opengl3 --xr-mode off --path . \
 ##       res://tools/hub_shots.tscn -- --profile=test_capture --mode=play
-## It runs the real flow from the shelf jump and presses for the child where a press is needed.
+## It runs the workshop flow from its welcome.
 
 var _out := ProjectSettings.globalize_path("res://build/hub_flow")
 var _n := 0
@@ -28,7 +28,7 @@ func _ready() -> void:
 	await _until(func() -> bool: return entry.tools_ready and entry.zones_available() and entry.get("_layout") != null, 2400)
 	await _pause(1.0)
 	_look(-0.6)
-	entry.call(&"_to_shelf", false)   # the opening's own hand-over: the first visit with its welcome
+	entry.call(&"_to_workshop", false)
 	await _until(func() -> bool: return App.main.current_scene == &"first_visit" and not App.main.switching)
 	await _until(func() -> bool:
 		_hub = app.find_child("WorkshopController", true, false) as WorkshopController
@@ -36,19 +36,21 @@ func _ready() -> void:
 	var hub := _hub
 	await _pause(0.6)
 	await _shot("s7_hub_closed", "Scene 7: the first visit: the menu closed: the ☰ over the brew, the cauldron glowing softly")
-	await _pause(5.5)
-	await _shot("s7_tap_cue", "Scene 7: after ~5 s, the teaching hand taps the cauldron")
-	_open(hub)
-	await _pause(0.6)
-	await _shot("s7_bubbles_rising", "Scene 7: one tap: the bubbles rise")
 	await _until(func() -> bool: return hub.ring.opened and not hub.ring.turning)
 	await _pause(1.5)
-	await _shot("s7_bubbles_first", "Scene 7: the bubble menu: the shelf, the dots closed beside it, buds")
-	_press(hub, &"shelf")
+	await _shot("s7_bubbles_first", "Scene 7: Everyday Objects in front, Find Objects and the dots locked")
+	_press(hub, &"real_life")
 	await _pause(0.12)
-	await _shot("s7_chosen_pop", "Scene 7: the shelf chosen: its bubble bursts into droplets (pop)")
+	await _shot("s7_chosen_pop", "Scene 7: Everyday Objects chosen")
 	await _pause(0.35)
-	await _shot("s7_chosen_title", "Scene 7: its name over it in retro letters (chime)")
+	await _shot("s7_chosen_title", "Scene 7: Everyday Objects title")
+	await _until(func() -> bool: return hub.state == &"game" and App.session.running and App.session.trial != null)
+	await _pause(0.8)
+	await _shot("s7_first_desk", "Ready to Study: three props to match on the desk")
+	await _finish_rounds()
+	await _until(func() -> bool: return hub.state == &"hub" and not hub.ring.turning, 1800)
+	await _shot("s8_shelf_unlocked", "Find Objects opens after the desk")
+	_press(hub, &"shelf")
 	await _until(func() -> bool: return hub.state == &"game" and App.session.running and App.session.trial != null)
 	await _pause(4.0)
 	await _shot("s8_shelf_game", "Scene 8: the shelf plays; the bubbles sank in; the exit token by the cauldron")
@@ -106,10 +108,6 @@ func _ready() -> void:
 	_look(-0.1)
 	await _shot("s10_staff_results", "Scene 10: Staff tools opens on Results, End session there")
 	get_tree().quit()
-
-
-func _open(hub: WorkshopController) -> void:
-	Events.selected.emit(&"right", hub.cauldron_menu.target, Vector3.ZERO, Vector3.FORWARD)
 
 
 func _press(hub: WorkshopController, kind: StringName) -> void:

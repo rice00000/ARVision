@@ -11,6 +11,8 @@ Godot **4.7.2**, GDScript, Mobile renderer, OpenXR, Godot OpenXR Vendors **5.1.0
 - **Meta XR Simulator:** runs as XR; without passthrough it uses the simulated room.
 - Options after `--`: `--profile=<id>` (this save for this run only; tests), `--plan=res://content/sessions/<plan>.tres`, `--sim` (simulated room even with passthrough).
 
+On any calibration screen, face the play area and pinch **Play without table**. The workshop and games use that seat and heading for the visit. **Staff tools → Redo setup** returns to table calibration.
+
 **Menu → Staff tools** opens **Tools** for the room intro, restart and exit. Intro jumps appear only in Intro, and Zones only after its layout exists. **Training**, **Vision**, **Progress** and **Saves** share the panel. **Vision** sets this child's filter, object size, help timing, time limits and difficulty, saved with the child ([vision profile](docs/vision-profile.md)). Training shows difficulty and skip controls only during a block. The left-palm menu pinch on Quest and **M** on PC also open it. Switching or restarting keeps progress and leaves interrupted rounds unscored.
 
 **Quest controls (hands, no controllers):** aim the hand ray at UI and pinch to confirm; touching a button does nothing. UI rays appear for open panels and aimed side entries. In tidy up, reach and pinch a thing, carry it to its sticker, then release. Sweep a hand to answer the dots; no pinch. For butterflies, pinch the net on the table, then swing it to meet them. Raise a hand above your eyes to ask for help. At the end, point at the yellow ball and pinch to play again.

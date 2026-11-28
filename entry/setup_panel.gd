@@ -36,6 +36,7 @@ var _clock := 0.0
 var _mode_button: EntryButton
 var _skip_button: EntryButton
 var _new_save_button: EntryButton   # Megan, Nov 18: "New player save" on every setup screen
+var _without_table_button: EntryButton
 
 ## The line at the foot of the plate.
 const HOW_TO_PRESS := "To press: aim the hand ray at a button, then pinch."
@@ -82,6 +83,11 @@ func _ready() -> void:
 	add_child(_new_save_button)
 	_new_save_button.setup("", &"entry_new_save", GREY, Vector2(0.22, 0.04), 0.01)
 	show_new_save(false)
+	_without_table_button = EntryButton.new()
+	_without_table_button.position = Vector3(SIZE.x * 0.5 - 0.11, _new_save_button.position.y, 0.012)
+	add_child(_without_table_button)
+	_without_table_button.setup("Play without table", &"entry_without_table", GREEN, Vector2(0.22, 0.04), 0.007)
+	_quiet(_without_table_button)
 	_skip_button = EntryButton.new()
 	_skip_button.position = Vector3(SIZE.x * 0.5 - SKIP_SIZE.x * 0.5, shortcut_y, 0.012)
 	add_child(_skip_button)
@@ -221,6 +227,7 @@ func _update_shortcuts() -> void:
 	var layer := Pointer.UI_LAYER if is_visible_in_tree() else 0
 	_mode_button.target.collision_layer = layer
 	_new_save_button.target.collision_layer = layer
+	_without_table_button.target.collision_layer = layer
 	_skip_button.target.collision_layer = layer
 
 

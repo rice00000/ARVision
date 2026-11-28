@@ -8,7 +8,7 @@ The opening ("scene one") is `entry/` in Wei's ARVision (Godot 4.7.2, Quest 3). 
 
 | File | What |
 |---|---|
-| `entry/entry.gd` | the opening: setup (4 steps for the grown-up), the parts (`_hello`, `_touch`, `_out`, `_reveal`, `_to_shelf`), Onion, cauldron, gear, panel, ripple, hand-over |
+| `entry/entry.gd` | the opening: setup (4 steps for the grown-up), the parts (`_hello`, `_touch`, `_out`, `_reveal`, `_to_workshop`), Onion, cauldron, gear, panel, ripple, hand-over |
 | `entry/setup_panel.gd`, `entry_button.gd` | the setup panel and its buttons (ray / pinch / hover, forgiving hit boxes) |
 | `entry/part_runner.gd` | everything a part waits on lives on one runner; a jump button frees it to cancel the part |
 | `entry/workshop.gd` | what survives the scene switch: Onion, cauldron, panel, gear (it becomes the shelf scene's guide) |
@@ -429,7 +429,7 @@ New phase bit `ARC` (the Gear part) so the gear's flight is only checked against
 * Built (`FIRST_THINGS := true` in `entry.gd`): when the opening builds its shelf it also has Wei's OWN code make the first
   round's things (`ShelfCopy.make_things`, the first visit plan's first condition, a fixed seed), hidden like the shelf; the
   ripple shows each as the ring reaches it: it grows in over 1.2 s and settles the last 4 cm onto the bench (`FIRST_THINGS_RISE`).
-  `_to_shelf()` hands the SAME seed to Wei's trial, so the first visit's trial makes the same things in the same places
+  The opening seeds Wei's shelf trial, so it makes the same things in the same places
   with no drop-in. **Edits to Wei's `trials/tidy/tidy_trial.gd`: two single-use static flags like `push` / `onion_voice`:**
   `seed_next` (non-zero: the next round's random numbers, also the global generator for its shuffles, start from it) and
   `things_arrive` (false: the next round's things are simply there, no bounce); about 17 lines; defaults change nothing.

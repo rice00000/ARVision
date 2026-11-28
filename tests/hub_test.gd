@@ -1,6 +1,6 @@
 extends TestCase
 ## The workshop hub, Scenes 7–11 (Megan's visual pass, Nov 18; `claude/VISUAL_PASS_LOG.md`): the cauldron is the
-## menu (a tap opens the fog menu), the first visit's welcome, tap cue and shelf, the dots and Wei's room's door
+## menu (a tap opens the fog menu), the first visit's welcome and game order, the dots and Wei's room's door
 ## joining after the first game, the exit token, lifting the gear out to finish, the dots' dimmed room and
 ## Onion's calm lines, and the closing.
 
@@ -8,15 +8,16 @@ var entry: Entry
 
 
 ## Into the hub as the opening's own flow leaves it (the first visit, with the welcome).
-func _to_hub() -> WorkshopController:
+func _to_hub(played: Array[StringName] = []) -> WorkshopController:
 	Engine.time_scale = 1.0
 	await boot(null, &"intro")
+	HubMemory.get_or_make().played.assign(played)
 	app.autostart = true
 	entry = app.get_node(^"Intro/Entry")
 	entry.plan_at_start = false
 	entry.run()
 	await until(func() -> bool: return entry.tools_ready and entry.zones_available(), 20.0)
-	entry.call(&"_to_shelf", false)
+	entry.call(&"_to_workshop", false)
 	await until(func() -> bool: return App.main.current_scene == &"first_visit" and not App.main.switching, 30.0)
 	await until(func() -> bool: return app.find_child("WorkshopController", true, false) != null, 10.0)
 	return app.find_child("WorkshopController", true, false) as WorkshopController
@@ -57,19 +58,20 @@ func _finish_rounds() -> void:
 		await frames(2)
 
 
-func test_the_welcome_opens_the_menu_with_only_the_shelf_unlocked() -> void:
+func test_the_welcome_opens_with_everyday_objects_in_front() -> void:
 	var said := record(Events.said)
 	var hub := await _to_hub()
 	expect(hub != null, "the hub runs in the first visit")
 	expect(await until(func() -> bool: return _said_line(said, WorkshopController.WELCOME), 20.0), "Onion: \"Welcome to the workshop.\"")
 	expect(await until(func() -> bool: return _said_line(said, WorkshopController.PARTICULAR), 20.0), "\"It's a bit particular, this place…\" (story chat, Nov 18)")
 	expect(await until(func() -> bool: return _said_line(said, WorkshopController.READY), 20.0), "the cauldron clicks ready: \"Well, this one's ready for us!\"")
-	expect_eq(hub.ring.impressions.size(), 6, "the shelf, then Real Life, the dots, the butterflies, Odd Color and the cup, locked")
-	expect_eq(hub.ring.impressions[0].kind, &"shelf", "the shelf")
-	expect(not hub.ring.impressions[0].sealed, "the shelf is open")
-	expect(hub.ring.impressions[1].kind == &"real_life" and hub.ring.impressions[1].sealed, "Real Life waits in a closed bubble (there's more)")
+	expect_eq(hub.ring.impressions.size(), 6, "all games are shown in the ring")
+	var first := hub.ring.impressions[0]
+	expect_eq(first.kind, &"real_life", "Everyday Objects comes first")
+	expect_eq(first.label(), "Everyday Objects", "the name shown and spoken")
+	expect(not first.sealed and hub.ring.impressions.slice(1).all(func(piece: Impression) -> bool: return piece.sealed),
+			"only Everyday Objects is open")
 	expect(await until(func() -> bool: return hub.state == &"hub", 10.0), "the hub waits")
-	# Megan, Nov 18: on "Well, this one's ready for us!" the menu opens by itself, Find Objects waiting in front.
 	expect(await until(func() -> bool: return hub.ring.opened and hub.ring.visible and not hub.ring.turning, 10.0), "the menu opened by itself with the line")
 	expect(App.session.trial == null, "nothing plays until the child chooses")
 	var cauldron := (App.main.get_node(^"Workshop") as Workshop).cauldron()
@@ -78,32 +80,34 @@ func test_the_welcome_opens_the_menu_with_only_the_shelf_unlocked() -> void:
 	var demo := hub.find_children("*", "DemoHand", true, false)
 	expect(await until(func() -> bool: return not hub.cauldron_menu.is_lit(), 3.0), "the cauldron's glow goes while the menu is open")
 	var eye := App.head().global_position
-	var shelf := hub.ring.impressions[0]
-	expect(shelf.global_position.distance_to(eye) < 0.62, "the shelf bubble is within easy ray-and-pinch reach (%.2f m; bubbles are pinched, not touched)" % shelf.global_position.distance_to(eye))
-	expect(hub.ring.leader() == shelf, "the waiting glow is on the open game, not a locked one")
+	expect(first.global_position.distance_to(eye) < 0.62, "the first bubble is within easy reach")
+	expect(hub.ring.front() == first and hub.ring.leader() == first, "the first game is centered and glowing")
 	expect(await until(func() -> bool: return (demo[0] as DemoHand).visible, WorkshopController.CUE_AFTER + 4.0),
 			"after ~5 s with no choice the hand shows aim-and-pinch")
+	expect_eq(demo[0].get("_aim_at"), first.target, "the teaching hand points at Everyday Objects")
 	expect(hub.stop_bubble == null, "no ✕ bubble in the hub")
 
 
-func test_after_the_first_shelf_real_life_opens_with_its_line_and_the_door_waits_below() -> void:
+func test_after_the_desk_find_objects_opens_with_its_line_and_the_door_waits_below() -> void:
 	var said := record(Events.said)
 	var hub := await _to_hub()
-	expect(await _choose(hub, &"shelf"), "the child pinches the shelf")
-	expect(await until(func() -> bool: return hub.state == &"game" and App.session.running, 20.0), "the shelf plays")
+	expect(await _choose(hub, &"real_life"), "the child pinches Everyday Objects")
+	expect(await until(func() -> bool: return hub.state == &"game" and App.session.trial != null, 20.0), "the desk plays")
+	expect_eq(hub.current.played_level.id, &"outline", "one pinch starts Ready to Study")
+	expect_eq(App.session.trial.layout().things.size(), 3, "the first desk starts with three things")
 	expect(hub.cauldron_menu.engraving.is_visible_in_tree(), "the ☰ engraved on the cauldron stays during the game")
 	expect(hub.stop_bubble == null, "no ✕ until the child taps the cauldron")
 	expect(not hub.ring.visible, "the menu drew into the cauldron for the game")
 	expect(not hub.carry.enabled, "the gear can't be lifted during a game")
 	Engine.time_scale = 4.0
 	await _finish_rounds()
-	expect(await until(func() -> bool: return _said_line(said, WorkshopController.REAL_LIFE_AWAKE), 40.0), "Onion: Real Life's line")
+	expect(await until(func() -> bool: return _said_line(said, WorkshopController.SHELF_AWAKE), 40.0), "Onion points out the shelf")
 	expect(await until(func() -> bool: return _in_hub(hub), 20.0), "back at the hub")
 	Engine.time_scale = 1.0
-	var kinds := hub.ring.impressions.map(func(i: Impression) -> StringName: return i.kind)
 	expect(hub.ring.opened and hub.ring.visible, "the menu rose again by itself")
-	expect(kinds.has(&"real_life"), "Real Life is in the menu (%s)" % [kinds])
-	expect(not hub.ring.impressions[1].sealed, "Real Life's bubble opened")
+	var shelf := hub.ring.impressions[1]
+	expect(shelf.kind == &"shelf" and not shelf.sealed, "Find Objects opened")
+	expect(hub.ring.front() == shelf, "the new game is centered")
 	expect(hub.ring.impressions[2].sealed, "the dots wait for the next return")
 	var cup := hub.ring.impressions.filter(func(i: Impression) -> bool: return i.kind == &"turn_to_fit")
 	expect(cup.size() == 1 and cup[0].sealed, "Turn to fit waits locked, the last game")
@@ -115,23 +119,23 @@ func test_after_the_first_shelf_real_life_opens_with_its_line_and_the_door_waits
 	var right := Vector3(eye.x - hub.ring.global_position.x, 0, eye.z - hub.ring.global_position.z).normalized().cross(Vector3.UP) * -1.0
 	expect(hub.ring.place_of(&"help").global_position.dot(right) < hub.ring.place_of(&"finish").global_position.dot(right), "? on the left, ✕ on the right")
 	expect(not _said_line(said, "Thank you for helping."), "cut")
-	# The earning moment (DESIGN_STONES_AND_LEVELS §2, §4): the first shelf's 3 stones fly into the house's badge,
+	# The first game's stones fly into the house's badge,
 	# then, the first time ever, Onion says what they're for.
 	expect(hub.badge != null, "the stones badge sits on the house")
 	var stones: int = App.module(&"Inventory").count(&"magic_stone")
-	expect(stones >= 3, "the first shelf earned 3 stones (%d)" % stones)
+	expect_eq(stones, 3, "the first desk earned 3 stones")
 	expect(await until(func() -> bool: return _said_line(said, WorkshopController.STONES_YOURS), 20.0), "Onion: \"These stones are yours.\"")
 	expect(await until(func() -> bool: return _said_line(said, WorkshopController.STONES_SPEND), 10.0), "\"You can spend them in the Virtual Workshop.\"")
 	expect_eq(hub.badge.count, stones, "the badge's count ends at the inventory's count")
 	expect(App.main.get_node(^"Magic").find_child("LevelCelebration", true, false) == null if App.main.has_node(^"Magic") else true, "no trophy in the workshop")
-	expect_eq(hub.ring.impressions[0].rows, 2, "the shelf grew a row (Shadow Match done)")
+	expect_eq(shelf.rows, 1, "the shelf has not been played yet")
 
 
 func test_a_cauldron_tap_in_a_game_pauses_it_and_its_x_ends_it_with_a_pinch_never_a_touch() -> void:
 	var said := record(Events.said)
 	var hub := await _to_hub()
-	expect(await _choose(hub, &"shelf"), "the child pinches the shelf")
-	expect(await until(func() -> bool: return hub.state == &"game" and App.session.running and App.session.trial != null, 20.0), "the shelf plays")
+	expect(await _choose(hub, &"real_life"), "the child pinches Everyday Objects")
+	expect(await until(func() -> bool: return hub.state == &"game" and App.session.running and App.session.trial != null, 20.0), "the desk plays")
 	Events.touched.emit(&"right", hub.cauldron_menu.target)   # a hand passing over the cauldron
 	await wait(0.5)
 	expect(hub.stop_bubble == null and not app.get_tree().paused, "a touch or hover over the cauldron never pauses a game")
@@ -152,8 +156,8 @@ func test_a_cauldron_tap_in_a_game_pauses_it_and_its_x_ends_it_with_a_pinch_neve
 
 func test_the_paused_game_carries_on_after_six_seconds_or_a_second_tap() -> void:
 	var hub := await _to_hub()
-	expect(await _choose(hub, &"shelf"), "the shelf is chosen")
-	expect(await until(func() -> bool: return hub.state == &"game" and App.session.running and App.session.trial != null, 20.0), "the shelf plays")
+	expect(await _choose(hub, &"real_life"), "Everyday Objects is chosen")
+	expect(await until(func() -> bool: return hub.state == &"game" and App.session.running and App.session.trial != null, 20.0), "the desk plays")
 	Events.selected.emit(&"right", hub.cauldron_menu.target, Vector3.ZERO, Vector3.FORWARD)
 	expect(await until(func() -> bool: return hub.stop_bubble != null, 5.0), "paused")
 	await wait(WorkshopController.STOP_WAIT + 1.0)
@@ -226,7 +230,7 @@ func test_the_dots_dim_the_room_put_subtitles_under_the_cloud_and_onion_answers_
 	entry.run()
 	await until(func() -> bool: return entry.tools_ready and entry.zones_available(), 20.0)
 	FirstVisit.start_with = &"motion"
-	entry.call(&"_to_shelf", true)
+	entry.call(&"_to_workshop", true)
 	await until(func() -> bool: return App.main.current_scene == &"first_visit" and not App.main.switching, 30.0)
 	expect(await until(func() -> bool: return _said_line(said, "So many little dots. It all looks a bit jumbled, doesn't it?"), 60.0), "Onion's intro to the dots")
 	var arrived := App.main.find_children("*", "MotionCloud", true, false)
@@ -255,8 +259,8 @@ func test_the_dots_dim_the_room_put_subtitles_under_the_cloud_and_onion_answers_
 func test_the_door_fades_to_weis_room_and_back_to_the_hub() -> void:
 	var said := record(Events.said)
 	var hub := await _to_hub()
-	expect(await _choose(hub, &"shelf"), "the child pinches the shelf")
-	expect(await until(func() -> bool: return hub.state == &"game" and App.session.running, 20.0), "the shelf plays")
+	expect(await _choose(hub, &"real_life"), "the child pinches Everyday Objects")
+	expect(await until(func() -> bool: return hub.state == &"game" and App.session.running, 20.0), "the desk plays")
 	Engine.time_scale = 4.0
 	await _finish_rounds()
 	expect(await until(func() -> bool: return _in_hub(hub) and hub.ring.door != null, 40.0), "back at the hub")
@@ -278,7 +282,7 @@ func test_the_door_fades_to_weis_room_and_back_to_the_hub() -> void:
 ## The socket sits at the table's front right (Megan, Nov 18; was right of middle, Nov 17 late). It fades under Wei's
 ## bench during the shelf (the board can reach it there too).
 func test_the_socket_sits_front_right_and_hides_under_the_bench_during_the_shelf() -> void:
-	var hub := await _to_hub()
+	var hub := await _to_hub([&"real_life"])
 	var workshop := App.main.get_node(^"Workshop") as Workshop
 	var socket := workshop.get("_mechanism") as Node3D
 	var eye := App.head().global_position
@@ -302,7 +306,8 @@ func test_the_socket_sits_front_right_and_hides_under_the_bench_during_the_shelf
 func test_the_house_says_its_name_and_the_stones_and_labels_wait_for_quiet() -> void:
 	var said := record(Events.said)
 	var hub := await _to_hub()
-	expect(await _choose(hub, &"shelf"), "the shelf is chosen")
+	expect(await _choose(hub, &"real_life"), "Everyday Objects is chosen")
+	expect(await until(func() -> bool: return App.session.running, 20.0), "the desk plays")
 	Engine.time_scale = 3.0
 	while App.session.running:
 		if App.session.trial != null and App.session.trial.is_running():
@@ -328,19 +333,19 @@ func test_the_house_says_its_name_and_the_stones_and_labels_wait_for_quiet() -> 
 	await frames(2)
 	expect(voice.speaking() == "Virtual Workshop", "the house's name is being said")
 	var counts := said.filter(func(args: Array) -> bool: return args[0] == count).size()
-	var shelf_name := Impression.title_for(&"shelf")
+	var game_name := "Everyday Objects"
 	hub.ring.hovered.emit(hub.ring.impressions[0])
 	await frames(2)
-	expect_eq(voice.speaking(), shelf_name, "the next bubble's name plays at once, cutting the last one")
+	expect_eq(voice.speaking(), game_name, "the next bubble's name plays at once, cutting the last one")
 	await wait(3.0)
 	expect_eq(said.filter(func(args: Array) -> bool: return args[0] == count).size(), counts, "the cut house doesn't go on to its count")
 	# One of Onion's own lines is never talked over by a name.
-	var named := said.filter(func(args: Array) -> bool: return args[0] == shelf_name).size()
+	var named := said.filter(func(args: Array) -> bool: return args[0] == game_name).size()
 	Onion.line(WorkshopController.STONES_SPEND, hub)
 	await frames(2)
 	hub.ring.hovered.emit(hub.ring.impressions[0])
 	await frames(2)
-	expect_eq(said.filter(func(args: Array) -> bool: return args[0] == shelf_name).size(), named, "no label while Onion is still speaking")
+	expect_eq(said.filter(func(args: Array) -> bool: return args[0] == game_name).size(), named, "no label while Onion is still speaking")
 	expect_eq(voice.speaking(), WorkshopController.STONES_SPEND, "Onion's line goes on")
 
 
@@ -350,11 +355,11 @@ func test_a_touch_on_a_bubble_never_chooses_it() -> void:
 	await until(func() -> bool: return hub.state == &"hub" and not hub.ring.turning and not app.get_tree().paused, 30.0)
 	Events.selected.emit(&"right", hub.cauldron_menu.target, Vector3.ZERO, Vector3.FORWARD)
 	expect(await until(func() -> bool: return hub.ring.opened and not hub.ring.turning, 10.0), "the menu is open")
-	var shelf := hub.ring.impressions[0]
-	Events.touched.emit(&"right", shelf.target)
+	var first := hub.ring.impressions[0]
+	Events.touched.emit(&"right", first.target)
 	await wait(1.0)
 	expect_eq(hub.state, &"hub", "a touch didn't choose it")
-	Events.selected.emit(&"right", shelf.target, Vector3.ZERO, Vector3.FORWARD)
+	Events.selected.emit(&"right", first.target, Vector3.ZERO, Vector3.FORWARD)
 	expect(await until(func() -> bool: return hub.state == &"game", 10.0), "a pinch does")
 
 
@@ -366,7 +371,7 @@ func test_the_dev_skip_moves_through_the_hub() -> void:
 	await until(func() -> bool: return hub.state == &"hub" and not hub.ring.turning and not app.get_tree().paused, 30.0)
 	skip.skip()
 	expect(await until(func() -> bool: return hub.ring.opened, 10.0), "skip opens the menu")
-	expect(await _choose(hub, &"shelf"), "the shelf is chosen")
+	expect(await _choose(hub, &"real_life"), "Everyday Objects is chosen")
 	await until(func() -> bool: return hub.state == &"game" and App.session.running, 30.0)
 	skip.skip()
 	expect(await until(func() -> bool: return hub.state == &"hub", 90.0), "skip wins the rounds: back at the hub")
@@ -378,7 +383,7 @@ func test_the_dev_skip_moves_through_the_hub() -> void:
 func test_the_finish_x_asks_first_and_a_second_x_closes() -> void:
 	var said := record(Events.said)
 	var hub := await _to_hub()
-	expect(await _choose(hub, &"shelf"), "the shelf is chosen")
+	expect(await _choose(hub, &"real_life"), "Everyday Objects is chosen")
 	await until(func() -> bool: return hub.state == &"game" and App.session.running, 20.0)
 	await _finish_rounds()
 	expect(await until(func() -> bool: return _in_hub(hub) and hub.ring.place_of(&"finish") != null and hub.ring.opened, 40.0), "the ✕ is in the places row")
@@ -404,7 +409,7 @@ func test_the_finish_x_asks_first_and_a_second_x_closes() -> void:
 func test_the_help_tour_plays_four_steps_and_a_real_action_stops_it() -> void:
 	var said := record(Events.said)
 	var hub := await _to_hub()
-	expect(await _choose(hub, &"shelf"), "the shelf is chosen")
+	expect(await _choose(hub, &"real_life"), "Everyday Objects is chosen")
 	await until(func() -> bool: return hub.state == &"game" and App.session.running, 20.0)
 	await _finish_rounds()
 	expect(await until(func() -> bool: return _in_hub(hub) and hub.ring.place_of(&"help") != null and hub.ring.opened, 40.0), "the ? is in the places row")
@@ -430,10 +435,10 @@ func test_the_butterflies_wait_locked_then_open_after_the_dots_and_play() -> voi
 	var hub := await _to_hub()
 	await until(func() -> bool: return hub.state == &"hub" and not hub.ring.turning, 30.0)
 	var kinds := hub.ring.impressions.map(func(i: Impression) -> StringName: return i.kind)
-	expect_eq(kinds, [&"shelf", &"real_life", &"dots", &"butterflies", &"odd_color", &"turn_to_fit"], "the games in order, the cup last")
+	expect_eq(kinds, [&"real_life", &"shelf", &"dots", &"butterflies", &"odd_color", &"turn_to_fit"], "the games in order, the cup last")
 	var butterflies := hub.ring.impressions[3]
 	expect(butterflies.sealed and butterflies.find_child("lock", true, false).visible, "the butterflies wait locked")
-	for kind: StringName in [&"shelf", &"real_life", &"dots"]:
+	for kind: StringName in [&"real_life", &"shelf", &"dots"]:
 		expect(await _choose(hub, kind), "%s is chosen" % kind)
 		await until(func() -> bool: return hub.state == &"game" and App.session.running, 60.0)
 		await _finish_rounds()

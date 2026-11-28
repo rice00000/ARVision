@@ -171,3 +171,27 @@ func test_without_a_table_in_reach_a_patch_goes_in_front() -> void:
 	expect((-surface.transform.basis.z).is_equal_approx(forward), "facing the way the child faces")
 	App.rig.global_position = Vector3(0, 0, 0.45) # the table edge just in reach again
 	expect(App.reality.work_surface().size.is_equal_approx(Vector2(1.2, 0.7)), "back on the table")
+
+
+func test_without_table_settles_a_pending_search_and_redo_restores_room_queries() -> void:
+	await boot()
+	var reality := App.reality
+	var table := reality.work_surface()
+	var cup := Vector3(-0.35, 0.72, -0.8)
+	reality.is_settled = false
+	var settled := record(reality.settled)
+	var session := App.session
+	reality.work_surface_reset.emit() # a queued measurement arrives just before the pinch
+	reality.play_without_table()
+	var front := reality.work_surface()
+	reality.add_surface(_turned_surface())
+	await frames(2)
+	expect_eq(settled.size(), 1, "the pending search releases its waiters immediately")
+	expect_eq(App.session, session, "a queued table measurement cannot restart table-free play")
+	expect_eq(reality.work_surface(), front, "a later measurement cannot take over")
+	expect(reality.surfaces(&"table").is_empty() and reality.hit(cup + Vector3.UP, Vector3.DOWN).is_empty(),
+		"room measurements do not place props or effects")
+	expect(reality.is_free(cup, 0.04), "real colliders do not displace virtual props")
+	reality.begin_table_setup()
+	expect_eq(reality.work_surface(), table, "calibration sees the room again")
+	expect(not reality.is_free(cup, 0.04), "calibrated props avoid the real cup")

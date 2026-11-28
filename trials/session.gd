@@ -84,9 +84,7 @@ func play(session_plan: SessionPlan, announce_plan := true, show_round_dots := t
 func _offer_replay() -> void:
 	var button := ReplayButton.new()
 	App.stage.add_child(button)
-	var eye := App.head().global_transform
-	var forward := Vector3(-eye.basis.z.x, 0.0, -eye.basis.z.z).normalized()
-	button.global_position = eye.origin + forward * 0.4 + Vector3.DOWN * 0.15
+	button.global_position = App.reality.in_front(0.4, 0.15).origin
 	Events.play(&"appear", button.global_position)
 	Events.say("To play again, point at the yellow ball and pinch.")
 	await button.pressed
@@ -196,7 +194,7 @@ func _run_block(announce_plan: bool, show_round_dots: bool) -> void:
 	if show_round_dots and block.rounds > 1:
 		_dots = RoundDots.new(block.rounds)
 		App.stage.add_child(_dots)
-		_dots.place(trial.in_front(0.85, -0.36))
+		_dots.place(App.reality.in_front(0.85, -0.36))
 	if announce_plan and block.probe:
 		await Events.say(block.intro, self)
 	var round_index := 0

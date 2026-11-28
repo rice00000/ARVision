@@ -4,8 +4,7 @@ extends Node3D
 ## A calm introduction in the child's real room: Onion, the cream-and-sage cauldron
 ## and quiet piano. Activating the cauldron lets things out through its opening, and
 ## a gentle ripple spreads through the nearby room and shows its hidden workshop.
-## Then Wei's shelf activity (his World) starts inside that workshop, with Onion
-## staying beside the child as the one guide.
+## Then the workshop's game menu opens, with Onion staying beside the child as the guide.
 ##
 ## Not decided yet, so only placeholders here: what comes out of the cauldron, how
 ## the child activates it (now: touch it), the workshop's real assets.
@@ -74,12 +73,10 @@ var simulate_child := false
 ## Setup has four steps: hands, table, reach, sound and room.
 const SETUP_STEPS := 4
 
-var _table: Surface
 var _box := Node3D.new()            # the cauldron on the table
 var _rim := 0.15                    # height of the rim above the table, metres (measured)
 var _mouth := Vector3.ZERO          # centre of the opening (the brew's surface), world
 var _mouth_radius := 0.05           # radius of the opening, metres (measured)
-var _left := Vector3.LEFT           # the child's left, flat (set when the cauldron is placed)
 var _orb := Onion.new()             # Onion (the guide); moves around
 var _handed_over := false           # the workshop has Onion and the cauldron now
 var _clock := 0.0
@@ -100,8 +97,6 @@ var beat := ""
 var tools_ready := false
 var _shelf: ShelfCopy               # Wei's shelf, built by his own code, shown by the ripple
 var _bench := Transform3D.IDENTITY  # Wei's bench frame: at the eyes, facing the work surface
-var _bench_below := 0.35            # its top, metres below that frame
-var _bench_half := 0.27             # its half width, metres
 var _ahead := Vector3.FORWARD       # straight ahead from the seat, flat (at the start)
 
 ## Sent when the child touches (or points at and pinches) the cauldron.
@@ -125,7 +120,6 @@ var _cauldron_distance := CAULDRON_DISTANCE   # metres from the eyes; the reach 
 var _reach_seen := 0.0              # the farthest the hand slid out along the table, metres
 ## Tests can bypass the setup steps and wait at the Start screen.
 var skip_setup := PlayMode.testing_now()
-var _skip_rest_of_setup := false    # "Skip setup" was pressed (dev and play: Megan, Nov 17)
 ## "Redo setup" (staff tools): the next opening runs all four steps, without offering the last setup.
 static var redo_next := false
 var _table_scanned := false         # step 2 confirmed a table the room scan found (only those are kept)
@@ -133,7 +127,6 @@ var _table_scanned := false         # step 2 confirmed a table the room scan fou
 ## before pressing anything turn it off.
 var plan_at_start := true
 var _plan_head := Transform3D.IDENTITY   # the head pose the room was planned from (at Start)
-var _planned := false
 var _sounds: Sounds
 var _music := AudioStreamPlayer.new()
 var _tapped := false               # the child has tapped the cauldron (it counts from when Onion is up)
@@ -249,7 +242,7 @@ func run() -> void:
 		_set_up_for(&"hello" if part == &"all" else (&"shelf" if part in HUB_JUMPS else part))
 		if part in HUB_JUMPS:   # straight into the hub, its whole menu there; a game starts at once (Megan, Nov 18)
 			FirstVisit.start_with = &"" if part == &"hub" else part
-			await _to_shelf(true)
+			await _to_workshop(true)
 			return
 		_part_running = true
 		_play(part, fast, _runner)   # not awaited: a jump button can cut in
@@ -258,37 +251,28 @@ func run() -> void:
 		if how == &"interrupted":
 			continue
 		Engine.time_scale = 1.0
-		await _to_shelf(false)   # Start, or a jump that played on from its part (Megan, Nov 18): into the hub
+		await _to_workshop(false)
 		return
 
 
 ## Plans the room once, from ONE head pose taken now, and builds the cauldron, Onion, the shelf and the
 ## workshop for every part. The table is then pinned, so nothing found later moves the plan.
 func _plan_and_build() -> void:
-	_plan_head = App.head().global_transform
-	_planned = true
-	_ahead = Vector3(-_plan_head.basis.z.x, 0.0, -_plan_head.basis.z.z).normalized()
-	_table = App.reality.work_surface()
-	var real := App.reality.surfaces(&"table").has(_table)
-	_layout = _new_layout(_table, real, _reach_measured)
-	App.reality.select_table(_table, real)
+	_plan_head = App.reality.placement_frame()
+	_ahead = -_plan_head.basis.z
+	_layout = _new_layout(_plan_head, App.reality.pin_work_surface(), _reach_measured)
 	await _plan_layout()
 	# Wei's shelf (here and in the first visit) stands where the plan put the bench, not where the head is.
 	ShelfCopy.shelf_frame = _layout.bench
 	ShelfCopy.shelf_below = _layout.bench_below
 	_build_shelf()
-	_build_cauldron(await _cauldron_spot())
+	_build_cauldron(_layout.cauldron)
+	_layout.set_rim_height(_rim)
 	_build_mechanism()
 	_build_gear()
 	_build_onion()
-	_build_workshop()
 	_preload_first_visit()
 	_placement_summary()
-
-
-## The head pose the room was planned from (live before the plan).
-func _head() -> Transform3D:
-	return _plan_head if _planned else App.head().global_transform
 
 
 ## One line that says where everything was placed from, for headset runs (adb logcat | grep ENTRY).
@@ -573,7 +557,7 @@ func _reveal() -> void:
 	_orb.actions.lean_to(_runner, 0.2, 0.5)
 	await say(REVEAL_LINE)   # SCRIPT.md, approved Nov 17 (subtitle only until the voice is baked)
 	_orb.actions.lean_to(_runner, 0.0, 0.5)
-	# Scene 7: no shelf here any more: the hub's ring offers it (it rises out of the cauldron, WorkshopController).
+	# The games appear in the hub's ring after the reveal.
 	while rippling.on:
 		await _runner.tick
 	_attend(null)   # turns toward the child
@@ -583,8 +567,7 @@ func _reveal() -> void:
 	await _move(_orb, _orb.global_position + Vector3.UP * 0.04, 0.8)
 	_move(_orb, _aside_spot() + Vector3.UP * 0.1, 1.2)   # the workshop takes it on beside the shelf
 	_attend(null)
-	# Then the hub (first_visit.gd → WorkshopController, Scene 7): the shelf rises into the ring and Onion
-	# says "Welcome to the workshop.".
+	# The hub opens the menu after Onion's welcome.
 
 
 ## The workshop's lanterns (and their roof beams) light up as the reveal's light reaches each one, nearest
@@ -593,7 +576,7 @@ func _reveal() -> void:
 func _light_lanterns() -> void:
 	_put_out_lanterns()   # a jump replayed the reveal
 	var middle := _layout.table.origin if _layout != null else _ripple_origin
-	var hung := Lantern.hang_style(App.main, _mouth, App.head().global_position, middle)
+	var hung := Lantern.hang_style(App.main, _mouth, _plan_head.origin, middle)
 	Lantern.from_reveal = hung
 	Lantern.from_reveal_rafters = App.main.get_node_or_null(^"Rafters") as Node3D
 	var beams: Array[MeshInstance3D] = []
@@ -637,13 +620,12 @@ const LANTERN_STAGGER := 0.15   # seconds between lanterns lighting at the revea
 const REVEAL_LINE := "It hasn't done that in ages!"
 
 
-## 5. Into the shelf activity, inside the revealed workshop. Onion stays.
-func _to_shelf(fast := false) -> void:
-	_beat("5: to the shelf")
+## Hand the revealed room over to the workshop hub.
+func _to_workshop(fast := false) -> void:
+	_beat("5: to the workshop")
 	if not fast:
 		FirstVisit.invite = true   # the opening's own flow: the hub's first visit, with Onion's welcome
-	# (The shelf is no longer shown by the reveal: the real trial's things arrive as Wei's do.)
-	Engine.time_scale = 1.0   # Wei's World at normal speed
+	Engine.time_scale = 1.0
 	# The hub lifts the gear out to finish (visual pass, Nov 18): it must stand in its socket, and only the
 	# hub's own Carry may handle it from here (a DEV jump skips the reveal: seat it now).
 	if is_instance_valid(_carry):
@@ -651,8 +633,8 @@ func _to_shelf(fast := false) -> void:
 	if is_instance_valid(_gear) and not _gear.visible:
 		_dock_at_once()
 	_hand_over()
-	_beat("done: Wei's World")
-	App.main.change_scene.call_deferred(&"first_visit", false)   # no black blink: the room just goes on   # Onion leads the first shelf level
+	_beat("done: workshop")
+	App.main.change_scene.call_deferred(&"first_visit", false)   # no black blink at the handover
 
 
 
@@ -686,6 +668,7 @@ func _setup() -> void:
 		_panel.hide_all()
 		print("ENTRY setup: skipped (tests)")
 		return
+	App.reality.begin_table_setup()
 	_setting_up = true
 	_table_scanned = false
 	if not redo:
@@ -877,9 +860,7 @@ func _room_check() -> void:
 
 ## A soft chime half a metre ahead (Wei's touch feedback: a sound and a small mark).
 func _chime() -> void:
-	var head := App.head().global_transform
-	var ahead := Vector3(-head.basis.z.x, 0.0, -head.basis.z.z).normalized()
-	Events.feedback.emit(&"hint", head.origin + ahead * 0.5 + Vector3.DOWN * 0.2)
+	Events.feedback.emit(&"hint", App.reality.in_front(0.5, 0.2).origin)
 
 
 # --- TESTING: Start, and jumping to one part ----------------------------------
@@ -902,7 +883,7 @@ func _choose_part() -> StringName:
 ## The first setup answer, or &"skip" when Skip or Tools queued a part.
 func _take_press(ids: Array) -> StringName:
 	if get_tree().paused: return &""
-	if _queued_part != &"" or _skip_rest_of_setup: return &"skip"
+	if _queued_part != &"": return &"skip"
 	var result := &""
 	for id in _presses:
 		if id in ids:
@@ -1024,8 +1005,11 @@ func _on_target(target: Target) -> void:
 		_panel.show_new_save(new_save)
 		print("ENTRY setup: new player save ", "on" if new_save else "off")
 		return
-	if target != null and target.id in [&"entry_skip_setup", &"entry_part_all"]:
+	if target != null and target.id in [&"entry_skip_setup", &"entry_part_all", &"entry_without_table"]:
 		(target.get_parent() as EntryButton).flash()
+		if target.id == &"entry_without_table":
+			App.reality.play_without_table()
+			_use_reach(0.0)
 		if target.id == &"entry_skip_setup":
 			print("ENTRY setup: skip pressed")
 		if new_save:
@@ -1237,14 +1221,13 @@ func _plan_layout() -> void:
 
 
 ## A layout for [param table] from where the head is now, straight ahead from the seat.
-func _new_layout(table: Surface, real: bool, measured: float) -> EntryLayout:
+func _new_layout(head: Transform3D, table: Surface, measured: float) -> EntryLayout:
 	var layout := EntryLayout.new()
-	var head := _head()
 	layout.eye = head.origin
-	layout.ahead = Vector3(-head.basis.z.x, 0.0, -head.basis.z.z).normalized()
+	layout.ahead = -head.basis.z
 	layout.table = table.transform
 	layout.table_size = table.size
-	layout.real_table = real
+	layout.real_table = App.reality.is_measured(table)
 	layout.reach = measured
 	return layout
 
@@ -1272,7 +1255,7 @@ func _step_table() -> bool:
 			await get_tree().process_frame
 	var eye := App.head().global_transform
 	var table := App.reality.work_surface()
-	var real := App.reality.surfaces(&"table").has(table)
+	var real := App.reality.is_measured(table)
 	var outline := _outline(table, real)
 	if PlayMode.is_dev():   # what setup found: every other table too, in grey, with its distance
 		for other in App.reality.surfaces(&"table"):
@@ -1337,7 +1320,7 @@ func _step_table() -> bool:
 func _table_panel(table: Surface, real: bool) -> void:
 	var drop := App.head().global_position.y - table.transform.origin.y
 	var comfy := drop >= 0.25 and drop <= 0.8
-	var layout := _new_layout(table, real, 0.0).plan()
+	var layout := _new_layout(App.reality.placement_frame(), table, 0.0).plan()
 	var crowded := layout.overlaps().filter(func(o: Dictionary) -> bool: return o.how == "on the table").size()
 	var far := layout.out_of_reach().size()
 	var big := crowded == 0 and far == 0
@@ -1382,17 +1365,14 @@ func _aim() -> void:
 
 func _aim_at(origin: Vector3, direction: Vector3) -> void:
 	_aim_hit = {}
-	var found: Dictionary = App.reality.hit(origin, direction)
+	var found := App.reality.table_hit(origin, direction)
 	if found.is_empty():
 		_aim_dot.visible = false
 		return
 	var at: Vector3 = found.position
 	_aim_dot.visible = true
 	_aim_dot.global_position = at
-	var eye := App.head().global_position
-	var level := (found.normal as Vector3).y > 0.8 or _flat_at(eye, at + Vector3.UP * 0.1) != null
-	var height_ok := eye.y - at.y > 0.2 and eye.y - at.y < 0.9
-	if level and height_ok:
+	if found.usable:
 		_aim_hit = found
 	_aim_material.albedo_color = Color(0.3, 0.95, 0.5, 0.9) if not _aim_hit.is_empty() else Color(0.6, 0.6, 0.6, 0.8)
 
@@ -1441,7 +1421,7 @@ func _build_cauldron(spot: Vector3) -> void:
 	add_child(_box)
 	_box.global_position = spot
 	# Handles to the sides: the cauldron's front faces the child.
-	var to_child := App.head().global_position - spot
+	var to_child := _plan_head.origin - spot
 	_box.rotation.y = atan2(to_child.x, to_child.z)
 	var cauldron: Node3D = CAULDRON.instantiate()
 	_box.add_child(cauldron)
@@ -1499,8 +1479,6 @@ func _build_shelf() -> void:
 	add_child(_shelf)
 	_shelf._build_shelf()
 	_bench = _shelf.frame()
-	_bench_below = _shelf.top_below()
-	_bench_half = _shelf.half_wide()
 	var frame := _bench
 	# A pivot under the bench's middle, so the shelf can grow in from there.
 	var pivot := Node3D.new()
@@ -1523,8 +1501,7 @@ func _preload_first_visit() -> void:
 	ResourceLoader.load_threaded_request(path, "", true)
 
 
-## The first round's things, made now by Wei's own code with a fixed seed (the first visit's trial then makes
-## the SAME ones from the same seed: [method _to_shelf]), hidden like the shelf until the ripple reaches each.
+## The first shelf round's things, made by Wei's own code with a fixed seed and hidden with the shelf.
 ## So the ripple reveals the shelf and its things together and nothing is swapped when the shelf level starts.
 func _build_first_things() -> void:
 	var block := FirstVisit.SHELF_TASK.level_by_id(FirstVisit.TUTORIAL_LEVEL).plan.blocks[0]
@@ -1550,49 +1527,10 @@ func _on_node_added(node: Node) -> void:
 		print("ENTRY shelf: Wei's trial has its own now")
 
 
-## Where the cauldron goes: the layout's spot (EntryLayout: left of the middle, in reach, clear of the
-## panel). At the real table's height when depth finds a flat, level patch there (a lap doesn't
-## count), else the found table's height, else the bench's. The layout follows its real height.
-func _cauldron_spot() -> Vector3:
-	var eye := _bench.origin
-	_left = _ahead.rotated(Vector3.UP, PI * 0.5)
-	var spot := _layout.cauldron
-	if _layout.real_table:
-		var flat: Variant = _flat_at(eye, Vector3(spot.x, eye.y, spot.z))   # the real top's height, if depth sees it
-		if flat != null and absf((flat as Vector3).y - spot.y) < 0.05:
-			spot.y = (flat as Vector3).y
-		print("ENTRY spot: cauldron on the confirmed table, ", snappedf(eye.y - spot.y, 0.01), " m below the eyes")
-		return spot
-	spot.y = eye.y - _bench_below
-	for attempt in 12:   # about 3 s
-		var flat: Variant = _flat_at(eye, Vector3(spot.x, eye.y, spot.z))
-		if flat != null:
-			print("ENTRY spot: real table by depth, ", _away(flat), " m away, ", snappedf(eye.y - (flat as Vector3).y, 0.01), " m below the eyes")
-			return flat
-		await _wait(0.25)
-	print("ENTRY spot: no table; at the bench's height, ", _away(spot), " m away")
-	return spot
-
-
 ## Seen from above, how far [param point] is from the head, metres.
 func _away(point: Vector3) -> float:
 	var eye := App.head().global_position
 	return snappedf(Vector2(point.x - eye.x, point.z - eye.z).length(), 0.01)
-
-
-## The tabletop under [param above] if it is level and flat over 16 cm at table
-## height below [param eye]; else null.
-func _flat_at(eye: Vector3, above: Vector3) -> Variant:
-	var heights: Array[float] = []
-	for offset: Vector3 in [Vector3.ZERO, Vector3(0.08, 0, 0), Vector3(-0.08, 0, 0), Vector3(0, 0, 0.08), Vector3(0, 0, -0.08)]:
-		var found: Dictionary = App.reality.hit(above + offset, Vector3.DOWN)
-		if found.is_empty() or found.normal.y < 0.95:
-			return null
-		heights.append(found.position.y)
-	var drop := eye.y - heights[0]
-	if drop < 0.25 or drop > 0.8 or heights.max() - heights.min() > 0.015:
-		return null
-	return Vector3(above.x, heights[0], above.z)
 
 
 ## The box around every mesh under [param root], in world space.
@@ -1839,9 +1777,9 @@ func _build_mechanism() -> void:
 	_mechanism = Node3D.new()
 	_mechanism.name = "Mechanism"
 	add_child(_mechanism)
-	var spot := _mechanism_spot()
+	var spot := _layout.mechanism
 	_mechanism.global_position = spot
-	var eye := _head().origin
+	var eye := _plan_head.origin
 	_mechanism.rotation.y = atan2(eye.x - spot.x, eye.z - spot.z)   # its front (+z) to the child
 	var brass := _lit(Color(0.72, 0.55, 0.25), 0.4)
 	var dark := _lit(Color(0.07, 0.08, 0.09))
@@ -1901,13 +1839,6 @@ func _build_mechanism() -> void:
 	# Where the gear lands: beside the cauldron, clear of it and the panel, in reach (EntryLayout).
 	_gear_rest = _layout.gear_rest
 	print("ENTRY mechanism: ", _away(spot), " m away at ", snappedf(rad_to_deg(_ahead.signed_angle_to(Vector3(spot.x - eye.x, 0.0, spot.z - eye.z).normalized(), Vector3.UP)), 1), " degrees")
-
-
-## Where the panel goes in the opening (EntryLayout): on the table, the socket in reach, clear of
-## the cauldron and of where the gear lands. The layout first takes the cauldron's real height.
-func _mechanism_spot() -> Vector3:
-	_layout.set_cauldron(_box.global_position, _rim)
-	return _layout.mechanism
 
 
 ## The cauldron and the panel (with the gear in it) at their spots for the revealed room, where
@@ -2279,19 +2210,6 @@ func _glint(at: Vector3, normal: Vector3) -> void:
 	fade.tween_callback(disc.queue_free)
 
 
-## PLACEHOLDER workshop around the seated child: Wei's shelf (built at the start),
-## drifting motes, and outside the play circle a soft doorway of light: a glimpse of
-## a larger world. Real assets later.
-func _build_workshop() -> void:
-	var eye := App.head().global_position
-	var ahead := -_left.rotated(Vector3.UP, PI * 0.5)
-	var table_y := _box.global_position.y
-	var around := func(degrees: float, distance: float, height: float) -> Vector3:
-		return Vector3(eye.x, height, eye.z) + ahead.rotated(Vector3.UP, deg_to_rad(degrees)) * distance
-	# (The doorway of light was removed: Megan, Oct 31.)
-	print("ENTRY workshop: ", _details.size(), " details")
-
-
 ## Puts [param detail] at [param where], hidden until the ripple reaches it.
 func _detail(detail: Node3D, where: Vector3) -> void:
 	if detail.get_parent() == null:
@@ -2354,7 +2272,7 @@ const TRY_CARRY_KEY := KEY_G
 ## clear; and lets the teaching hand remind a child who has not picked the gear up. The hand only
 ## ever shows the gesture: it never carries the gear anywhere.
 func _configure_interaction() -> void:
-	_carry.configure(_gear_rest.y, _head().origin, maxf(_cauldron_distance, 0.45) + 0.15,
+	_carry.configure(_gear_rest.y, _plan_head.origin, maxf(_cauldron_distance, 0.45) + 0.15,
 		_mechanism.rotation.y, _box.global_position, CAULDRON_WIDTH * 0.5 + 0.06)
 	_carry.follow(_box, _mechanism)   # they move at the reveal
 	Events.selected.connect(_on_desktop_click)
