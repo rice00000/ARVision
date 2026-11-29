@@ -9,7 +9,10 @@ extends RefCounted
 const ACTIONS: Array[StringName] = [&"trigger_click", &"grip_click"]
 
 var rig: Rig
+var replaying := false
+var replaying_xr := false
 var _trackers: Dictionary[StringName, XRControllerTracker] = {}
+var _joints: Dictionary[StringName, XRHandTracker] = {}
 
 
 func _init(target: Rig) -> void:
@@ -83,8 +86,29 @@ func track(side: StringName, on: bool) -> void:
 		_trackers[side].invalidate_pose(&"aim")
 
 
+## Replay registers the same skeleton trackers that TrackedHand reads on Quest.
+func joint_tracker(side: StringName) -> XRHandTracker:
+	if not _joints.has(side):
+		var tracker := XRHandTracker.new()
+		tracker.name = StringName("/user/hand_tracker/%s" % side)
+		tracker.type = XRServer.TRACKER_HAND
+		tracker.hand = _trackers[side].hand
+		XRServer.add_tracker(tracker)
+		_joints[side] = tracker
+	return _joints[side]
+
+
+func clear_replay() -> void:
+	for tracker in _joints.values():
+		XRServer.remove_tracker(tracker)
+	_joints.clear()
+	replaying = false
+	replaying_xr = false
+
+
 ## Removes the trackers. Called when the rig goes away.
 func release() -> void:
+	clear_replay()
 	for tracker in _trackers.values():
 		XRServer.remove_tracker(tracker)
 	_trackers.clear()

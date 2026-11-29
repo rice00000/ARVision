@@ -83,6 +83,10 @@ var _page_shown: StringName = &"Training"
 var _from_menu := false
 var _status := Label3D.new()
 var _intro_status := Label3D.new()
+var _tools_actions := Node3D.new()
+var _trajectory_status := Label3D.new()
+var _trajectory_start: Target
+var _trajectory_stop: Target
 var _confirm_label := Label3D.new()
 var _confirmed_action: StringName
 var _pending: Target
@@ -123,6 +127,11 @@ func _exit_tree() -> void:
 		App.hold_pause(&"facilitator", false) # the panel goes with this node
 	else:
 		_panel.free()
+
+
+func _process(_delta: float) -> void:
+	if is_open and _page_shown == &"Trajectory":
+		_refresh_trajectory()
 
 
 func toggle() -> void:
@@ -270,6 +279,12 @@ func _activate() -> void:
 			return
 		&"fac_tools":
 			_show(&"Tools")
+		&"fac_trajectory":
+			_show(&"Trajectory")
+		&"fac_trajectory_start":
+			App.module(&"Trajectory").start()
+		&"fac_trajectory_stop":
+			App.module(&"Trajectory").stop()
 		&"fac_cancel_tool":
 			_show(&"Results" if _confirmed_action == &"fac_end_session" else &"Tools")
 		&"fac_add_stones":
@@ -340,11 +355,13 @@ func _refresh() -> void:
 	_refresh_results()
 	_name.text = "Name: %s_" % _typed
 	_refresh_tools()
+	if _page_shown == &"Trajectory":
+		_refresh_trajectory()
 
 
 func _refresh_tools() -> void:
 	var intro := App.main.intro()
-	var tools := _pages[&"Tools"]
+	var tools := _tools_actions
 	_clear_buttons(tools)
 	var can_jump := intro != null and intro.tools_ready
 	_intro_status.text = "Intro: " + intro.beat if can_jump else "Tools"
@@ -365,6 +382,17 @@ func _refresh_tools() -> void:
 		actions.append(["fac_credits", "Model credits"])
 	top = _place_tool_rows(tools, actions, 2, top)
 	_place_tool_rows(tools, [["fac_restart", "Restart scene"], ["fac_exit", "Exit app"]], 2, top)
+
+
+func _refresh_trajectory() -> void:
+	var trajectory := App.module(&"Trajectory")
+	var recording: bool = trajectory.is_recording()
+	var status: String = trajectory.status_text()
+	if _trajectory_status.text != status:
+		_trajectory_status.text = status
+	if _disabled.get(_trajectory_start) != recording:
+		_enable(_trajectory_start, not recording)
+		_enable(_trajectory_stop, recording)
 
 
 ## Place a group of tools and return the centre of the next free row.
@@ -671,7 +699,26 @@ func _build() -> void:
 	_button("fac_copy", "Copy this save", Vector2(0.2, 0.045), Vector2(0.105, -0.183), naming)
 
 	var tools := _page(&"Tools")
-	_text(_intro_status, Vector2(0, 0.11), tools)
+	var has_trajectory := App.module(&"Trajectory") != null
+	_text(_intro_status, Vector2(-0.065 if has_trajectory else 0.0, 0.11), tools)
+	_intro_status.width = (0.245 if has_trajectory else WIDTH - 0.04) / _intro_status.pixel_size
+	_intro_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	tools.add_child(_tools_actions)
+	if has_trajectory:
+		_button("fac_trajectory", "Trajectory", Vector2(0.125, 0.032), Vector2(0.137, 0.11), tools)
+
+	var trajectory := _page(&"Trajectory")
+	var trajectory_title := Label3D.new()
+	trajectory_title.text = "Trajectory recording"
+	_text(trajectory_title, Vector2(0.0, 0.11), trajectory)
+	_text(_trajectory_status, Vector2(0.0, -0.048), trajectory)
+	_trajectory_status.font_size = 32
+	_trajectory_status.width = (WIDTH - 0.04) / _trajectory_status.pixel_size
+	_trajectory_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_trajectory_start = _button("fac_trajectory_start", "Start recording", Vector2(0.18, 0.044),
+		Vector2(-0.1, 0.04), trajectory)
+	_trajectory_stop = _button("fac_trajectory_stop", "Stop recording", Vector2(0.18, 0.044),
+		Vector2(0.1, 0.04), trajectory)
 
 	var results := _page(&"Results")
 	var graphs := [["fac_res_rounds", "Rounds"], ["fac_res_time", "Time"], ["fac_res_coherence", "Coherence"]]

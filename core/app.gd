@@ -84,8 +84,15 @@ func menu_layer() -> int:
 
 ## Pauses the world for [param who] ([param on]) or lets go of that pause.
 func hold_pause(who: StringName, on: bool) -> void:
+	if _pause_holds.has(who) == on:
+		return
 	if on:
 		_pause_holds[who] = true
 	else:
 		_pause_holds.erase(who)
 	get_tree().paused = not _pause_holds.is_empty()
+	Events.pause_changed.emit(who, on, get_tree().paused)
+
+
+func pause_reasons() -> Array:
+	return _pause_holds.keys()

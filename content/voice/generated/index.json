@@ -1,5 +1,5 @@
 {
-  "fingerprint": "aa5152b431c728783485ae9e641a59e41572b80fc124d4a0487632238684ee47",
+  "fingerprint": "80768ae9060858004a03c7dccd6198c105a993cbb8af35d1950a0f24c976b52d",
   "clips": {
     "0": "res://content/voice/generated/89e11fe5c6b05d702fe71160.ogg",
     "1": "res://content/voice/generated/e03341765602c2c5374a4524.ogg",
@@ -376,10 +376,12 @@
     "spotlight": "res://content/voice/generated/1bc2fae6b92ffd173d8d1570.ogg",
     "star observatory": "res://content/voice/generated/465d375d950482bbcf9b8691.ogg",
     "start fresh": "res://content/voice/generated/3dfd31952099ef7b598868e3.ogg",
+    "start recording": "res://content/voice/generated/1c15885833ae5fc64c693f1c.ogg",
     "steady flow": "res://content/voice/generated/e21cdfd12d8245d9b6e345b0.ogg",
     "stone": "res://content/voice/generated/a484dc6ccc14468beee11787.ogg",
     "stones": "res://content/voice/generated/8682e5d5c7a08b26b0e141cd.ogg",
     "stop": "res://content/voice/generated/a28fa4362f80f3c4d4025cbf.ogg",
+    "stop recording": "res://content/voice/generated/f18aedf3b65cf69800393497.ogg",
     "stop sign": "res://content/voice/generated/746f356997f6a6c995c1735d.ogg",
     "stop this game": "res://content/voice/generated/1d4b63e79cf48048fb32e35b.ogg",
     "stop this game and go back to the levels": "res://content/voice/generated/ad45954f1cbc72c4d3fa7d95.ogg",
@@ -447,6 +449,7 @@
     "traffic light": "res://content/voice/generated/15a7265206d00e97fdc1a18c.ogg",
     "train": "res://content/voice/generated/89ea3ae9dba3a2a55f757b56.ogg",
     "training": "res://content/voice/generated/dd972621335eb9484a94431a.ogg",
+    "trajectory": "res://content/voice/generated/879aa8e432815129de8eeecd.ogg",
     "truck": "res://content/voice/generated/93310bf3ac30c453a0c3ebd0.ogg",
     "turn the cup slowly until it fits": "res://content/voice/generated/d21949724f61c547e8f93b3e.ogg",
     "turn to fit": "res://content/voice/generated/64c7400a2bf45c18427c2e0b.ogg",

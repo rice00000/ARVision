@@ -10,6 +10,7 @@ var skill: StringName = &""
 var level := 0.0
 ## 0-based round in the block. Help fades as it grows.
 var round_index := 0
+var round_id := ""
 ## Unscored check-in: no help, and the staircase does not move.
 var probe := false
 ## How the real world was shown (View.to_log()).
@@ -28,5 +29,5 @@ func set_value(axis: StringName, new_value: Variant) -> void:
 
 ## Everything above as one dictionary for the log.
 func to_log() -> Dictionary:
-	return {trial = trial, skill = skill, level = level, round = round_index,
+	return {trial = trial, skill = skill, level = level, round = round_index, round_id = round_id,
 		probe = probe, view = view, values = _values.duplicate()}

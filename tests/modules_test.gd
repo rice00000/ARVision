@@ -4,6 +4,33 @@ extends TestCase
 const FIND := preload("res://trials/find/find.tres")
 
 
+func test_staff_tools_starts_and_stops_trajectory_recording() -> void:
+	await boot()
+	var trajectory := App.module(&"Trajectory")
+	expect(not trajectory.is_recording(), "trajectory recording starts off")
+	await open_intro_tools()
+	await press_facilitator("fac_trajectory")
+	await frames(2)
+	var facilitator := App.module(&"Facilitator")
+	var start := facilitator.find_child("fac_trajectory_start", true, false) as Target
+	var stop := facilitator.find_child("fac_trajectory_stop", true, false) as Target
+	expect(start.collision_layer != 0 and stop.collision_layer == 0, "only Start is available before recording")
+	await press_facilitator("fac_trajectory_start")
+	await frames(2)
+	expect(trajectory.is_recording(), "Start arms trajectory recording while the menu is paused")
+	expect(start.collision_layer == 0 and stop.collision_layer != 0, "only Stop is available while recording")
+	await press_facilitator("fac_close")
+	await wait(0.25)
+	expect(not get_tree().paused and trajectory.is_recording(), "play resumes with recording active")
+	input.menu()
+	await frames(2)
+	await press_facilitator("fac_trajectory_stop")
+	await frames(2)
+	expect(not trajectory.is_recording(), "Stop works while the menu is paused")
+	expect(start.collision_layer != 0 and stop.collision_layer == 0, "Start is available again")
+	await press_facilitator("fac_close")
+
+
 func test_a_right_pick_sparkles_and_a_level_win_plays_a_clip() -> void:
 	await boot()
 	var magic := App.module(&"Magic")

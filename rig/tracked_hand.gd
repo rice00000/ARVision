@@ -12,12 +12,38 @@ const INDEX := XRHandTracker.HAND_JOINT_INDEX_FINGER_TIP
 const THUMB := XRHandTracker.HAND_JOINT_THUMB_TIP
 const PALM := XRHandTracker.HAND_JOINT_PALM
 const UNTRACKED := Transform3D(Basis.IDENTITY, Vector3.INF)
+const PoseBytes := preload("res://core/pose_bytes.gd")
 
 @export var side: StringName = &"right"
 
 
 func joints() -> XRHandTracker:
 	return XRServer.get_tracker(_tracker()) as XRHandTracker
+
+
+## Each frame reserves 29 bytes per joint: original flags and rigid pose.
+## Position and rotation can be valid independently, even when pinch is unavailable.
+func write_joints(bytes: PackedByteArray, offset: int, segment_from_world: Transform3D) -> void:
+	var tracker := joints()
+	if tracker == null or not tracker.has_tracking_data:
+		for joint in XRHandTracker.HAND_JOINT_MAX:
+			bytes[offset] = 0
+			PoseBytes.write(bytes, offset + 1, Transform3D.IDENTITY)
+			offset += 29
+		return
+	var frame := segment_from_world * App.rig.global_transform * XRServer.get_reference_frame()
+	var scale := XRServer.world_scale
+	for joint in XRHandTracker.HAND_JOINT_MAX:
+		var flags := tracker.get_hand_joint_flags(joint)
+		bytes[offset] = flags
+		var pose := tracker.get_hand_joint_transform(joint)
+		if not (flags & XRHandTracker.HAND_JOINT_FLAG_ORIENTATION_VALID):
+			pose.basis = Basis.IDENTITY
+		if not (flags & XRHandTracker.HAND_JOINT_FLAG_POSITION_VALID):
+			pose.origin = Vector3.ZERO
+		pose.origin *= scale
+		PoseBytes.write(bytes, offset + 1, frame * pose)
+		offset += 29
 
 
 ## Passthrough only: the headset's mesh of this hand, posed by its joints and

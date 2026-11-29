@@ -66,7 +66,13 @@ func _ready() -> void:
 
 
 func _setup(round_condition: TrialCondition) -> void:
-	_rng.randomize()
+	var seed: int = round_condition.value(&"seed")
+	if seed == 0:
+		_rng.randomize()
+		seed = _rng.randi_range(1, 0x7fffffff)
+	_rng.seed = seed
+	_swarm.rng.seed = seed
+	round_condition.set_value(&"seed", seed)
 	_attempts.clear()
 	_answer = {}
 	_wrong = {}
@@ -85,6 +91,7 @@ func _setup(round_condition: TrialCondition) -> void:
 		var rest := App.reality.on_work_plane(0.4).origin
 		_net.lay(rest, _frame.origin)
 		say("Pick up the net in front of you.")
+	_register_trajectories()
 	if swarm:
 		instruct("Which way do most butterflies fly? Swing your net to meet them.", false)
 	else:
@@ -126,7 +133,11 @@ func _setup_swarm(round_condition: TrialCondition) -> void:
 	for i in _swarm.size():
 		if _swarm.flying(i):
 			flying.append(i)
-	flying.shuffle()
+	for i in range(flying.size() - 1, 0, -1):
+		var j := _rng.randi_range(0, i)
+		var butterfly := flying[i]
+		flying[i] = flying[j]
+		flying[j] = butterfly
 	var signal_count := roundi(round_condition.value(&"coherence") * flying.size())
 	_signal = flying.slice(0, signal_count)
 	_noise = flying.slice(signal_count)
@@ -139,14 +150,42 @@ func _setup_swarm(round_condition: TrialCondition) -> void:
 	round_condition.set_value(&"flying", flying.size())
 
 
+func _register_trajectories() -> void:
+	Events.trajectory_static.emit(&"butterfly_orbit", _frame, {kind = "butterfly_orbit", radius_m = _swarm.radius})
+	Events.trajectory_dynamic.emit(&"net_hoop", _net.get_global_transform, {
+		kind = "net_hoop", radius_m = ButterflyNet.HOOP_RADIUS, catch_radius_m = _catch_radius,
+		depth_slack_m = DEPTH_SLACK,
+	})
+	for i in _swarm.size():
+		if _swarm.present(i):
+			Events.trajectory_dynamic.emit(_butterfly_id(i), _swarm.trajectory_pose.bind(i), {
+				kind = "butterfly", radius_m = ButterflySwarm.WINGSPAN * 0.5, species = _swarm.species_of(i),
+			})
+
+
+func _butterfly_id(i: int) -> StringName:
+	return StringName("butterfly_%d" % i)
+
+
 func focus_point() -> Vector3:
 	return _frame.origin + _frame.basis * Vector3(0.0, -LOWER, -_swarm.radius)
+
+
+## What the lockstep simulation can see and aim at.
+func layout() -> Dictionary:
+	var flying := []
+	for i in _swarm.size():
+		if _swarm.flying(i):
+			flying.append({id = _butterfly_id(i), position = _swarm.position_of(i), heading = _swarm.heading(i)})
+	return {flying = flying, net_held = _net.held(), hoop_reach = ButterflyNet.HANDLE}
 
 
 func _on_touched(hand: StringName, target: Target) -> void:
 	if target == _net.grip and not _net.held():
 		_net.hold(hand)
 		Events.play(&"grab", _net.grip.global_position)
+		Events.trajectory_marker.emit(&"net_taken", {object_id = &"net_hoop", hand = hand,
+			hoop_pose = _net.global_transform})
 		Events.report(&"net_taken", {trial = condition.trial, hand = hand, seconds = snappedf(seconds(), 0.01)})
 
 
@@ -230,6 +269,11 @@ func _meet(i: int, at: Vector3, swing: Vector3) -> void:
 				coherence_shown = float(_signal.size()) / (_signal.size() + _noise.size())})
 			_swing_way = swing
 		caught = _answer.correct
+	if is_running():
+		Events.trajectory_marker.emit(&"butterfly_contact", {
+			object_id = _butterfly_id(i), hand = _net.hand, caught = caught, angle_degrees = against,
+			butterfly_pose = _swarm.trajectory_pose(i), hoop_pose = _net.global_transform,
+		})
 	if caught:
 		_swarm.catch_in(i, _net)
 		Events.play(&"catch", at)

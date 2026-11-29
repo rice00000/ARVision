@@ -31,6 +31,7 @@
 [ext_resource type="Script" uid="uid://cjljyha2i37cx" path="res://entry/room_intro.gd" id="26_room_intro"]
 [ext_resource type="Script" path="res://modules/sound/sound.gd" id="27_sound"]
 [ext_resource type="Script" path="res://modules/music/music.gd" id="28_music"]
+[ext_resource type="Script" path="res://modules/trajectory/trajectory.gd" id="29_trajectory"]
 
 [sub_resource type="Environment" id="environment"]
 background_mode = 1
@@ -56,6 +57,9 @@ light_energy = 0.9
 [node name="Stage" type="Node3D" parent="." unique_id=1206304492]
 
 [node name="Modules" type="Node" parent="." unique_id=867422436]
+
+[node name="Trajectory" type="Node" parent="Modules"]
+script = ExtResource("29_trajectory")
 
 [node name="Voice" type="Node" parent="Modules" unique_id=1321996462]
 script = ExtResource("4_voice")

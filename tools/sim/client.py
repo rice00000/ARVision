@@ -18,6 +18,7 @@ import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import godot  # noqa: E402
+from trajectory import export_replay  # noqa: E402
 
 ROOT = godot.ROOT
 TRIALS = {
@@ -29,6 +30,8 @@ TRIALS = {
     "desk": "res://trials/desk/desk.tres",
     "bookshelf": "res://trials/bookshelf/bookshelf.tres",
     "sandwich": "res://trials/sandwich/sandwich.tres",
+    "butterfly": "res://trials/butterfly/butterfly.tres",
+    "butterfly_swarm": "res://trials/butterfly/butterfly_swarm.tres",
 }
 VIEWS = ["normal", "high_contrast", "greyscale", "black_white", "edges", "dim", "spotlight"]
 PLANS = {"demo": "res://content/sessions/demo.tres", "motion": "res://content/sessions/motion.tres",
@@ -57,7 +60,7 @@ class Sim:
     World's adventure (places, task menus)."""
 
     def __init__(self, plan="demo", profile="test_sim", unplug=(), seat=None, eye=None, rendered=False,
-                 keep_profile=False, out=None, cv_server=None):
+                 keep_profile=False, out=None, cv_server=None, entry=False, trajectory=False):
         assert profile.startswith("test"), "simulation profiles start with 'test': they get wiped"
         self.profile = profile
         self.rendered = rendered
@@ -86,6 +89,10 @@ class Sim:
             args.append("--keep-profile")
         if cv_server:
             args.append(f"--cv-server={cv_server}")
+        if entry:
+            args.append("--entry")
+        if trajectory:
+            args.append("--trajectory")
         self._args = args
 
     def __enter__(self):
@@ -193,6 +200,27 @@ class Sim:
 
     def track(self, side, on):
         return self.send("track", side=side, on=on)
+
+    def replay(self, recording, world_from_recording=None):
+        """Drive the live app from a packed trajectory or its exported JSONL."""
+        path = Path(recording).resolve()
+        if path.suffix.lower() == ".arvtrj":
+            decoded = self.out / "replay-input.jsonl"
+            export_replay(path, decoded)
+            path = decoded
+        args = {"path": path.as_posix()}
+        if world_from_recording is not None:
+            args["world_from_recording"] = list(world_from_recording)
+        timeout = self._socket.gettimeout()
+        self._socket.settimeout(None)
+        try:
+            return self.send("replay", **args)["replay"]
+        finally:
+            self._socket.settimeout(timeout)
+
+    def clear_replay(self):
+        """Release the replay's trackers and return to ordinary desktop input."""
+        return self.send("replay_clear")
 
     def probe(self, points, radius):
         return self.send("probe", points=[list(p) for p in points], radius=radius)["probe"]

@@ -25,16 +25,30 @@ func test_levels_and_defs() -> void:
 
 
 func test_take_the_net_and_catch_every_butterfly() -> void:
+	var static_poses := record(Events.trajectory_static)
+	var dynamic_poses := record(Events.trajectory_dynamic)
+	var markers := record(Events.trajectory_marker)
 	await _start(CATCH)
 	var trial: Node3D = App.session.trial
 	var net: ButterflyNet = trial._net
+	var swarm: ButterflySwarm = trial._swarm
+	var count := swarm.size()
+	expect_eq(static_poses, [[&"butterfly_orbit", trial._frame, {kind = "butterfly_orbit", radius_m = swarm.radius}]],
+		"the orbit is registered in the round's placement frame")
+	expect_eq(dynamic_poses.size(), count + 1, "each butterfly and the moving hoop are registered")
+	var hoop_pose: Callable = dynamic_poses[0][1]
+	var butterfly_pose: Callable = dynamic_poses[1][1]
+	expect_eq(dynamic_poses[0][0], &"net_hoop", "the hoop's object ID")
+	expect_eq(dynamic_poses[0][2].radius_m, ButterflyNet.HOOP_RADIUS, "the hoop's visual radius")
+	expect_eq(hoop_pose.call(), net.global_transform, "the hoop is sampled before pickup")
+	expect_eq(dynamic_poses[1][0], &"butterfly_0", "the first butterfly's object ID")
+	expect_eq(dynamic_poses[1][2].radius_m, ButterflySwarm.WINGSPAN * 0.5, "the butterfly's half wingspan")
+	expect_eq((butterfly_pose.call() as Transform3D).origin, swarm.position_of(0), "the current world position")
 	expect(not net.held(), "the net lies on the table")
 	await _take(net)
 	expect_eq(net.hand, &"right", "the right hand holds it")
-	var reports := record(Events.reported)
+	expect_eq(markers[0][0], &"net_taken", "the hoop pickup is marked")
 	var ended := record(Events.trial_ended)
-	var swarm: ButterflySwarm = trial._swarm
-	var count := swarm.size()
 	expect_eq(count, 8, "eight butterflies")
 	for swing in 12:
 		if swarm.flying_count() == 0:
@@ -47,6 +61,12 @@ func test_take_the_net_and_catch_every_butterfly() -> void:
 	expect(ended[0][1], "won")
 	expect_eq(data.caught, count, "all logged")
 	expect(data.first_try, "no wrong swing, no help")
+	var catches := markers.filter(func(marker: Array) -> bool: return marker[0] == &"butterfly_contact" and marker[1].caught)
+	expect_eq(catches.size(), count, "every catch, including the last, has a trajectory marker")
+	for marker in catches:
+		var contact: Dictionary = marker[1]
+		expect((contact.butterfly_pose as Transform3D).is_finite() and (contact.hoop_pose as Transform3D).is_finite(),
+			"the contact marker carries both world poses")
 
 
 func test_a_desktop_swing_across_a_butterfly_catches_it() -> void:

@@ -69,7 +69,7 @@ func test_condition_logs_everything_and_keeps_its_own_copy() -> void:
 	condition.set_value(&"target", "ball")
 	var logged := condition.to_log()
 	expect_eq(logged.keys().map(func(key: Variant) -> String: return str(key)),
-		["trial", "skill", "level", "round", "probe", "view", "values"], "every field")
+		["trial", "skill", "level", "round", "round_id", "probe", "view", "values"], "every field")
 	expect_eq(logged.values.target, "ball", "values set by the trial are logged")
 	condition.set_value(&"target", "cone")
 	expect_eq(logged.values.target, "ball", "a logged condition does not change afterwards")

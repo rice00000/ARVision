@@ -33,6 +33,8 @@ Run before submitting changes. For visual changes, also run `python tools/sim/wa
 
 ## Where things are
 
+**Research trajectories:** Staff tools → Tools → Trajectory starts and stops joint and object recording. [Format, replay and export](docs/trajectory.md).
+
 ```text
 core/      Events (signal bus), App, Profile, Save, Log, Module
 rig/       head and hands, Pointer, Target, SimInput, DesktopDriver

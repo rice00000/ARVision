@@ -30,7 +30,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	if App.xr != null or get_tree().paused:
+	if App.xr != null or App.sim_input.replaying or get_tree().paused:
 		return
 	var head := App.rig.head
 	if Input.is_physical_key_pressed(KEY_R):
@@ -57,6 +57,8 @@ func _process(delta: float) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	var input := App.sim_input
+	if input.replaying:
+		return
 	if event is InputEventMouseMotion:
 		if Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
 			_look(_pitch - event.relative.y * 0.004, _yaw - event.relative.x * 0.004)

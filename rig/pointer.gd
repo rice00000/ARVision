@@ -273,7 +273,7 @@ func grip() -> Transform3D:
 ## The palm surface. As with fingertip input, the synthetic hand supplies a pose
 ## on desktop. A missing XR palm cannot be inferred from the aiming ray.
 func palm() -> Transform3D:
-	if App.xr != null:
+	if _uses_tracked_joints():
 		return App.rig.tracked_hand(side).palm()
 	if not tracked(): return TrackedHand.UNTRACKED
 	var axes := global_basis
@@ -285,10 +285,15 @@ func hand_closed() -> bool:
 
 
 func tracked() -> bool:
-	return App.rig.tracked_hand(side).has_joints() if App.xr != null else _controller.get_has_tracking_data()
+	return App.rig.tracked_hand(side).has_joints() if _uses_tracked_joints() else _controller.get_has_tracking_data()
+
+
+func _uses_tracked_joints() -> bool:
+	return App.xr != null or (App.sim_input != null and App.sim_input.replaying_xr)
 
 
 func _on_button(action: String, pressed: bool) -> void:
+	Events.raw_hand_button.emit(side, StringName(action), pressed)
 	if action == "trigger_click" and not pressed and _side_menu_pinch:
 		var held := _side_menu_target
 		_side_menu_target = null

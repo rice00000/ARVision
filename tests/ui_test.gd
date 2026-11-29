@@ -101,13 +101,14 @@ func test_intro_tools_hit_boxes_stay_separate_when_all_actions_are_visible() -> 
 	var facilitator := App.module(&"Facilitator")
 	var tools := facilitator.find_child("Tools", true, false)
 	var hit_boxes: Dictionary[StringName, Rect2] = {}
-	for child in tools.get_children():
+	for child in tools.find_children("*", "", true, false):
 		if child is not UITarget:
 			continue
 		var collider := child.get_child(0) as CollisionShape3D
 		var box := collider.shape as BoxShape3D
 		var size := Vector2(box.size.x, box.size.y)
-		var center := Vector2(child.position.x, child.position.y)
+		var local: Vector3 = tools.to_local(child.global_position)
+		var center := Vector2(local.x, local.y)
 		var bounds := Rect2(center - size * 0.5, size)
 		for id in hit_boxes:
 			expect(not bounds.intersects(hit_boxes[id]), "%s and %s have separate hit areas" % [child.name, id])

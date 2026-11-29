@@ -124,6 +124,7 @@ func switch(save: StringName) -> void:
 	Events.report(&"save_switched", {from = String(id), to = String(save)})
 	Save.write()
 	App.main.restart.call_deferred(func() -> void:
+		Events.profile_closing.emit()
 		id = save
 		_remember()
 		Log.close()
@@ -177,6 +178,7 @@ func adapt(skill: StringName, success: bool, up_after: int, step: float, start :
 
 ## Deletes this save's files; everything saved starts fresh. Tests start from here.
 func wipe() -> void:
+	Events.profile_closing.emit()
 	Log.close()
 	_remove(ProjectSettings.globalize_path(path()))
 	if not _pin.is_empty() and id == _pin:

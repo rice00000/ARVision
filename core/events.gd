@@ -30,6 +30,17 @@ signal help_requested
 ## A hand lost or regained tracking.
 signal hand_tracking(hand: StringName, tracked: bool)
 
+## Research recorder inputs. Object keys live for one round (or until removal).
+signal trajectory_static(key: StringName, pose: Transform3D, metadata: Dictionary)
+signal trajectory_dynamic(key: StringName, source: Callable, metadata: Dictionary)
+signal trajectory_remove(key: StringName)
+signal trajectory_marker(label: StringName, data: Dictionary)
+signal tracking_recentered
+signal raw_hand_button(hand: StringName, action: StringName, pressed: bool)
+signal pause_changed(reason: StringName, held: bool, paused: bool)
+signal round_preparing(condition: TrialCondition)
+signal profile_closing
+
 # -- what the child sees and hears --------------------------------------------
 
 ## The guide speaks. Voice shows it as a subtitle and reads it aloud.

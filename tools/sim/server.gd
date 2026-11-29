@@ -17,6 +17,7 @@ extends Node
 ## only reads engine facts (see observe.gd).
 
 const Observe := preload("res://tools/sim/observe.gd")
+const TrajectoryReplay := preload("res://rig/trajectory_replay.gd")
 ## Seconds without a command (real time) before the server gives up and quits.
 const IDLE_LIMIT := 300.0
 const ACTIONS: Array[StringName] = [&"trigger_click", &"grip_click", &"menu_pressed"]
@@ -35,6 +36,7 @@ var _sent := 0
 var _clock := 0.0
 var _lost: Dictionary[StringName, bool] = {}
 var _main: Node3D
+var _replay: TrajectoryReplay
 
 
 func _ready() -> void:
@@ -67,6 +69,8 @@ func _ready() -> void:
 		var detector := _main.get_node(^"Modules/Detector")
 		detector.backend = 2 # Backend.REMOTE
 		detector.server = args["cv-server"]
+	if args.has("trajectory"):
+		_main.get_node(^"Modules/Trajectory").set("clock_usec", func() -> int: return roundi(_clock * 1e6))
 	get_tree().root.add_child.call_deferred(_main)
 	if args.has("eye"):
 		_main.ready.connect(func() -> void:
@@ -177,6 +181,13 @@ func _execute(cmd: Dictionary) -> Dictionary:
 				_lost[side] = true
 			App.sim_input.track(side, bool(cmd.on))
 			return {}
+		"replay":
+			return await _play_trajectory(cmd)
+		"replay_clear":
+			if _replay != null:
+				_replay.clear()
+				_replay = null
+			return {}
 		"probe":
 			return {probe = Observe.sweep(cmd.points, float(cmd.radius))}
 		"capture":
@@ -189,6 +200,70 @@ func _execute(cmd: Dictionary) -> Dictionary:
 		"quit":
 			return {}
 	return {ok = false, error = "unknown op %s" % cmd.get("op", "")}
+
+
+func _play_trajectory(cmd: Dictionary) -> Dictionary:
+	var file := FileAccess.open(String(cmd.path), FileAccess.READ)
+	if file == null:
+		return {ok = false, error = "cannot open decoded trajectory %s" % cmd.path}
+	var alignment: Variant = cmd.get("world_from_recording", [0, 0, 0, 0, 0, 0, 1])
+	if not _pose_row(alignment):
+		return {ok = false, error = "world_from_recording must be a rigid pose [x,y,z,qx,qy,qz,qw]"}
+	if _replay != null:
+		_replay.clear()
+	_lost.clear()
+	_replay = TrajectoryReplay.new(App.sim_input, TrajectoryReplay.pose(alignment))
+	var result := await _replay.play(file, get_tree(), get_process_delta_time(), _valid_replay_row)
+	if result.has("error"):
+		_replay.clear()
+		_replay = null
+		return {ok = false, error = result.error}
+	return {replay = result}
+
+
+func _valid_replay_row(row: Dictionary) -> bool:
+	match row.event:
+		"start":
+			return row.get("source") in ["sim", "openxr"]
+		"segment":
+			return _pose_row(row.get("pose"))
+		"button":
+			return row.get("action") in ACTIONS and row.get("hand") in ["left", "right", "menu"] \
+				and row.get("pressed") is bool and (not row.has("aim") or _pose_row(row.aim))
+		"pause":
+			return row.get("paused") is bool
+		"frame":
+			if not _pose_row(row.get("head")) or not _pair(row.get("input")) or not _pair(row.get("aim")) or not _pair(row.get("hands")):
+				return false
+			for i in 2:
+				if not _number(row.input[i]) or (int(row.input[i]) & TrajectoryReplay.AIM and not _pose_row(row.aim[i])):
+					return false
+				var joints: Variant = row.hands[i]
+				if not joints is Array or (not joints.is_empty() and joints.size() != XRHandTracker.HAND_JOINT_MAX):
+					return false
+				for joint in joints:
+					if not joint is Array or joint.size() != 8 or not _number(joint[0]):
+						return false
+					if int(joint[0]) != 0 and not _pose_row(joint, 1):
+						return false
+	return true
+
+
+func _pair(value: Variant) -> bool:
+	return value is Array and value.size() == 2
+
+
+func _number(value: Variant) -> bool:
+	return value is int or (value is float and is_finite(value))
+
+
+func _pose_row(value: Variant, offset := 0) -> bool:
+	if not value is Array or value.size() != 7 + offset:
+		return false
+	for i in range(offset, value.size()):
+		if not _number(value[i]):
+			return false
+	return Vector4(value[offset + 3], value[offset + 4], value[offset + 5], value[offset + 6]).length_squared() > 0.0
 
 
 ## Moves something from [param from] to [param to] over [param seconds] of game time, one frame at a

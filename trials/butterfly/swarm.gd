@@ -38,6 +38,7 @@ var band := 0.15
 ## How fast they fly (m/s); [member slow] scales it (help).
 var speed := 0.2
 var slow := 1.0
+var rng := RandomNumberGenerator.new()
 
 var _state := PackedInt32Array()
 var _species := PackedInt32Array()
@@ -93,7 +94,7 @@ func add(species: int, angle: float, height: float, spin: float, aim := 0.0) -> 
 	_spin.append(spin)
 	_aim.append(aim)
 	_aim_to.append(aim)
-	_flutter.append(randf() * TAU)
+	_flutter.append(rng.randf() * TAU)
 	_dodge.append(Vector3.ZERO)
 	_dodge_left.append(0.0)
 	_spot.append(Vector3.ZERO)
@@ -106,8 +107,8 @@ func show_all() -> void:
 	_buffer.resize(_state.size() * 16)
 	for i in _state.size():
 		_buffer[i * 16 + 12] = float(_species[i]) / 8.0
-		_buffer[i * 16 + 13] = randf()
-		_buffer[i * 16 + 14] = randf_range(0.5, 0.7) # 5-7 beats a second
+		_buffer[i * 16 + 13] = rng.randf()
+		_buffer[i * 16 + 14] = rng.randf_range(0.5, 0.7) # 5-7 beats a second
 	step(0.0)
 
 
@@ -117,6 +118,17 @@ func size() -> int:
 
 func flying(i: int) -> bool:
 	return _state[i] == FLYING
+
+
+func present(i: int) -> bool:
+	return _state[i] != GONE
+
+
+## Rigid world pose of a visible instance, including its path through the bag and away again.
+func trajectory_pose(i: int) -> Transform3D:
+	if not present(i) or not is_visible_in_tree():
+		return Transform3D(Basis.IDENTITY, Vector3.INF)
+	return _world_pose(i)
 
 
 func flying_count() -> int:
@@ -252,9 +264,14 @@ func _fly(i: int, delta: float) -> void:
 		_facing[i] = _facing[i].slerp(velocity.normalized(), minf(1.0, delta * 8.0)) if delta > 0.0 else velocity.normalized()
 
 
+func _world_pose(i: int) -> Transform3D:
+	return Transform3D(Basis.looking_at(_facing[i], Vector3.UP), position_of(i))
+
+
 func _write(i: int, scale: float) -> void:
-	var basis := Basis.looking_at(_facing[i], Vector3.UP).scaled(Vector3.ONE * scale) if scale > 0.0 else Basis().scaled(Vector3.ZERO)
-	var local := global_transform.affine_inverse() * Transform3D(basis, position_of(i))
+	var pose := _world_pose(i) if scale > 0.0 else Transform3D(Basis.IDENTITY, position_of(i))
+	pose.basis = pose.basis.scaled(Vector3.ONE * scale)
+	var local := global_transform.affine_inverse() * pose
 	var b := local.basis
 	var o := i * 16
 	_buffer[o] = b.x.x

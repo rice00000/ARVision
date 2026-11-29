@@ -89,6 +89,8 @@ func _ready() -> void:
 ## Starts a round. Called by the Session.
 func begin(round_condition: TrialCondition) -> void:
 	condition = round_condition
+	condition.round_id = Resource.generate_scene_unique_id() + "-" + str(Time.get_ticks_usec())
+	Events.round_preparing.emit(condition)
 	tries = 0
 	hint_level = 0
 	help_asked = false
