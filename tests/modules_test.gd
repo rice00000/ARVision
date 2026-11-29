@@ -4,31 +4,53 @@ extends TestCase
 const FIND := preload("res://trials/find/find.tres")
 
 
-func test_staff_tools_starts_and_stops_trajectory_recording() -> void:
+func test_staff_tools_selects_trajectory_recording_mode() -> void:
 	await boot()
 	var trajectory := App.module(&"Trajectory")
-	expect(not trajectory.is_recording(), "trajectory recording starts off")
+	expect_eq(trajectory.mode, &"compact", "Compact is the default")
 	await open_intro_tools()
 	await press_facilitator("fac_trajectory")
 	await frames(2)
 	var facilitator := App.module(&"Facilitator")
-	var start := facilitator.find_child("fac_trajectory_start", true, false) as Target
-	var stop := facilitator.find_child("fac_trajectory_stop", true, false) as Target
-	expect(start.collision_layer != 0 and stop.collision_layer == 0, "only Start is available before recording")
-	await press_facilitator("fac_trajectory_start")
-	await frames(2)
-	expect(trajectory.is_recording(), "Start arms trajectory recording while the menu is paused")
-	expect(start.collision_layer == 0 and stop.collision_layer != 0, "only Stop is available while recording")
+	var options: Dictionary = facilitator.get("_trajectory_options")
+	var chosen: Material = facilitator.get("_chosen")
+	expect_eq(options[&"compact"].material_override, chosen, "the page marks the current mode")
+	for mode in [&"full", &"off", &"compact"]:
+		await press_facilitator("fac_trajectory_" + String(mode))
+		await frames(2)
+		expect_eq(trajectory.mode, mode, "the staff's choice changes the mode while play is paused")
+		expect_eq(options[mode].material_override, chosen, "the staff's choice is highlighted")
+		expect_eq((facilitator.get("_trajectory_status") as Label3D).text, trajectory.status_text(),
+			"the page shows the recorder's current status")
 	await press_facilitator("fac_close")
-	await wait(0.25)
-	expect(not get_tree().paused and trajectory.is_recording(), "play resumes with recording active")
-	input.menu()
+
+
+func test_trajectory_modes_and_recordings_follow_the_active_save() -> void:
+	await boot(plan_of(FIND, 1))
+	var trajectory := App.module(&"Trajectory")
+	var original := Profile.id
+	trajectory.set_mode(&"off")
+	var other := Profile.new_save("Trajectory test")
+	Profile.switch(other)
+	expect(await until(func() -> bool: return Profile.id == other), "opens the new save")
+	expect_eq(trajectory.mode, &"compact", "a fresh save chooses Compact")
+	trajectory.set_mode(&"full")
+	var first_recording: String = trajectory.file_path
+	Profile.switch(original)
+	expect(await until(func() -> bool: return Profile.id == original), "reopens the original save")
+	expect_eq(trajectory.mode, &"off", "the original save remembers Off")
+	expect(not trajectory.is_recording() and FileAccess.file_exists(first_recording), "leaving the Full save closes its capture")
+	Profile.switch(other)
+	expect(await until(func() -> bool: return trajectory.is_recording()), "reopening the Full save resumes capture")
+	expect_eq(Profile.id, other, "the Full capture belongs to the open save")
+	expect(String(trajectory.file_path).begins_with(Profile.path("trajectory/")), "records stay with their save")
+	App.session.run()
+	expect(await until(func() -> bool: return App.session.trial != null and App.session.trial.is_running()), "a round starts")
+	var before_wipe: String = trajectory.file_path
+	Profile.wipe()
 	await frames(2)
-	await press_facilitator("fac_trajectory_stop")
-	await frames(2)
-	expect(not trajectory.is_recording(), "Stop works while the menu is paused")
-	expect(start.collision_layer != 0 and stop.collision_layer == 0, "Start is available again")
-	await press_facilitator("fac_close")
+	expect_eq(trajectory.mode, &"compact", "wiping restores the default mode")
+	expect(not trajectory.is_recording() and not FileAccess.file_exists(before_wipe), "wiping clears the old round and its capture")
 
 
 func test_a_right_pick_sparkles_and_a_level_win_plays_a_clip() -> void:

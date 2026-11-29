@@ -69,8 +69,9 @@ func _ready() -> void:
 		var detector := _main.get_node(^"Modules/Detector")
 		detector.backend = 2 # Backend.REMOTE
 		detector.server = args["cv-server"]
-	if args.has("trajectory"):
-		_main.get_node(^"Modules/Trajectory").set("clock_usec", func() -> int: return roundi(_clock * 1e6))
+	var trajectory := _main.get_node_or_null(^"Modules/Trajectory")
+	if trajectory:
+		trajectory.set("clock_usec", func() -> int: return roundi(_clock * 1e6))
 	get_tree().root.add_child.call_deferred(_main)
 	if args.has("eye"):
 		_main.ready.connect(func() -> void:

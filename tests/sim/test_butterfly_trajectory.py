@@ -6,11 +6,12 @@ from support import Facilitator, SimCase, block, plan
 from body import add, mul, sub, unit
 from trajectory import read_capture
 
+SCENARIO = plan(block("butterfly", difficulty=0.0, ray=False, pins={"seed": 42, "butterflies": 1}))
+EXPECTED = {"first_try": True, "caught": 1, "wrong": 0}
+
 
 class ButterflyTrajectory(SimCase):
-    def test_the_catch_and_frame_poses_survive_capture_and_replay(self):
-        scenario = plan(block("butterfly", difficulty=0.0, ray=False, pins={"seed": 42, "butterflies": 1}))
-        source = self.launch(scenario, profile="test_butterfly_trajectory_source", trajectory=True)
+    def _catch_one(self, source):
         started = source.run_until("trial_started")
         observation = source.observe()
         hand = observation["hands"]["right"]
@@ -38,19 +39,21 @@ class ButterflyTrajectory(SimCase):
             point_tip(add(butterfly["position"], mul(unit(butterfly["heading"]), ahead)), hoop_reach)
         verdict = source.run_until("trial_ended", timeout=1)
         self.assertIsNotNone(verdict, source.console())
-        expected = {"first_try": True, "caught": 1, "wrong": 0}
         self.assertTrue(verdict["success"])
-        self.assertEqual({key: verdict["data"][key] for key in expected}, expected)
+        self.assertEqual({key: verdict["data"][key] for key in EXPECTED}, EXPECTED)
+        return started["condition"]["round_id"]
 
+    def test_the_catch_and_frame_poses_survive_capture_and_replay(self):
+        source = self.launch(SCENARIO, profile="test_butterfly_trajectory_source", trajectory=True)
+        round_id = self._catch_one(source)
         staff = Facilitator(source)
         staff.open()
-        for action in ("fac_tools", "fac_trajectory", "fac_trajectory_stop"):
+        for action in ("fac_tools", "fac_trajectory", "fac_trajectory_off"):
             staff.press(action)
         recording, = (source.profile_dir / "trajectory").glob("*.arvtrj")
         rows = list(read_capture(recording))
         self.assertEqual(rows[-1]["event"], "stop")
         self.assertEqual(rows[-1]["dropped"], 0)
-        round_id = started["condition"]["round_id"]
         registered = {row["key"]: row["id"] for row in rows if row["event"] == "register"}
         moving_ids = {registered[key] for key in ("net_hoop", "butterfly_0")}
         self.assertIn("butterfly_orbit", registered)
@@ -69,11 +72,33 @@ class ButterflyTrajectory(SimCase):
             self.assertLess(math.dist(pose[:3], previous_poses[registered[key]][:3]), 0.1)
         result, = [row for row in rows if row["event"] == "round_end"]
         self.assertEqual(result["round_id"], round_id)
-        self.assertEqual({key: result["result"][key] for key in expected}, expected)
+        self.assertEqual({key: result["result"][key] for key in EXPECTED}, EXPECTED)
 
-        replay = self.launch(scenario, profile="test_butterfly_trajectory_replay")
+        replay = self.launch(SCENARIO, profile="test_butterfly_trajectory_replay")
         report = replay.replay(recording)
         self.assertTrue(report["complete"])
         replayed, = replay.events("trial_ended")
         self.assertTrue(replayed["success"])
-        self.assertEqual({key: replayed["data"][key] for key in expected}, expected)
+        self.assertEqual({key: replayed["data"][key] for key in EXPECTED}, EXPECTED)
+
+    def test_compact_keeps_net_samples_and_exact_contact(self):
+        source = self.launch(SCENARIO, profile="test_butterfly_trajectory_compact")
+        round_id = self._catch_one(source)
+        recording, = (source.profile_dir / "trajectory").glob("*.arvtrj")
+        rows = list(read_capture(recording))
+        self.assertEqual(rows[0]["mode"], "compact")
+        self.assertEqual(rows[-1]["event"], "stop")
+        self.assertEqual(rows[-1]["dropped"], 0)
+        net, = [row for row in rows if row["event"] == "register"]
+        self.assertEqual(net["key"], "net_hoop")
+        before = [row for row in rows if row["event"] == "frame"]
+        self.assertTrue(before)
+        self.assertTrue(all(row["encoding"] == "compact" for row in before))
+        self.assertTrue(all(len(row["objects"]) == 1 and row["objects"][0][0] == net["id"] for row in before))
+        contact, = [row for row in rows if row.get("label") == "butterfly_contact"]
+        self.assertEqual(contact["round_id"], round_id)
+        self.assertEqual(contact["data"]["object_id"], "butterfly_0")
+        self.assertTrue(contact["data"]["caught"])
+        self.assertEqual(len(contact["data"]["butterfly_pose"]), 7)
+        self.assertEqual(len(contact["data"]["hand_points_mm"]), 6)
+        self.assertLess(math.dist(before[-1]["objects"][0][1:], contact["data"]["hoop_pose"][:3]), 0.1)

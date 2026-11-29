@@ -15,3 +15,12 @@ static func write(bytes: PackedByteArray, offset: int, pose: Transform3D) -> voi
 static func values(pose: Transform3D) -> Array:
 	var q := pose.basis.get_rotation_quaternion()
 	return [pose.origin.x, pose.origin.y, pose.origin.z, q.x, q.y, q.z, q.w]
+
+
+## Signed millimetres in the segment frame; -32768 marks an unavailable point.
+static func write_point(bytes: PackedByteArray, offset: int, point: Vector3) -> bool:
+	var extent := point.abs()
+	var valid := point.is_finite() and maxf(extent.x, maxf(extent.y, extent.z)) <= 32.767
+	for axis in 3:
+		bytes.encode_s16(offset + axis * 2, roundi(point[axis] * 1000.0) if valid else -32768)
+	return valid

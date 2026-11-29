@@ -151,10 +151,12 @@ func _setup_swarm(round_condition: TrialCondition) -> void:
 
 
 func _register_trajectories() -> void:
-	Events.trajectory_static.emit(&"butterfly_orbit", _frame, {kind = "butterfly_orbit", radius_m = _swarm.radius})
+	Events.trajectory_static.emit(&"butterfly_orbit", _frame, {
+		kind = "butterfly_orbit", radius_m = _swarm.radius, compact = false,
+	})
 	Events.trajectory_dynamic.emit(&"net_hoop", _net.get_global_transform, {
 		kind = "net_hoop", radius_m = ButterflyNet.HOOP_RADIUS, catch_radius_m = _catch_radius,
-		depth_slack_m = DEPTH_SLACK,
+		depth_slack_m = DEPTH_SLACK, compact = true,
 	})
 	for i in _swarm.size():
 		if _swarm.present(i):

@@ -34,6 +34,7 @@ const KEY_COLUMNS := 9
 const NAME_LENGTH := 20
 const WIDTH := 0.44
 const HEIGHT := 0.42
+const TRAJECTORY_MODES: Array[StringName] = [&"off", &"compact", &"full"]
 ## Polish V6: the whole staff panel 20 % bigger (its text was ~1.1 deg tall at 0.55 m; now ~1.4 deg).
 const PANEL_SCALE := 1.2
 
@@ -71,6 +72,8 @@ const SPOKEN := {
 	fac_v_level_down = "Easier", fac_v_level_up = "Harder",
 	fac_v_adaptive = "Adaptive", fac_v_reset = "Reset to normal",
 	fac_check_in = "Check-in next time",
+	fac_trajectory_off = "Trajectory off", fac_trajectory_compact = "Compact trajectory",
+	fac_trajectory_full = "Full trajectory",
 }
 
 var _scene_label := Label3D.new()
@@ -85,8 +88,8 @@ var _status := Label3D.new()
 var _intro_status := Label3D.new()
 var _tools_actions := Node3D.new()
 var _trajectory_status := Label3D.new()
-var _trajectory_start: Target
-var _trajectory_stop: Target
+var _trajectory_options: Dictionary[StringName, MeshInstance3D] = {}
+var _trajectory_mode: StringName
 var _confirm_label := Label3D.new()
 var _confirmed_action: StringName
 var _pending: Target
@@ -281,10 +284,8 @@ func _activate() -> void:
 			_show(&"Tools")
 		&"fac_trajectory":
 			_show(&"Trajectory")
-		&"fac_trajectory_start":
-			App.module(&"Trajectory").start()
-		&"fac_trajectory_stop":
-			App.module(&"Trajectory").stop()
+		&"fac_trajectory_off", &"fac_trajectory_compact", &"fac_trajectory_full":
+			App.module(&"Trajectory").set_mode(StringName(String(target.id).trim_prefix("fac_trajectory_")))
 		&"fac_cancel_tool":
 			_show(&"Results" if _confirmed_action == &"fac_end_session" else &"Tools")
 		&"fac_add_stones":
@@ -386,13 +387,13 @@ func _refresh_tools() -> void:
 
 func _refresh_trajectory() -> void:
 	var trajectory := App.module(&"Trajectory")
-	var recording: bool = trajectory.is_recording()
 	var status: String = trajectory.status_text()
 	if _trajectory_status.text != status:
 		_trajectory_status.text = status
-	if _disabled.get(_trajectory_start) != recording:
-		_enable(_trajectory_start, not recording)
-		_enable(_trajectory_stop, recording)
+	if _trajectory_mode != trajectory.mode:
+		_trajectory_mode = trajectory.mode
+		for mode: StringName in TRAJECTORY_MODES:
+			_trajectory_options[mode].material_override = _chosen if mode == _trajectory_mode else _face
 
 
 ## Place a group of tools and return the centre of the next free row.
@@ -715,10 +716,11 @@ func _build() -> void:
 	_trajectory_status.font_size = 32
 	_trajectory_status.width = (WIDTH - 0.04) / _trajectory_status.pixel_size
 	_trajectory_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_trajectory_start = _button("fac_trajectory_start", "Start recording", Vector2(0.18, 0.044),
-		Vector2(-0.1, 0.04), trajectory)
-	_trajectory_stop = _button("fac_trajectory_stop", "Stop recording", Vector2(0.18, 0.044),
-		Vector2(0.1, 0.04), trajectory)
+	for i in TRAJECTORY_MODES.size():
+		var mode := TRAJECTORY_MODES[i]
+		var button := _button("fac_trajectory_" + String(mode), String(mode).capitalize(), Vector2(0.12, 0.044),
+			Vector2((i - 1) * 0.137, 0.04), trajectory)
+		_trajectory_options[mode] = button.get_node(^"Face")
 
 	var results := _page(&"Results")
 	var graphs := [["fac_res_rounds", "Rounds"], ["fac_res_time", "Time"], ["fac_res_coherence", "Coherence"]]

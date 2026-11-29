@@ -16,8 +16,9 @@
   },
   "lines": [
     "Trajectory",
-    "Start recording",
-    "Stop recording",
+    "Trajectory off",
+    "Compact trajectory",
+    "Full trajectory",
     "stone",
     "stones",
     "hundred",

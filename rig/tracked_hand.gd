@@ -46,6 +46,34 @@ func write_joints(bytes: PackedByteArray, offset: int, segment_from_world: Trans
 		offset += 29
 
 
+const KEY_POINTS := [PALM, INDEX, THUMB]
+const POSITION_FLAGS := XRHandTracker.HAND_JOINT_FLAG_POSITION_VALID | XRHandTracker.HAND_JOINT_FLAG_POSITION_TRACKED
+
+
+## Two bits per point (valid, tracked), in palm / index / thumb order.
+func key_point_flags() -> int:
+	var tracker := joints()
+	var bits := 0
+	if tracker != null and tracker.has_tracking_data:
+		for i in KEY_POINTS.size():
+			bits |= ((tracker.get_hand_joint_flags(KEY_POINTS[i]) & POSITION_FLAGS) >> 2) << (2 * i)
+	return bits
+
+
+func write_key_points(bytes: PackedByteArray, offset: int, from_world: Transform3D) -> void:
+	var tracker := joints()
+	var tracked := tracker != null and tracker.has_tracking_data
+	var frame := from_world * App.rig.global_transform * XRServer.get_reference_frame()
+	for joint: int in KEY_POINTS:
+		var flags := (tracker.get_hand_joint_flags(joint) & POSITION_FLAGS) if tracked else 0
+		var point := Vector3.INF
+		if flags & XRHandTracker.HAND_JOINT_FLAG_POSITION_VALID:
+			point = frame * (tracker.get_hand_joint_transform(joint).origin * XRServer.world_scale)
+		var valid := PoseBytes.write_point(bytes, offset + 1, point)
+		bytes[offset] = flags if valid else 0
+		offset += 7
+
+
 ## Passthrough only: the headset's mesh of this hand, posed by its joints and
 ## drawn with [method reveal_material], so the real hand is not covered by
 ## virtual things behind it, nor by menus.

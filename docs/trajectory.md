@@ -1,17 +1,19 @@
 # Research trajectories
 
-Staff tools → Tools → Trajectory → Start recording. Stop there to finish. Recording continues across pauses and rounds, and stops before a save switch. For unattended runs pass `-- --trajectory`. Files live in `user://profiles/<id>/trajectory/*.arvtrj`.
+Staff tools → Tools → Trajectory selects Off, Compact (default), or Full for this save. Both formats write binary files in `user://profiles/<id>/trajectory/`. Use Python on a computer to export CSV.
 
-Each app frame stores head, hand aim, pinch/grasp state and 26 joint poses per hand. Joint flags distinguish valid position (4), tracked position (8), valid rotation (1) and tracked rotation (2). Ignore invalid components. Frames timestamp the app read in monotonic microseconds. Rigid poses use metres and quaternion xyzw in a fixed segment frame; multiply by the segment pose for world coordinates. Recenter starts a new segment. Recording and round IDs link the event log. Missing sequences and gap events identify writer backpressure; a missing stop indicates an interrupted file.
+- **Compact** writes one file per measured round. At 12 Hz during active play it stores head position and each hand's palm, index tip and thumb tip in signed millimetres. CSV converts to metres and leaves unavailable measurements blank. No aim or rotations. A 30-minute round with one moving object uses about 1.66 MB plus events.
+- **Full** continuously stores head, aim and all joint poses every app frame, including menus. Select Full for input replay or rapid movement. `-- --trajectory` selects Full for the run.
+- **Events** use monotonic microseconds. Each segment fixes a coordinate frame until recenter. A round ID links the research log. In Compact, button edges, judgments and tracking changes retain their event times. Marker hand snapshots use millimetres in left/right palm, index, thumb order. Each key_point_tracking hand mask uses two bits per point (valid, tracked). Gap events mark writer backpressure.
 
 In a trial's `_setup` register only useful objects:
 
 ```gdscript
 Events.trajectory_static.emit(&"net", net.global_transform, {height_m = 2.1})
-Events.trajectory_dynamic.emit(&"ball", ball.get_global_transform, {radius_m = 0.1})
+Events.trajectory_dynamic.emit(&"ball", ball.get_global_transform, {radius_m = 0.1, compact = true})
 ```
 
-Use world poses. A dynamic callback may return a position or pose; an infinite origin skips a temporarily absent object. Re-register a key to update it, remove it with `Events.trajectory_remove`. Round/scene cleanup is automatic. Use `trajectory_marker` for game verdicts; top-level Transform3D fields are stored in segment coordinates.
+Compact includes static objects unless marked `compact = false`, and moving objects marked `compact = true`. Use world poses. A dynamic callback may return a position or pose. An infinite origin skips a temporarily absent object. Re-register a key to update it, or remove it with `Events.trajectory_remove`. Round/scene cleanup is automatic. Use `trajectory_marker` for game verdicts. Top-level Transform3D fields are stored in segment coordinates.
 
 ```sh
 python tools/trajectory.py pull

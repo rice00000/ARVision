@@ -11,6 +11,14 @@ const FRAME_PREFIX := 12 + Rig.TRAJECTORY_BYTES + 2
 var clock_usec: Callable = Time.get_ticks_usec
 var file_path := ""
 var recording_id := ""
+var mode: StringName = &"compact"
+var _preference: StringName = &"compact"
+var _force_full := "--trajectory" in OS.get_cmdline_user_args()
+var _last_flags := -1
+var _compact := false
+var _next_sample_us := 0
+const COMPACT_HZ := 12
+const COMPACT_PREFIX := 12 + 6 + 6 * 7 + 2
 
 var _writer := Writer.new()
 var _active := false
@@ -49,18 +57,67 @@ func _ready() -> void:
 		_round_end({scored = true, success = success, result = data}))
 	Events.reported.connect(_report)
 	Events.scene_changing.connect(_scene_leaving)
-	Events.profile_closing.connect(stop)
+	Events.profile_closing.connect(_profile_leaving)
 	Events.tracking_recentered.connect(_new_segment.bind("recenter"))
 	Events.raw_hand_button.connect(_button)
 	Events.pause_changed.connect(func(reason: StringName, held: bool, paused: bool) -> void:
 		_event("pause", {reason = reason, held = held, paused = paused}))
-	if "--trajectory" in OS.get_cmdline_user_args():
-		start.call_deferred()
+	Events.hand_tracking.connect(func(hand: StringName, tracked: bool) -> void:
+		if _active and _compact and _playing():
+			_event("aim_tracking", {hand = hand, tracked = tracked}))
+	Events.feedback.connect(func(kind: StringName, at: Vector3) -> void:
+		if _active and _compact and kind in [&"good", &"bad"] and at.is_finite():
+			_marker(kind, {target_position = _from_world * at}))
+	Events.picked.connect(func(data: Dictionary) -> void:
+		if _active and _compact:
+			_marker(&"pick", data))
+
+
+func save_state() -> Dictionary:
+	return {mode = _preference}
+
+
+func load_state(data: Dictionary) -> void:
+	_preference = StringName(data.get("mode", "compact"))
+	mode = &"full" if _force_full else _preference
+	if mode == &"full":
+		_apply_mode.call_deferred()
+	else:
+		_apply_mode()
+
+
+func set_mode(choice: StringName) -> void:
+	_force_full = false
+	mode = choice
+	_preference = choice
+	_apply_mode()
+	Save.request()
+
+
+func _apply_mode() -> void:
+	if mode == &"full":
+		start()
+	elif mode == &"compact" and _round:
+		_start(true)
+	else:
+		stop()
+
+
+func _playing() -> bool:
+	return _round != null and not get_tree().paused
 
 
 func start() -> bool:
-	if _active:
+	return _start(false)
+
+
+func _start(compact: bool, preparing := false) -> bool:
+	if _active and _compact == compact:
 		return true
+	stop()
+	_compact = compact
+	_next_sample_us = 0
+	_last_flags = -1
 	recording_id = Crypto.new().generate_random_bytes(12).hex_encode()
 	file_path = Profile.path("trajectory/%s.arvtrj" % recording_id)
 	var error := _writer.open(file_path)
@@ -80,13 +137,14 @@ func start() -> bool:
 	_costs.fill(0)
 	_max_cost_us = 0
 	_bytes.resize(BLOCK_BYTES)
-	Log.write({type = "trajectory_start", recording_id = recording_id, round_id = _round_id()})
-	_event("start", {recording_id = recording_id, profile = Profile.id, log = Log.file_path.get_file(),
+	if not _compact:
+		Log.write({type = "trajectory_start", recording_id = recording_id, round_id = _round_id()})
+	_event("start", {mode = "compact" if _compact else "full", recording_id = recording_id, profile = Profile.id, log = Log.file_path.get_file(),
 		utc_unix = Time.get_unix_time_from_system(), source = "sim" if App.sim_input else "openxr",
 		scene = App.main.current_scene, paused = get_tree().paused, pause_reasons = App.pause_reasons()})
 	_new_segment("start")
 	if _round:
-		_event("round_start", {condition = _round.to_log(), already_running = true})
+		_event("round_start", {condition = _round.to_log(), already_running = not preparing})
 	for entry in _objects.values():
 		_write_registration(entry)
 	set_process(true)
@@ -106,7 +164,8 @@ func stop() -> void:
 	_bytes = PackedByteArray()
 	var error := _writer.error()
 	_status = "Saved (%d dropped)" % _skipped if error == OK else "Write failed: " + error_string(error)
-	Log.write({type = "trajectory_stop", recording_id = recording_id, dropped = _skipped, error = error})
+	if not _compact:
+		Log.write({type = "trajectory_stop", recording_id = recording_id, dropped = _skipped, error = error})
 
 
 func is_recording() -> bool:
@@ -135,18 +194,29 @@ func _round_id() -> String:
 
 func _round_open(condition: TrialCondition) -> void:
 	_round = condition
+	if mode == &"compact" and not _active:
+		_start(true, true)
+		return
 	_event("round_start", {trial = condition.trial, index = condition.round_index})
 
 
 func _round_end(data: Dictionary) -> void:
 	_event("round_end", data)
 	_clear_objects()
+	if _compact:
+		stop()
 	_round = null
 
 
 func _scene_leaving() -> void:
 	_event("scene_leaving", {scene = App.main.current_scene})
 	_clear_objects()
+
+
+func _profile_leaving() -> void:
+	stop()
+	_clear_objects()
+	_round = null
 
 
 func _report(what: StringName, data: Dictionary) -> void:
@@ -199,7 +269,7 @@ func _register(key: StringName, entry: Dictionary) -> void:
 
 
 func _write_registration(entry: Dictionary) -> void:
-	if not _active:
+	if not _active or (_compact and not entry.meta.get("compact", not entry.dynamic)):
 		return
 	var data := {key = entry.key, id = entry.id, dynamic = entry.dynamic, meta = entry.meta}
 	if not entry.dynamic:
@@ -211,24 +281,34 @@ func _remove(key: StringName) -> void:
 	if not _objects.has(key):
 		return
 	var entry := _objects[key]
-	_event("remove", {id = entry.id, key = key})
+	if not _compact or entry.meta.get("compact", not entry.dynamic):
+		_event("remove", {id = entry.id, key = key})
 	if entry.dynamic:
 		_dynamic.erase(entry)
 	_objects.erase(key)
 
 
 func _marker(label: StringName, data: Dictionary) -> void:
-	if not _active:
+	if not _active or (_compact and not _playing()):
 		return
 	var fields := data.duplicate()
 	for key: Variant in fields:
 		if fields[key] is Transform3D:
 			fields[key] = PoseBytes.values(_from_world * (fields[key] as Transform3D))
+	if _compact:
+		var points := PackedByteArray()
+		points.resize(42)
+		_write_hands(points, 0)
+		var snapshot := []
+		for i in 6:
+			var at := i * 7
+			snapshot.append([points.decode_s16(at+1), points.decode_s16(at+3), points.decode_s16(at+5)] if points[at] & 4 else null)
+		fields.hand_points_mm = snapshot
 	_event("marker", {label = label, data = fields})
 
 
 func _button(hand: StringName, action: StringName, pressed: bool) -> void:
-	if not _active:
+	if not _active or (_compact and not _playing()):
 		return
 	var data := {hand = hand, action = action, pressed = pressed}
 	if App.rig.input_bits(hand) & 4:
@@ -283,6 +363,20 @@ func _close_gap(now: int) -> void:
 func _process(_delta: float) -> void:
 	var before := Time.get_ticks_usec()
 	var now := _time()
+	if _compact:
+		if not _playing():
+			_last_flags = -1
+			return
+		var left := App.rig.tracked_hand(&"left").key_point_flags()
+		var right := App.rig.tracked_hand(&"right").key_point_flags()
+		var flags := left | (right << 6)
+		if flags != _last_flags:
+			_event("key_point_tracking", {left = left, right = right}, now)
+			_last_flags = flags
+		if now < _next_sample_us:
+			return
+		var period := 1000000.0 / COMPACT_HZ
+		_next_sample_us = ceili((floori(now / period) + 1) * period)
 	if _used >= BLOCK_BYTES or now - _last_flush >= BLOCK_US:
 		if not _flush(now):
 			if _writer.error() != OK:
@@ -314,19 +408,33 @@ func _p95() -> int:
 	return 0
 
 
+func _write_hands(bytes: PackedByteArray, offset: int) -> void:
+	App.rig.tracked_hand(&"left").write_key_points(bytes, offset, _from_world)
+	App.rig.tracked_hand(&"right").write_key_points(bytes, offset + 21, _from_world)
+
+
 func _sample(now: int) -> void:
-	_reserve(5 + FRAME_PREFIX + _dynamic.size() * 32)
-	_bytes[_used] = 2
+	var prefix := COMPACT_PREFIX if _compact else FRAME_PREFIX
+	var stride := 10 if _compact else 32
+	_reserve(5 + prefix + _dynamic.size() * stride)
+	_bytes[_used] = 3 if _compact else 2
 	var p := _used + 5
 	_bytes.encode_u64(p, now)
 	_bytes.encode_u32(p + 8, _seq)
 	p += 12
-	App.rig.write_trajectory(_bytes, p, _from_world)
-	p += Rig.TRAJECTORY_BYTES
+	if _compact:
+		PoseBytes.write_point(_bytes, p, _from_world * App.head().global_position)
+		_write_hands(_bytes, p + 6)
+		p += 48
+	else:
+		App.rig.write_trajectory(_bytes, p, _from_world)
+		p += Rig.TRAJECTORY_BYTES
 	var count_at := p
 	var count := 0
 	p += 2
 	for entry in _dynamic:
+		if _compact and not entry.meta.get("compact", false):
+			continue
 		var read_pose: Callable = entry.source
 		if not read_pose.is_valid():
 			continue
@@ -335,9 +443,12 @@ func _sample(now: int) -> void:
 		if not pose.origin.is_finite():
 			continue
 		_bytes.encode_u32(p, entry.id)
-		PoseBytes.write(_bytes, p + 4, _from_world * pose)
+		if _compact:
+			PoseBytes.write_point(_bytes, p + 4, _from_world * pose.origin)
+		else:
+			PoseBytes.write(_bytes, p + 4, _from_world * pose)
 		count += 1
-		p += 32
+		p += stride
 	_bytes.encode_u16(count_at, count)
 	_bytes.encode_u32(_used + 1, p - _used - 5)
 	_used = p

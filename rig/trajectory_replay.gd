@@ -38,6 +38,8 @@ func play(file: FileAccess, tree: SceneTree, tick_seconds: float, valid: Callabl
 		var row: Variant = JSON.parse_string(line)
 		if not row is Dictionary or not row.get("event") is String or not _number(row.get("t_us")) or row.t_us < last:
 			return {error = "invalid trajectory event at line %d" % line_number}
+		if row.get("encoding") == "compact" or (row.event == "start" and row.get("mode") == "compact"):
+			return {error = "compact trajectories omit full input poses; record in Full mode for replay"}
 		if not valid.call(row):
 			return {error = "invalid trajectory %s at line %d" % [row.event, line_number]}
 		var t := int(row.t_us)

@@ -4,7 +4,7 @@ import argparse
 import json
 from pathlib import Path
 
-from client import PLANS, TRIALS, Sim, block, plan
+from client import PLANS, TRIALS, Sim, SimError, block, plan
 
 
 def main():
@@ -41,6 +41,8 @@ def main():
             parser.error("the simulated app did not start a trial")
         report = sim.replay(args.recording, args.align)
         print(json.dumps({**report, "trace": str(sim.out / "trace.jsonl")}))
+    except (ValueError, SimError) as exc:
+        parser.error(str(exc))
     finally:
         sim.close(keep_profile=args.keep_profile or args.trajectory)
 

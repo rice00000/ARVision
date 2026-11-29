@@ -33,13 +33,16 @@ func test_take_the_net_and_catch_every_butterfly() -> void:
 	var net: ButterflyNet = trial._net
 	var swarm: ButterflySwarm = trial._swarm
 	var count := swarm.size()
-	expect_eq(static_poses, [[&"butterfly_orbit", trial._frame, {kind = "butterfly_orbit", radius_m = swarm.radius}]],
+	expect_eq(static_poses, [[&"butterfly_orbit", trial._frame, {
+		kind = "butterfly_orbit", radius_m = swarm.radius, compact = false,
+	}]],
 		"the orbit is registered in the round's placement frame")
 	expect_eq(dynamic_poses.size(), count + 1, "each butterfly and the moving hoop are registered")
 	var hoop_pose: Callable = dynamic_poses[0][1]
 	var butterfly_pose: Callable = dynamic_poses[1][1]
 	expect_eq(dynamic_poses[0][0], &"net_hoop", "the hoop's object ID")
 	expect_eq(dynamic_poses[0][2].radius_m, ButterflyNet.HOOP_RADIUS, "the hoop's visual radius")
+	expect(dynamic_poses[0][2].compact, "Compact mode keeps the net hoop")
 	expect_eq(hoop_pose.call(), net.global_transform, "the hoop is sampled before pickup")
 	expect_eq(dynamic_poses[1][0], &"butterfly_0", "the first butterfly's object ID")
 	expect_eq(dynamic_poses[1][2].radius_m, ButterflySwarm.WINGSPAN * 0.5, "the butterfly's half wingspan")

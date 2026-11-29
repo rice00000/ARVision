@@ -30,8 +30,16 @@ FRAME_HEADER = struct.Struct("<QI21f2B")
 JOINT = struct.Struct("<B7f")
 OBJECT_COUNT = struct.Struct("<H")
 OBJECT = struct.Struct("<I7f")
+COMPACT_FRAME_HEADER = struct.Struct("<QI3h")
+COMPACT_JOINT = struct.Struct("<B3h")
+COMPACT_OBJECT = struct.Struct("<I3h")
 JOINTS_PER_HAND = 26
 JOINT_BYTES = 2 * JOINTS_PER_HAND * JOINT.size
+COMPACT_JOINTS = (0, 10, 5)
+POSITION_ABSENT = -32768
+JOINT_POSITION_VALID = 4
+JOINT_ORIENTATION_VALID = 1
+AIM_VALID = 4
 POSE_COLUMNS = ("x", "y", "z", "qx", "qy", "qz", "qw")
 SIDES = ("left", "right")
 COMPONENT = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]*")
@@ -59,6 +67,34 @@ def decode_frame(payload):
     }
 
 
+def _metres(coordinates):
+    return tuple(None if value == POSITION_ABSENT else value / 1000 for value in coordinates)
+
+
+def decode_compact_frame(payload):
+    hand_size = len(COMPACT_JOINTS)
+    count_offset = COMPACT_FRAME_HEADER.size + 2 * hand_size * COMPACT_JOINT.size
+    object_offset = count_offset + OBJECT_COUNT.size
+    if len(payload) < object_offset:
+        raise ValueError("short compact frame")
+    object_count, = OBJECT_COUNT.unpack_from(payload, count_offset)
+    if len(payload) != object_offset + object_count * COMPACT_OBJECT.size:
+        raise ValueError("compact frame size disagrees with its object count")
+    t_us, seq, *head = COMPACT_FRAME_HEADER.unpack_from(payload)
+    joints = [(flags, *_metres(position))
+              for flags, *position in COMPACT_JOINT.iter_unpack(payload[COMPACT_FRAME_HEADER.size:count_offset])]
+    return {
+        "event": "frame",
+        "encoding": "compact",
+        "t_us": t_us,
+        "seq": seq,
+        "head": _metres(head),
+        "hands": (joints[:hand_size], joints[hand_size:]),
+        "objects": [(object_id, *_metres(position))
+                    for object_id, *position in COMPACT_OBJECT.iter_unpack(payload[object_offset:])],
+    }
+
+
 def decode_block(data):
     block = memoryview(data)
     cursor = 0
@@ -74,6 +110,8 @@ def decode_block(data):
         cursor = end
         if kind == 2:
             yield decode_frame(payload)
+        elif kind == 3:
+            yield decode_compact_frame(payload)
         elif kind == 1:
             event = json.loads(payload.tobytes().decode("utf-8"))
             if (not isinstance(event, dict) or not isinstance(event.get("event"), str)
@@ -119,13 +157,18 @@ def read_capture(path, on_truncated=None):
 
 def inspect(path):
     counts = Counter()
+    encodings = Counter()
+    mode = None
     first_frame = last_frame = last_seq = None
     gaps = 0
     truncated = []
     for record in read_capture(path, truncated.append):
         name = record["event"]
         counts[name] += 1
+        if name == "start":
+            mode = record.get("mode")
         if name == "frame":
+            encodings[record.get("encoding", "full")] += 1
             if first_frame is None:
                 first_frame = record["t_us"]
             if last_seq is not None:
@@ -134,8 +177,10 @@ def inspect(path):
             last_seq = record["seq"]
     return {
         "version": VERSION,
+        "mode": mode,
         "bytes": path.stat().st_size,
         "frames": counts.pop("frame", 0),
+        "frame_encodings": dict(sorted(encodings.items())),
         "frame_span_us": None if first_frame is None else last_frame - first_frame,
         "missing_frame_sequences": gaps,
         "events": dict(sorted(counts.items())),
@@ -151,6 +196,9 @@ def export_replay(path, destination):
         staged = Path(folder) / destination.name
         with staged.open("w", encoding="utf-8", newline="\n") as output:
             for record in read_capture(path):
+                if (record.get("encoding") == "compact"
+                        or (record["event"] == "start" and record.get("mode") == "compact")):
+                    raise ValueError("Compact trajectories omit aim and rotations. Record in full mode for replay.")
                 output.write(json.dumps(record, ensure_ascii=False, allow_nan=False, separators=(",", ":")) + "\n")
         staged.replace(destination)
 
@@ -165,6 +213,12 @@ def export_csv(path, destination):
             raise ValueError("CSV output must differ from the recording")
         for table in tables:
             table.replace(destination / table.name)
+
+
+def _pose_cells(pose, position_valid=True, orientation_valid=True):
+    position = pose[:3] if position_valid else (None,) * 3
+    orientation = pose[3:] if orientation_valid and len(pose) == 7 else (None,) * 4
+    return (*position, *orientation)
 
 
 def _write_tables(capture, directory):
@@ -188,10 +242,18 @@ def _write_tables(capture, directory):
             time = entry["t_us"]
             if name == "frame":
                 common = (time, segment, entry["seq"])
-                frames.writerow((*common, *entry["input"], *entry["head"], *entry["aim"][0], *entry["aim"][1]))
+                inputs = entry.get("input", (None, None))
+                aims = [aim if bits and bits & AIM_VALID else (None,) * 7
+                        for aim, bits in zip(entry.get("aim", ((), ())), inputs)]
+                frames.writerow((*common, *inputs, *_pose_cells(entry["head"]), *aims[0], *aims[1]))
+                joint_ids = COMPACT_JOINTS if entry.get("encoding") == "compact" else range(JOINTS_PER_HAND)
                 for side, hand in zip(SIDES, entry["hands"]):
-                    joints.writerows((*common, side, joint, *sample) for joint, sample in enumerate(hand))
-                objects.writerows((*common, object_id, registry.get(object_id, ""), 1, *pose)
+                    joints.writerows(
+                        (*common, side, joint, flags,
+                         *_pose_cells(pose, flags & JOINT_POSITION_VALID, flags & JOINT_ORIENTATION_VALID))
+                        for joint, (flags, *pose) in zip(joint_ids, hand)
+                    )
+                objects.writerows((*common, object_id, registry.get(object_id, ""), 1, *_pose_cells(pose))
                                   for object_id, *pose in entry["objects"])
                 continue
             if name == "segment":
