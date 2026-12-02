@@ -9,7 +9,7 @@ from client import PLANS, TRIALS, Sim, SimError, block, plan
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("recording", type=Path, help="packed .arvtrj file or decoded .jsonl")
+    parser.add_argument("recording", type=Path, help="Full trajectory .mcap file or decoded .jsonl")
     scene = parser.add_mutually_exclusive_group()
     scene.add_argument("--entry", action="store_true", help="start at Intro")
     scene.add_argument("--plan", choices=PLANS, help="use a built-in session plan")

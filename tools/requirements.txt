@@ -1,2 +1,4 @@
 pywin32; sys_platform == "win32"
 soundfile>=0.13.0
+mcap>=1.2,<2
+protobuf>=4.25

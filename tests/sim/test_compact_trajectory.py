@@ -12,7 +12,7 @@ def by_event(rows, name):
 
 
 def captures(sim):
-    return sorted((sim.profile_dir / "trajectory").glob("*.arvtrj"))
+    return sorted((sim.profile_dir / "trajectory").glob("*.mcap"))
 
 
 def hands_recording(sim):

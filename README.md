@@ -33,7 +33,7 @@ Run before submitting changes. For visual changes, also run `python tools/sim/wa
 
 ## Where things are
 
-**Research trajectories:** Measured rounds record compact hand and object trajectories by default. Staff tools → Tools → Trajectory selects Off, Compact or Full. [Format, replay and export](docs/trajectory.md).
+**Research trajectories:** Measured rounds record compact hand and object trajectories to MCAP by default. Staff tools → Tools → Trajectory selects Off, Compact or Full. [Format, replay and export](docs/trajectory.md).
 
 ```text
 core/      Events (signal bus), App, Profile, Save, Log, Module

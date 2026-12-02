@@ -50,7 +50,7 @@ class ButterflyTrajectory(SimCase):
         staff.open()
         for action in ("fac_tools", "fac_trajectory", "fac_trajectory_off"):
             staff.press(action)
-        recording, = (source.profile_dir / "trajectory").glob("*.arvtrj")
+        recording, = (source.profile_dir / "trajectory").glob("*.mcap")
         rows = list(read_capture(recording))
         self.assertEqual(rows[-1]["event"], "stop")
         self.assertEqual(rows[-1]["dropped"], 0)
@@ -84,7 +84,7 @@ class ButterflyTrajectory(SimCase):
     def test_compact_keeps_net_samples_and_exact_contact(self):
         source = self.launch(SCENARIO, profile="test_butterfly_trajectory_compact")
         round_id = self._catch_one(source)
-        recording, = (source.profile_dir / "trajectory").glob("*.arvtrj")
+        recording, = (source.profile_dir / "trajectory").glob("*.mcap")
         rows = list(read_capture(recording))
         self.assertEqual(rows[0]["mode"], "compact")
         self.assertEqual(rows[-1]["event"], "stop")

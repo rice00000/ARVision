@@ -15,11 +15,6 @@ extends XROrigin3D
 @onready var _left_joints: TrackedHand = $LeftJoints
 @onready var _right_joints: TrackedHand = $RightJoints
 
-const PoseBytes := preload("res://core/pose_bytes.gd")
-const HAND_BYTES := 26 * 29
-const TRAJECTORY_BYTES := 3 * 28 + 2 + 2 * HAND_BYTES
-
-
 func _ready() -> void:
 	App.rig = self
 	if App.xr != null:
@@ -41,17 +36,6 @@ func input_bits(side: StringName) -> int:
 
 func hand(side: StringName) -> XRController3D:
 	return left if side == &"left" else right
-
-
-## Snapshot the same head, aim inputs and joint trackers that drive gameplay.
-func write_trajectory(bytes: PackedByteArray, offset: int, from_world: Transform3D) -> void:
-	PoseBytes.write(bytes, offset, from_world * head.global_transform)
-	PoseBytes.write(bytes, offset + 28, from_world * left.global_transform)
-	PoseBytes.write(bytes, offset + 56, from_world * right.global_transform)
-	bytes[offset + 84] = input_bits(&"left")
-	bytes[offset + 85] = input_bits(&"right")
-	_left_joints.write_joints(bytes, offset + 86, from_world)
-	_right_joints.write_joints(bytes, offset + 86 + HAND_BYTES, from_world)
 
 
 func pointer(side: StringName) -> Pointer:

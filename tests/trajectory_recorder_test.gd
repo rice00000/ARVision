@@ -1,6 +1,8 @@
 extends TestCase
 ## Exercise failure and lifecycle paths at the real recorder/writer boundary.
 
+const Writer := preload("res://modules/trajectory/trajectory_writer.gd")
+
 class StalledWriter extends "res://modules/trajectory/trajectory_writer.gd":
 	var stalled := false
 
@@ -8,23 +10,66 @@ class StalledWriter extends "res://modules/trajectory/trajectory_writer.gd":
 		return false if stalled else super.push(bytes)
 
 
-func _events(path: String) -> Array[Dictionary]:
+func _events(path: String, codecs := PackedStringArray()) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	var file := FileAccess.open(path, FileAccess.READ)
-	expect_eq(file.get_buffer(8).get_string_from_ascii(), "ARVTRJ01", "versioned header")
+	var magic := "894d434150300d0a".hex_decode()
+	expect_eq(file.get_buffer(8), magic, "versioned MCAP header")
+	file.seek_end(-8)
+	expect_eq(file.get_buffer(8), magic, "clean MCAP trailer")
+	file.seek(8)
+	var origin := -1
 	while file.get_position() < file.get_length():
-		var block := file.get_buffer(file.get_32())
+		var opcode := file.get_8()
+		var size := file.get_64()
+		if opcode == 0x0f:
+			break
+		if opcode != 0x06:
+			file.seek(file.get_position() + size)
+			continue
+		var chunk := file.get_buffer(size)
+		var compression_size := chunk.decode_u32(28)
+		var compression := chunk.slice(32, 32 + compression_size).get_string_from_ascii()
+		codecs.append(compression)
+		var block := chunk.slice(40 + compression_size)
+		if compression == "zstd":
+			block = block.decompress(chunk.decode_u64(16), FileAccess.COMPRESSION_ZSTD)
+		expect_eq(block.size(), chunk.decode_u64(16), "complete MCAP chunk")
 		var offset := 0
 		while offset < block.size():
-			var kind := block[offset]
-			var size := block.decode_u32(offset + 1)
-			var data := offset + 5
-			if kind == 1:
-				result.append(JSON.parse_string(block.slice(data, data + size).get_string_from_utf8()))
+			var fields := offset + 9
+			var end := fields + block.decode_u64(offset + 1)
+			var stamp := block.decode_u64(fields + 6)
+			if origin < 0:
+				origin = stamp
+			var row: Dictionary
+			if block.decode_u16(fields) == 1:
+				row = JSON.parse_string(block.slice(fields + 22, end).get_string_from_utf8())
 			else:
-				result.append({event = "frame", t_us = block.decode_u64(data), seq = block.decode_u32(data + 8)})
-			offset = data + size
+				row = {event = "frame", seq = block.decode_u32(fields + 2)}
+			row.t_us = (stamp - origin) / 1000
+			result.append(row)
+			offset = end
 	return result
+
+
+func test_writer_uses_uncompressed_chunks_when_zstd_would_grow_them() -> void:
+	var writer := Writer.new()
+	var path := Profile.path("writer_chunks.mcap")
+	expect_eq(writer.open(path), OK, "opens a test MCAP")
+	var stamp := 1715436621100040704
+	var small := PackedByteArray()
+	Writer.append_message(small, Writer.FULL_CHANNEL, 0xf2836153, stamp, PackedByteArray())
+	var large := PackedByteArray()
+	var text := JSON.stringify({event = "marker", t_us = 1, label = "sample".repeat(200)})
+	Writer.append_message(large, Writer.EVENT_CHANNEL, 0, stamp + 1000, text.to_utf8_buffer())
+	expect(writer.push(small), "queues a short chunk")
+	writer.close(large)
+	expect_eq(writer.error(), OK, "both chunks written")
+	var codecs := PackedStringArray()
+	var rows := _events(path, codecs)
+	expect_eq(codecs, PackedStringArray(["", "zstd"]), "small chunk is raw and repeated payload compresses")
+	expect_eq(rows.map(func(row: Dictionary) -> String: return row.event), ["frame", "marker"], "both encodings are readable")
 
 
 func test_slow_writer_preserves_events_and_accounts_for_every_skipped_frame() -> void:

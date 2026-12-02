@@ -4,37 +4,43 @@ import argparse
 from collections import Counter
 from contextlib import ExitStack
 import csv
+from decimal import Decimal
+from itertools import chain
 import json
 import os
 from pathlib import Path, PurePosixPath
 import re
 import shutil
-import struct
 import subprocess
 import sys
 import tarfile
 import tempfile
 
+from google.protobuf import descriptor_pb2, descriptor_pool, message_factory
+from google.protobuf.message import DecodeError
+from mcap.exceptions import EndOfFile, McapError
+from mcap.records import Channel, Chunk, Message, Schema
+from mcap.stream_reader import StreamReader, breakup_chunk
+from mcap.writer import Writer
+
 import godot
 from frames import adb
 
-MAGIC = b"ARVTRJ01"
-VERSION = 1
-EXTENSION = ".arvtrj"
+MAGIC = b"\x89MCAP0\r\n"
+VERSION = 0
+EXTENSION = ".mcap"
 PACKAGE = "edu.mit.arvision"
 OUT = godot.ROOT / "build" / "trajectory"
-MAX_BLOCK_BYTES = 4 * 1024 * 1024
-BLOCK_HEADER = struct.Struct("<I")
-RECORD_HEADER = struct.Struct("<BI")
-FRAME_HEADER = struct.Struct("<QI21f2B")
-JOINT = struct.Struct("<B7f")
-OBJECT_COUNT = struct.Struct("<H")
-OBJECT = struct.Struct("<I7f")
-COMPACT_FRAME_HEADER = struct.Struct("<QI3h")
-COMPACT_JOINT = struct.Struct("<B3h")
-COMPACT_OBJECT = struct.Struct("<I3h")
+EVENT_TOPIC = "/arvision/events"
+FULL_TOPIC = "/arvision/full"
+COMPACT_TOPIC = "/arvision/compact"
+FRAME_TYPES = {FULL_TOPIC: "arvision.FullFrame", COMPACT_TOPIC: "arvision.CompactFrame"}
+EVENT_SCHEMA = (
+    b'{"type":"object","properties":{"event":{"type":"string"},"t_us":{"type":"integer","minimum":0},'
+    b'"round_id":{"type":"string"}},"required":["event","t_us"]}'
+)
+SCHEMA_CONSTANT = godot.ROOT / "modules" / "trajectory" / "mcap_schema.gd"
 JOINTS_PER_HAND = 26
-JOINT_BYTES = 2 * JOINTS_PER_HAND * JOINT.size
 COMPACT_JOINTS = (0, 10, 5)
 POSITION_ABSENT = -32768
 JOINT_POSITION_VALID = 4
@@ -45,114 +51,206 @@ SIDES = ("left", "right")
 COMPONENT = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]*")
 
 
-def decode_frame(payload):
-    object_count_offset = FRAME_HEADER.size + JOINT_BYTES
-    object_offset = object_count_offset + OBJECT_COUNT.size
-    if len(payload) < object_offset:
-        raise ValueError("short frame")
-    object_count, = OBJECT_COUNT.unpack_from(payload, object_count_offset)
-    if len(payload) != object_offset + object_count * OBJECT.size:
-        raise ValueError("frame size disagrees with its object count")
-    header = FRAME_HEADER.unpack_from(payload)
-    joints = list(JOINT.iter_unpack(payload[FRAME_HEADER.size:object_count_offset]))
-    return {
-        "event": "frame",
-        "t_us": header[0],
-        "seq": header[1],
-        "head": header[2:9],
-        "aim": (header[9:16], header[16:23]),
-        "input": header[23:25],
-        "hands": (joints[:JOINTS_PER_HAND], joints[JOINTS_PER_HAND:]),
-        "objects": list(OBJECT.iter_unpack(payload[object_offset:])),
-    }
+class _ExactReads:
+    """StreamReader's read adapter requires complete records before decoding."""
+
+    def __init__(self, file):
+        self.file = file
+
+    def read(self, size):
+        data = self.file.read(size)
+        if len(data) != size:
+            raise EndOfFile()
+        return data
+
+
+def _schemas(data):
+    descriptor = descriptor_pb2.FileDescriptorSet.FromString(data)
+    pool = descriptor_pool.DescriptorPool()
+    for file in descriptor.file:
+        pool.Add(file)
+    return pool
+
+
+def _frame_class(pool, topic):
+    return message_factory.GetMessageClass(pool.FindMessageTypeByName(FRAME_TYPES[topic]))
+
+
+def _descriptor_bytes():
+    match = re.search(r'DESCRIPTOR_HEX := "([0-9a-f]+)"', SCHEMA_CONSTANT.read_text(encoding="utf-8"))
+    if match is None:
+        raise ValueError("Missing compiled trajectory descriptor")
+    return bytes.fromhex(match[1])
 
 
 def _metres(coordinates):
     return tuple(None if value == POSITION_ABSENT else value / 1000 for value in coordinates)
 
 
-def decode_compact_frame(payload):
-    hand_size = len(COMPACT_JOINTS)
-    count_offset = COMPACT_FRAME_HEADER.size + 2 * hand_size * COMPACT_JOINT.size
-    object_offset = count_offset + OBJECT_COUNT.size
-    if len(payload) < object_offset:
-        raise ValueError("short compact frame")
-    object_count, = OBJECT_COUNT.unpack_from(payload, count_offset)
-    if len(payload) != object_offset + object_count * COMPACT_OBJECT.size:
-        raise ValueError("compact frame size disagrees with its object count")
-    t_us, seq, *head = COMPACT_FRAME_HEADER.unpack_from(payload)
-    joints = [(flags, *_metres(position))
-              for flags, *position in COMPACT_JOINT.iter_unpack(payload[COMPACT_FRAME_HEADER.size:count_offset])]
-    return {
-        "event": "frame",
-        "encoding": "compact",
-        "t_us": t_us,
-        "seq": seq,
-        "head": _metres(head),
-        "hands": (joints[:hand_size], joints[hand_size:]),
-        "objects": [(object_id, *_metres(position))
-                    for object_id, *position in COMPACT_OBJECT.iter_unpack(payload[object_offset:])],
-    }
+def _coordinates(values, width):
+    return [tuple(values[i:i + width]) for i in range(0, len(values), width)]
 
 
-def decode_block(data):
-    block = memoryview(data)
-    cursor = 0
-    while cursor < len(block):
-        if len(block) - cursor < RECORD_HEADER.size:
-            raise ValueError("short record header")
-        kind, size = RECORD_HEADER.unpack_from(block, cursor)
-        cursor += RECORD_HEADER.size
-        end = cursor + size
-        if end > len(block):
-            raise ValueError("record extends beyond its block")
-        payload = block[cursor:end]
-        cursor = end
-        if kind == 2:
-            yield decode_frame(payload)
-        elif kind == 3:
-            yield decode_compact_frame(payload)
-        elif kind == 1:
-            event = json.loads(payload.tobytes().decode("utf-8"))
-            if (not isinstance(event, dict) or not isinstance(event.get("event"), str)
-                    or type(event.get("t_us")) is not int or event["t_us"] < 0):
-                raise ValueError("event lacks a name or timestamp")
-            yield event
+def _decode_frame(topic, row, t_us, sequence):
+    frame = {"event": "frame", "t_us": t_us, "seq": sequence}
+    if topic == FULL_TOPIC:
+        joint_poses = row.joint_poses
+        object_poses = row.object_poses
+        head = tuple(row.head)
+        aims = (tuple(row.left_aim), tuple(row.right_aim))
+        if len(head) != 7 or any(len(aim) != 7 for aim in aims):
+            raise ValueError("Full frame head and aim must contain seven values")
+        frame.update(head=head, aim=aims, input=(row.left_input, row.right_input))
+        hand_size = JOINTS_PER_HAND
+        width = 7
+    else:
+        joint_poses = row.joint_xyz_mm
+        object_poses = row.object_xyz_mm
+        if len(row.head_mm) != 3:
+            raise ValueError("Compact frame head must contain three axes")
+        frame.update(encoding="compact", head=_metres(row.head_mm))
+        hand_size = len(COMPACT_JOINTS)
+        width = 3
+    if len(row.joint_flags) != 2 * hand_size or len(joint_poses) != 2 * hand_size * width:
+        raise ValueError("Wrong number of joint flags or coordinates")
+    if len(object_poses) != len(row.object_ids) * width:
+        raise ValueError("Frame coordinates disagree with the object count")
+    joints = _coordinates(joint_poses, width)
+    objects = _coordinates(object_poses, width)
+    if topic == COMPACT_TOPIC:
+        joints = [_metres(pose) for pose in joints]
+        objects = [_metres(pose) for pose in objects]
+    hands = [(flags, *pose) for flags, pose in zip(row.joint_flags, joints)]
+    frame.update(hands=(hands[:hand_size], hands[hand_size:]),
+                 objects=[(object_id, *pose) for object_id, pose in zip(row.object_ids, objects)])
+    return frame
+
+
+def _mcap_records(file, on_truncated):
+    if file.read(len(MAGIC)) != MAGIC:
+        raise ValueError("Expected an MCAP recording. Run migrate to convert a legacy .arvtrj recording.")
+    file.seek(0)
+    stream = StreamReader(_ExactReads(file), emit_chunks=True, validate_crcs=True,
+                          record_size_limit=64 * 1024 * 1024).records
+    while True:
+        offset = file.tell()
+        try:
+            record = next(stream)
+        except StopIteration:
+            return
+        except EndOfFile:
+            on_truncated(offset)
+            return
+        if isinstance(record, Chunk):
+            yield from breakup_chunk(record, validate_crc=True)
         else:
-            raise ValueError(f"unknown record kind {kind}")
+            yield record
 
 
 def records(file, on_truncated):
-    """Read ordered records, recovering the complete blocks before a short tail."""
-    if file.read(len(MAGIC)) != MAGIC:
-        raise ValueError("unsupported trajectory header (expected ARVTRJ01)")
-    while True:
-        offset = file.tell()
-        prefix = file.read(BLOCK_HEADER.size)
-        if not prefix:
-            return
-        if len(prefix) != BLOCK_HEADER.size:
-            on_truncated(offset)
-            return
-        size, = BLOCK_HEADER.unpack(prefix)
-        if not 0 < size <= MAX_BLOCK_BYTES:
-            raise ValueError(f"invalid block size {size} at byte {offset}")
-        block = file.read(size)
-        if len(block) != size:
-            on_truncated(offset)
-            return
-        try:
-            yield from decode_block(block)
-        except ValueError as exc:
-            raise ValueError(f"block at byte {offset}: {exc}") from exc
+    """Read complete MCAP records in physical order, including equal-time records."""
+    channels = {}
+    schemas = {}
+    decoders = {}
+    epoch = None
+    for record in _mcap_records(file, on_truncated):
+        if isinstance(record, Schema):
+            schemas[record.id] = record
+        elif isinstance(record, Channel):
+            channels[record.id] = record
+        elif isinstance(record, Message):
+            channel = channels[record.channel_id]
+            if channel.topic == EVENT_TOPIC:
+                event = json.loads(record.data)
+                if (not isinstance(event, dict) or not isinstance(event.get("event"), str)
+                        or type(event.get("t_us")) is not int or event["t_us"] < 0):
+                    raise ValueError("Trajectory event lacks a name or relative timestamp")
+                if event["event"] == "start":
+                    epoch = record.log_time - event["t_us"] * 1000
+                yield event
+            elif channel.topic in FRAME_TYPES:
+                if epoch is None:
+                    raise ValueError("Trajectory frame precedes its start event")
+                if channel.id not in decoders:
+                    schema = schemas[channel.schema_id]
+                    if (schema.encoding != "protobuf" or channel.message_encoding != "protobuf"
+                            or schema.name != FRAME_TYPES[channel.topic]):
+                        raise ValueError(f"Unexpected protobuf schema for {channel.topic}")
+                    decoders[channel.id] = _frame_class(_schemas(schema.data), channel.topic)
+                row = decoders[channel.id].FromString(record.data)
+                yield _decode_frame(channel.topic, row, (record.log_time - epoch) // 1000, record.sequence)
 
 
 def read_capture(path, on_truncated=None):
     def warn(offset):
-        print(f"Incomplete final block at byte {offset} of {path}. Recovered complete blocks.", file=sys.stderr)
+        print(f"Incomplete MCAP tail at byte {offset} of {path}. Recovered complete records.", file=sys.stderr)
 
     with path.open("rb") as file:
         yield from records(file, on_truncated or warn)
+
+
+def _millimetres(coordinates):
+    return (POSITION_ABSENT if value is None else round(value * 1000) for value in coordinates)
+
+
+def _encode_frame(frame, frame_class):
+    joints = [joint for hand in frame["hands"] for joint in hand]
+    objects = frame["objects"]
+    shared = {"joint_flags": bytes(joint[0] for joint in joints), "object_ids": [obj[0] for obj in objects]}
+    if frame.get("encoding") == "compact":
+        legacy_joints = (value for joint in joints for value in joint[1:])
+        legacy_objects = (value for obj in objects for value in obj[1:])
+        message = frame_class(head_mm=_millimetres(frame["head"]),
+                              joint_xyz_mm=_millimetres(legacy_joints),
+                              object_xyz_mm=_millimetres(legacy_objects), **shared)
+    else:
+        message = frame_class(head=frame["head"], left_aim=frame["aim"][0], right_aim=frame["aim"][1],
+                              left_input=frame["input"][0], right_input=frame["input"][1],
+                              joint_poses=(value for joint in joints for value in joint[1:]),
+                              object_poses=(value for obj in objects for value in obj[1:]), **shared)
+    return message.SerializeToString()
+
+
+def migrate(path, destination):
+    from trajectory_legacy import read_capture as read_legacy
+
+    if path.resolve() == destination.resolve():
+        raise ValueError("MCAP output must differ from the legacy recording")
+    source = read_legacy(path)
+    start = next(source, None)
+    if start is None or start["event"] != "start" or "utc_unix" not in start:
+        raise ValueError("Legacy recording must begin with a dated start event")
+    start_ns = round(Decimal(str(start["utc_unix"])) * 1_000_000_000)
+    epoch = start_ns - start["t_us"] * 1000
+    descriptor = _descriptor_bytes()
+    pool = _schemas(descriptor)
+    types = {topic: _frame_class(pool, topic) for topic in FRAME_TYPES}
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=destination.parent) as folder:
+        staged = Path(folder) / destination.name
+        with staged.open("wb") as output:
+            writer = Writer(output, chunk_size=64 * 1024)
+            writer.start(library="ARVision trajectory migration")
+            event_schema = writer.register_schema("arvision.Event", "jsonschema", EVENT_SCHEMA)
+            channels = {EVENT_TOPIC: writer.register_channel(EVENT_TOPIC, "json", event_schema)}
+            for topic, name in FRAME_TYPES.items():
+                schema = writer.register_schema(name, "protobuf", descriptor)
+                channels[topic] = writer.register_channel(topic, "protobuf", schema)
+            event_sequence = 0
+            for row in chain((start,), source):
+                log_time = epoch + row["t_us"] * 1000
+                if row["event"] == "frame":
+                    topic = COMPACT_TOPIC if row.get("encoding") == "compact" else FULL_TOPIC
+                    payload = _encode_frame(row, types[topic])
+                    sequence = row["seq"]
+                else:
+                    topic = EVENT_TOPIC
+                    payload = json.dumps(row, ensure_ascii=False, allow_nan=False, separators=(",", ":")).encode("utf-8")
+                    sequence = event_sequence
+                    event_sequence += 1
+                writer.add_message(channels[topic], log_time, payload, log_time, sequence)
+            writer.finish()
+        staged.replace(destination)
 
 
 def inspect(path):
@@ -176,6 +274,7 @@ def inspect(path):
             last_frame = record["t_us"]
             last_seq = record["seq"]
     return {
+        "format": "mcap",
         "version": VERSION,
         "mode": mode,
         "bytes": path.stat().st_size,
@@ -339,9 +438,10 @@ def main():
     commands.add_parser("inspect", help="count frames and events, and report recovered tails")
     commands.add_parser("csv", help="export frames, joints, objects and events as CSV")
     commands.add_parser("replay", help="convert a recording to replay JSONL")
-    for name in ("inspect", "csv", "replay"):
+    commands.add_parser("migrate", help="convert a legacy .arvtrj recording to MCAP")
+    for name in ("inspect", "csv", "replay", "migrate"):
         commands.choices[name].add_argument("file", type=Path)
-    for name in ("csv", "replay"):
+    for name in ("csv", "replay", "migrate"):
         commands.choices[name].add_argument("--out", type=Path)
     for name, help_text in (("local", "copy desktop recordings"), ("pull", "copy Quest recordings over adb")):
         source = commands.add_parser(name, help=help_text)
@@ -353,6 +453,10 @@ def main():
     try:
         if args.command == "inspect":
             print(json.dumps(inspect(args.file), indent=2))
+        elif args.command == "migrate":
+            destination = args.out or args.file.with_suffix(EXTENSION)
+            migrate(args.file, destination)
+            print(destination)
         elif args.command == "csv":
             destination = args.out or args.file.with_suffix("")
             export_csv(args.file, destination)
@@ -366,7 +470,7 @@ def main():
                       else collect_quest(args.out, args.profile, args.package))
             for path in copied:
                 print(path)
-    except (OSError, ValueError, KeyError, subprocess.CalledProcessError, tarfile.TarError) as exc:
+    except (OSError, ValueError, KeyError, DecodeError, McapError, subprocess.CalledProcessError, tarfile.TarError) as exc:
         parser.exit(1, f"{exc}\n")
 
 

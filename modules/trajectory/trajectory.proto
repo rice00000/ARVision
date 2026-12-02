@@ -1,0 +1,26 @@
+syntax = "proto3";
+
+package arvision;
+
+// Positions are in metres and orientations are xyzw, in segment coordinates.
+message FullFrame {
+  repeated float head = 1 [packed = true];
+  repeated float left_aim = 2 [packed = true];
+  repeated float right_aim = 3 [packed = true];
+  uint32 left_input = 4;
+  uint32 right_input = 5;
+  bytes joint_flags = 6;
+  repeated float joint_poses = 7 [packed = true];
+  repeated uint32 object_ids = 8 [packed = true];
+  repeated float object_poses = 9 [packed = true];
+}
+
+// Left then right, with palm, index tip and thumb tip per hand.
+// Coordinates are signed millimetres. -32768 denotes an unavailable axis.
+message CompactFrame {
+  repeated sint32 head_mm = 1 [packed = true];
+  bytes joint_flags = 2;
+  repeated sint32 joint_xyz_mm = 3 [packed = true];
+  repeated uint32 object_ids = 4 [packed = true];
+  repeated sint32 object_xyz_mm = 5 [packed = true];
+}

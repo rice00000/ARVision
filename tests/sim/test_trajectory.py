@@ -12,10 +12,15 @@ import unittest
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
+from mcap.reader import make_reader
+from mcap.writer import Writer
+
 import trajectory  # noqa: E402
+import trajectory_legacy  # noqa: E402
 
 
-MAGIC = b"ARVTRJ01"
+LEGACY_MAGIC = b"ARVTRJ01"
+UTC = 1795993799.824122
 POSE = (1.25, -2.5, 3.75, 0.0, 0.0, 0.0, 1.0)
 
 
@@ -45,11 +50,11 @@ def frame(t_us, seq, object_id=None, input_bits=(5, 6)):
 
 
 def capture():
-    return MAGIC + block(
-        event("start", 0, sample_hz=60),
-        event("segment", 0, segment=0, pose=POSE),
-        event("register", 1, key="sticker", id=4, dynamic=False, meta={"label": "蓝色"}, pose=POSE),
-        event("register", 2, key="toy", id=107, dynamic=True, meta={}),
+    return LEGACY_MAGIC + block(
+        event("start", 181, utc_unix=UTC, mode="full", sample_hz=60),
+        event("segment", 181, segment=0, pose=POSE),
+        event("register", 182, key="sticker", id=4, dynamic=False, meta={"label": "蓝色"}, pose=POSE),
+        event("register", 183, key="toy", id=107, dynamic=True, meta={}),
         frame(16_667, 1, 107),
     ) + block(
         event("segment", 30_000, segment=1, pose=POSE),
@@ -76,9 +81,29 @@ def csv_rows(directory, name):
         return list(csv.DictReader(file))
 
 
+def converted(path, data):
+    legacy = path.with_suffix(".arvtrj")
+    legacy.parent.mkdir(parents=True, exist_ok=True)
+    legacy.write_bytes(data)
+    trajectory.migrate(legacy, path)
+    return legacy
+
+
 class Trajectory(unittest.TestCase):
-    def test_binary_frame_is_decoded_in_wire_order(self):
-        records = list(trajectory.records(io.BytesIO(capture()), self.fail))
+    def test_migration_retains_frames_event_order_and_relative_timestamps(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "capture.mcap"
+            original = converted(path, capture())
+            with path.open("rb") as file:
+                official = list(make_reader(file, validate_crcs=True).iter_messages(log_time_order=False))
+            start = official[0][2]
+            self.assertEqual(start.log_time, 1795993799824122000)
+            self.assertEqual(official[4][2].log_time - start.log_time, (16_667 - 181) * 1000)
+            self.assertEqual(official[4][0].name, "arvision.FullFrame")
+            self.assertEqual(official[4][1].topic, "/arvision/full")
+            self.assertEqual(official[4][2].sequence, 1)
+            records = list(trajectory.read_capture(path, self.fail))
+            self.assertEqual(records, list(trajectory_legacy.read_capture(original, self.fail)))
         first = records[4]
         self.assertEqual(first["t_us"], 16_667)
         self.assertEqual(first["seq"], 1)
@@ -90,42 +115,61 @@ class Trajectory(unittest.TestCase):
         self.assertEqual(first["hands"][1][0], (10, 26.0, *POSE[1:]))
         self.assertEqual(first["objects"], [(107, *POSE)])
 
-    def test_short_tail_recovers_all_complete_blocks(self):
-        good = capture()
-        final = block(event("new_event", 55_000))
-        for length in (1, 3, 4, len(final) - 1):
-            with self.subTest(trailing_bytes=length):
+    def test_short_mcap_tail_recovers_all_complete_compressed_chunks(self):
+        output = io.BytesIO()
+        writer = Writer(output, chunk_size=100)
+        writer.start()
+        channel = writer.register_channel("/arvision/events", "json", 0)
+        events = [dict(event=name, t_us=i, long_value="a" * 1000)
+                  for i, name in enumerate(("start", "kept", "lost"))]
+        for row in events:
+            nanoseconds = 1795993799000000000 + row["t_us"] * 1000
+            writer.add_message(channel, nanoseconds, json.dumps(row).encode("utf-8"), nanoseconds)
+        writer.finish()
+        raw = output.getvalue()
+        chunks = []
+        offset = 8
+        while offset + 9 < len(raw):
+            opcode, size = struct.unpack_from("<BQ", raw, offset)
+            if opcode == 6:
+                chunks.append((offset, size))
+            offset += 9 + size
+        self.assertEqual(len(chunks), 3)
+        final_offset, final_size = chunks[-1]
+        for length in (0, 1, 8, 9, 9 + final_size - 1):
+            with self.subTest(chunk_bytes=length):
                 truncated = []
-                recovered = list(trajectory.records(io.BytesIO(good + final[:length]), truncated.append))
-                self.assertEqual(truncated, [len(good)])
-                self.assertEqual(recovered[-1]["event"], "stop")
-                self.assertEqual(len(recovered), 9)
+                recovered = list(trajectory.records(io.BytesIO(raw[:final_offset + length]), truncated.append))
+                self.assertEqual(truncated, [final_offset])
+                self.assertEqual(recovered, events[:2])
 
-    def test_bad_header_and_malformed_complete_block_fail(self):
-        bad_files = (
-            (b"ARVTRJ00" + capture()[8:], "unsupported trajectory header"),
-            (MAGIC + struct.pack("<I", 0), "invalid block size"),
-            (MAGIC + block(b"\x01\x2a\x00\x00\x00"), "record extends beyond its block"),
-            (MAGIC + block(record(2, b"abc")), "short frame"),
-            (MAGIC + block(record(3, b"abc")), "short compact frame"),
-        )
-        for data, message in bad_files:
-            with self.subTest(message=message), self.assertRaisesRegex(ValueError, message):
-                list(trajectory.records(io.BytesIO(data), self.fail))
+    def test_normal_reader_requires_mcap_and_migration_recovers_legacy_prefix(self):
+        with self.assertRaisesRegex(ValueError, "Run migrate"):
+            list(trajectory.records(io.BytesIO(capture()), self.fail))
+        data = capture()
+        final = block(event("lost", 55_000))
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "capture.mcap"
+            legacy = path.with_suffix(".arvtrj")
+            legacy.write_bytes(data + final[:-1])
+            with mock.patch("sys.stderr", new=io.StringIO()) as stderr:
+                trajectory.migrate(legacy, path)
+            self.assertIn(f"at byte {len(data)}", stderr.getvalue())
+            self.assertEqual(list(trajectory.read_capture(path, self.fail)),
+                             list(trajectory_legacy.records(io.BytesIO(data), self.fail)))
 
     def test_inspect_csv_replay_and_local_collection(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
-            source = root / "profiles" / "s1" / "trajectory" / "one.arvtrj"
-            source.parent.mkdir(parents=True)
-            source.write_bytes(capture())
+            source = root / "profiles" / "s1" / "trajectory" / "one.mcap"
+            converted(source, capture())
             targets = list(trajectory.collect_local(root / "profiles", root / "copy", "s1"))
             self.assertEqual(targets, [root / "copy" / "s1" / "trajectory" / source.name])
             self.assertEqual(targets[0].read_bytes(), source.read_bytes())
             self.assertEqual(list(trajectory.collect_local(root / "profiles", root / "copy", "s2")), [])
 
             summary = trajectory.inspect(targets[0])
-            self.assertEqual(summary["version"], 1)
+            self.assertEqual(summary["version"], 0)
             self.assertEqual(summary["frames"], 2)
             self.assertEqual(summary["missing_frame_sequences"], 1)
             self.assertEqual(summary["events"]["register"], 2)
@@ -160,10 +204,10 @@ class Trajectory(unittest.TestCase):
         absent = (None, None, None)
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
-            source = root / "compact.arvtrj"
-            source.write_bytes(MAGIC + block(event("start", 0, mode="compact"),
-                                            event("segment", 0, segment=0, pose=POSE),
-                                            compact_frame(12500, 0)))
+            source = root / "compact.mcap"
+            converted(source, LEGACY_MAGIC + block(event("start", 0, mode="compact", utc_unix=UTC),
+                                                  event("segment", 0, segment=0, pose=POSE),
+                                                  compact_frame(12500, 0)))
             entry = list(trajectory.read_capture(source))[-1]
             self.assertEqual(entry["head"], (1.234, -2.5, 0.3))
             self.assertEqual(entry["hands"][0], [(12, 0.0, 0.012, -0.046), (4, 0.017, -0.065, 0.003),
@@ -196,22 +240,23 @@ class Trajectory(unittest.TestCase):
     def test_compact_captures_require_full_mode_for_replay(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
-            source = root / "compact.arvtrj"
+            source = root / "compact.mcap"
             destination = root / "replay.jsonl"
             destination.write_text("previous transfer", encoding="utf-8")
-            for payload in (block(compact_frame(0, 0)), block(event("start", 0, mode="compact"))):
+            for payload in (block(event("start", 0, utc_unix=UTC), compact_frame(0, 0)),
+                            block(event("start", 0, mode="compact", utc_unix=UTC))):
                 with self.subTest(payload_size=len(payload)):
-                    source.write_bytes(MAGIC + payload)
+                    converted(source, LEGACY_MAGIC + payload)
                     with self.assertRaisesRegex(ValueError, "Record in full mode for replay"):
                         trajectory.export_replay(source, destination)
                     self.assertEqual(destination.read_text(encoding="utf-8"), "previous transfer")
 
     def test_quest_collection_streams_only_selected_recordings(self):
-        data = capture()
+        data = trajectory.MAGIC + b"fixture"
         stream = io.BytesIO()
         with tarfile.open(fileobj=stream, mode="w") as archive:
-            for name in ("s1/trajectory/session.arvtrj", "s2/trajectory/other.arvtrj",
-                         "s1/trajectory/ignore.txt", "../outside.arvtrj"):
+            for name in ("s1/trajectory/session.mcap", "s2/trajectory/other.mcap",
+                         "s1/trajectory/legacy.arvtrj", "../outside.mcap"):
                 entry = tarfile.TarInfo(name)
                 entry.size = len(data)
                 archive.addfile(entry, io.BytesIO(data))
@@ -226,7 +271,7 @@ class Trajectory(unittest.TestCase):
                 mock.patch.object(trajectory.subprocess, "run", return_value=mock.Mock(stdout=found)), \
                 mock.patch.object(trajectory.subprocess, "Popen", return_value=process) as popen:
             destination = Path(folder)
-            wanted = destination / "s1" / "trajectory" / "session.arvtrj"
+            wanted = destination / "s1" / "trajectory" / "session.mcap"
             self.assertEqual(list(trajectory.collect_quest(destination, "s1")), [wanted])
             self.assertEqual(wanted.read_bytes(), data)
             self.assertEqual(list(destination.rglob("*.*")), [wanted])

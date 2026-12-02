@@ -18,9 +18,8 @@ static func values(pose: Transform3D) -> Array:
 
 
 ## Signed millimetres in the segment frame; -32768 marks an unavailable point.
-static func write_point(bytes: PackedByteArray, offset: int, point: Vector3) -> bool:
+static func millimetres(point: Vector3) -> Vector3i:
 	var extent := point.abs()
-	var valid := point.is_finite() and maxf(extent.x, maxf(extent.y, extent.z)) <= 32.767
-	for axis in 3:
-		bytes.encode_s16(offset + axis * 2, roundi(point[axis] * 1000.0) if valid else -32768)
-	return valid
+	if not point.is_finite() or maxf(extent.x, maxf(extent.y, extent.z)) > 32.767:
+		return Vector3i(-32768, -32768, -32768)
+	return Vector3i((point * 1000.0).round())

@@ -4,8 +4,9 @@ extends Module
 const Writer := preload("res://modules/trajectory/trajectory_writer.gd")
 const PoseBytes := preload("res://core/pose_bytes.gd")
 const BLOCK_BYTES := 64 * 1024
-const BLOCK_US := 250000
-const FRAME_PREFIX := 12 + Rig.TRAJECTORY_BYTES + 2
+const FULL_CHUNK_US := 250000
+const COMPACT_CHUNK_US := 1000000 # Twelve small samples share one zstd frame and index entry.
+const Proto := preload("res://modules/trajectory/frame_proto.gd")
 
 ## The lockstep simulator supplies its game clock; the headset uses monotonic capture time.
 var clock_usec: Callable = Time.get_ticks_usec
@@ -18,7 +19,6 @@ var _last_flags := -1
 var _compact := false
 var _next_sample_us := 0
 const COMPACT_HZ := 12
-const COMPACT_PREFIX := 12 + 6 + 6 * 7 + 2
 
 var _writer := Writer.new()
 var _active := false
@@ -32,7 +32,8 @@ var _dynamic: Array[Dictionary] = []
 var _next_id := 0
 
 var _bytes := PackedByteArray()
-var _used := 0
+var _epoch_ns := 0
+var _event_seq := 0
 var _last_flush := 0
 var _seq := 0
 var _skipped := 0
@@ -119,7 +120,7 @@ func _start(compact: bool, preparing := false) -> bool:
 	_next_sample_us = 0
 	_last_flags = -1
 	recording_id = Crypto.new().generate_random_bytes(12).hex_encode()
-	file_path = Profile.path("trajectory/%s.arvtrj" % recording_id)
+	file_path = Profile.path("trajectory/%s.mcap" % recording_id)
 	var error := _writer.open(file_path)
 	if error != OK:
 		_status = "Open failed: " + error_string(error)
@@ -131,16 +132,16 @@ func _start(compact: bool, preparing := false) -> bool:
 	_segment = -1
 	_gap_count = 0
 	_skipped = 0
-	_used = 0
+	_epoch_ns = roundi(Time.get_unix_time_from_system() * 1e6) * 1000
+	_event_seq = 0
 	_last_flush = 0
 	_costs.resize(501)
 	_costs.fill(0)
 	_max_cost_us = 0
-	_bytes.resize(BLOCK_BYTES)
 	if not _compact:
 		Log.write({type = "trajectory_start", recording_id = recording_id, round_id = _round_id()})
 	_event("start", {mode = "compact" if _compact else "full", recording_id = recording_id, profile = Profile.id, log = Log.file_path.get_file(),
-		utc_unix = Time.get_unix_time_from_system(), source = "sim" if App.sim_input else "openxr",
+		utc_unix = _epoch_ns / 1e9, source = "sim" if App.sim_input else "openxr",
 		scene = App.main.current_scene, paused = get_tree().paused, pause_reasons = App.pause_reasons()})
 	_new_segment("start")
 	if _round:
@@ -159,7 +160,6 @@ func stop() -> void:
 		sample_max_us = _max_cost_us})
 	_active = false
 	set_process(false)
-	_bytes.resize(_used)
 	_writer.close(_bytes)
 	_bytes = PackedByteArray()
 	var error := _writer.error()
@@ -296,13 +296,12 @@ func _marker(label: StringName, data: Dictionary) -> void:
 		if fields[key] is Transform3D:
 			fields[key] = PoseBytes.values(_from_world * (fields[key] as Transform3D))
 	if _compact:
-		var points := PackedByteArray()
-		points.resize(42)
-		_write_hands(points, 0)
+		var flags := PackedByteArray()
+		var points := Proto.key_points(App.rig, _from_world, flags)
 		var snapshot := []
-		for i in 6:
-			var at := i * 7
-			snapshot.append([points.decode_s16(at+1), points.decode_s16(at+3), points.decode_s16(at+5)] if points[at] & 4 else null)
+		for i in points.size():
+			var point := points[i]
+			snapshot.append([point.x, point.y, point.z] if flags[i] & 4 else null)
 		fields.hand_points_mm = snapshot
 	_event("marker", {label = label, data = fields})
 
@@ -328,28 +327,22 @@ func _event(kind: String, fields: Dictionary = {}, time_us := -1) -> void:
 	row.t_us = _time() if time_us < 0 else time_us
 	row.round_id = _round_id()
 	var payload := JSON.stringify(Log.plain(row), "", false, true).to_utf8_buffer()
-	_bytes.resize(_used + 5)
-	_bytes[_used] = 1
-	_bytes.encode_u32(_used + 1, payload.size())
-	_used += 5
-	# Events are sparse. Copy the UTF-8 bytes in bulk.
-	_bytes.append_array(payload)
-	_used += payload.size()
+	_message(Writer.EVENT_CHANNEL, _event_seq, row.t_us, payload)
+	_event_seq += 1
 
 
-func _reserve(count: int) -> void:
-	if _used + count > _bytes.size():
-		_bytes.resize(maxi(BLOCK_BYTES, _used + count))
+## Append an MCAP Message record. Only the wall-clock anchor uses system time;
+## elapsed timestamps and message order are driven by the acquisition clock.
+func _message(channel: int, sequence: int, time_us: int, payload: PackedByteArray) -> void:
+	Writer.append_message(_bytes, channel, sequence, _epoch_ns + time_us * 1000, payload)
 
 
 func _flush(now: int) -> bool:
-	if _used == 0:
+	if _bytes.is_empty():
 		return true
-	_bytes.resize(_used)
 	if not _writer.push(_bytes):
 		return false
 	_bytes = PackedByteArray()
-	_used = 0
 	_last_flush = now
 	return true
 
@@ -377,7 +370,8 @@ func _process(_delta: float) -> void:
 			return
 		var period := 1000000.0 / COMPACT_HZ
 		_next_sample_us = ceili((floori(now / period) + 1) * period)
-	if _used >= BLOCK_BYTES or now - _last_flush >= BLOCK_US:
+	var chunk_us := COMPACT_CHUNK_US if _compact else FULL_CHUNK_US
+	if _bytes.size() >= BLOCK_BYTES or now - _last_flush >= chunk_us:
 		if not _flush(now):
 			if _writer.error() != OK:
 				stop()
@@ -389,7 +383,8 @@ func _process(_delta: float) -> void:
 			_skipped += 1
 			return
 	_close_gap(now)
-	_sample(now)
+	var body := Proto.sample(App.rig, _from_world, _dynamic, _compact)
+	_message(Writer.COMPACT_CHANNEL if _compact else Writer.FULL_CHANNEL, _seq, now, body)
 	var cost := Time.get_ticks_usec() - before
 	_max_cost_us = maxi(_max_cost_us, cost)
 	_costs[mini(cost / 10, _costs.size() - 1)] += 1
@@ -406,49 +401,3 @@ func _p95() -> int:
 		if total >= target:
 			return mini((i + 1) * 10, _max_cost_us) if i < _costs.size() - 1 else _max_cost_us
 	return 0
-
-
-func _write_hands(bytes: PackedByteArray, offset: int) -> void:
-	App.rig.tracked_hand(&"left").write_key_points(bytes, offset, _from_world)
-	App.rig.tracked_hand(&"right").write_key_points(bytes, offset + 21, _from_world)
-
-
-func _sample(now: int) -> void:
-	var prefix := COMPACT_PREFIX if _compact else FRAME_PREFIX
-	var stride := 10 if _compact else 32
-	_reserve(5 + prefix + _dynamic.size() * stride)
-	_bytes[_used] = 3 if _compact else 2
-	var p := _used + 5
-	_bytes.encode_u64(p, now)
-	_bytes.encode_u32(p + 8, _seq)
-	p += 12
-	if _compact:
-		PoseBytes.write_point(_bytes, p, _from_world * App.head().global_position)
-		_write_hands(_bytes, p + 6)
-		p += 48
-	else:
-		App.rig.write_trajectory(_bytes, p, _from_world)
-		p += Rig.TRAJECTORY_BYTES
-	var count_at := p
-	var count := 0
-	p += 2
-	for entry in _dynamic:
-		if _compact and not entry.meta.get("compact", false):
-			continue
-		var read_pose: Callable = entry.source
-		if not read_pose.is_valid():
-			continue
-		var value: Variant = read_pose.call()
-		var pose: Transform3D = Transform3D(Basis.IDENTITY, value) if value is Vector3 else value
-		if not pose.origin.is_finite():
-			continue
-		_bytes.encode_u32(p, entry.id)
-		if _compact:
-			PoseBytes.write_point(_bytes, p + 4, _from_world * pose.origin)
-		else:
-			PoseBytes.write(_bytes, p + 4, _from_world * pose)
-		count += 1
-		p += stride
-	_bytes.encode_u16(count_at, count)
-	_bytes.encode_u32(_used + 1, p - _used - 5)
-	_used = p

@@ -202,9 +202,9 @@ class Sim:
         return self.send("track", side=side, on=on)
 
     def replay(self, recording, world_from_recording=None):
-        """Drive the live app from a packed trajectory or its exported JSONL."""
+        """Drive the live app from a Full MCAP trajectory or its exported JSONL."""
         path = Path(recording).resolve()
-        if path.suffix.lower() == ".arvtrj":
+        if path.suffix.lower() == ".mcap":
             decoded = self.out / "replay-input.jsonl"
             export_replay(path, decoded)
             path = decoded
