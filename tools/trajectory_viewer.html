@@ -1,0 +1,1609 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ARVision Trajectory</title>
+<style>
+  :root {
+    --bg: #f6f7f9;
+    --surface: #ffffff;
+    --surface-glass: rgba(255, 255, 255, 0.86);
+    --surface-muted: #f1f2f5;
+    --border: rgba(15, 23, 42, 0.08);
+    --border-strong: rgba(15, 23, 42, 0.14);
+    --text: #111827;
+    --text-secondary: #6b7280;
+    --text-tertiary: #9ca3af;
+    --primary: #111827;
+    --primary-hover: #27272a;
+    --left: #007aff;
+    --right: #ff6b00;
+    --head: #5856d6;
+    --obj: #10b981;
+    --pinch: #ef4444;
+    --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+    --shadow-md: 0 8px 28px rgba(15, 23, 42, 0.08), 0 1px 3px rgba(15, 23, 42, 0.04);
+    --radius-sm: 8px;
+    --radius-md: 12px;
+    --radius-lg: 16px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", Roboto, sans-serif;
+    font-size: 13px;
+    -webkit-font-smoothing: antialiased;
+    user-select: none;
+  }
+
+  #app {
+    display: grid;
+    grid-template-rows: 52px 1fr;
+    grid-template-columns: 1fr 296px;
+    width: 100%; height: 100%;
+  }
+  #app.sidebar-hidden {
+    grid-template-columns: 1fr 0px;
+  }
+  #app.sidebar-hidden #sidebar {
+    display: none;
+  }
+
+  /* Header */
+  #topbar {
+    grid-column: 1 / -1;
+    display: flex; align-items: center; gap: 12px;
+    padding: 0 16px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    z-index: 10;
+  }
+  .brand {
+    display: flex; align-items: center; gap: 9px;
+    font-weight: 600; font-size: 14px; letter-spacing: -0.01em;
+    color: var(--text); white-space: nowrap;
+  }
+  .brand-mark {
+    width: 22px; height: 22px; border-radius: 6px;
+    background: var(--text); color: #fff;
+    display: grid; place-items: center;
+    font-size: 11px; font-weight: 700; letter-spacing: -0.02em;
+  }
+  .pill-tag {
+    font-size: 11px; font-weight: 500;
+    padding: 2px 8px; border-radius: 999px;
+    background: var(--surface-muted); color: var(--text-secondary);
+  }
+  .pill-tag.full { background: #ecfdf5; color: #047857; }
+  .pill-tag.compact { background: #fffbeb; color: #b45309; }
+  #fileName {
+    color: var(--text-secondary); font-size: 12.5px;
+    max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .spacer { flex: 1; }
+
+  /* Segmented control (Apple style) */
+  .segmented {
+    display: inline-flex; align-items: center;
+    background: var(--surface-muted);
+    padding: 3px; border-radius: 10px;
+    gap: 2px;
+  }
+  .segmented button {
+    border: none; background: transparent; color: var(--text-secondary);
+    padding: 4px 10px; border-radius: 7px; font-size: 12px; font-weight: 500;
+    box-shadow: none;
+  }
+  .segmented button:hover { color: var(--text); background: rgba(255,255,255,0.5); }
+  .segmented button.active {
+    background: var(--surface); color: var(--text);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+  }
+
+  button, select {
+    font-family: inherit;
+    background: var(--surface); color: var(--text);
+    border: 1px solid var(--border-strong); border-radius: var(--radius-sm);
+    padding: 6px 12px; font-size: 12.5px; font-weight: 500; cursor: pointer;
+    transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease, opacity 0.14s ease;
+  }
+  button:hover, select:hover { background: var(--surface-muted); }
+  button.primary {
+    background: var(--primary); border-color: var(--primary); color: #fff;
+  }
+  button.primary:hover { background: var(--primary-hover); border-color: var(--primary-hover); }
+  button.ghost {
+    border-color: transparent; background: transparent; color: var(--text-secondary);
+    padding: 6px 8px;
+  }
+  button.ghost:hover { background: var(--surface-muted); color: var(--text); }
+  button.icon-btn {
+    width: 32px; height: 32px; padding: 0;
+    display: inline-flex; align-items: center; justify-content: center;
+    border-radius: 999px;
+  }
+  button.icon-btn.active {
+    background: #eff6ff; color: var(--left); border-color: rgba(0, 122, 255, 0.25);
+  }
+
+  /* Viewport */
+  #viewportWrap {
+    position: relative; overflow: hidden;
+    background: radial-gradient(circle at 50% 35%, #ffffff 0%, #f2f4f7 100%);
+  }
+  #canvas { width: 100%; height: 100%; display: block; cursor: grab; }
+  #canvas:active { cursor: grabbing; }
+
+  #hud {
+    position: absolute; top: 14px; left: 14px; pointer-events: none;
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  .hud-card {
+    background: var(--surface-glass);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow-sm);
+    border-radius: var(--radius-md);
+    padding: 9px 12px;
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    font-size: 11.5px; line-height: 1.55; color: var(--text);
+  }
+  .hud-row { display: flex; gap: 10px; justify-content: space-between; }
+  .hud-label { font-weight: 600; min-width: 44px; }
+
+  .legend {
+    position: absolute; top: 14px; right: 14px; pointer-events: none;
+    display: flex; gap: 12px; align-items: center;
+    background: var(--surface-glass);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow-sm);
+    border-radius: 999px; padding: 5px 12px;
+    font-size: 11.5px; color: var(--text-secondary); font-weight: 500;
+  }
+  .legend-item { display: inline-flex; align-items: center; gap: 5px; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
+
+  /* Floating playback dock */
+  #controlsDock {
+    position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%);
+    width: min(680px, calc(100% - 32px));
+    background: var(--surface-glass);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow-md);
+    border-radius: var(--radius-lg);
+    padding: 10px 16px 12px;
+    display: flex; flex-direction: column; gap: 8px;
+    z-index: 12;
+  }
+  #timelineWrap {
+    position: relative; height: 22px; display: flex; align-items: center; cursor: pointer;
+  }
+  #timelineTrack {
+    position: relative; width: 100%; height: 4px; border-radius: 999px;
+    background: rgba(15, 23, 42, 0.1);
+  }
+  #timelineFill {
+    position: absolute; left: 0; top: 0; bottom: 0; width: 0%;
+    background: var(--text); border-radius: 999px;
+  }
+  #timelineThumb {
+    position: absolute; top: 50%; left: 0%;
+    width: 13px; height: 13px; border-radius: 50%;
+    background: var(--surface); border: 2px solid var(--text);
+    transform: translate(-50%, -50%);
+    box-shadow: 0 1px 4px rgba(15, 23, 42, 0.22);
+    pointer-events: none;
+  }
+  #timelineEvents {
+    position: absolute; left: 0; right: 0; top: -5px; height: 14px; pointer-events: none;
+  }
+  .ev-tick {
+    position: absolute; top: 0; width: 2px; height: 14px; border-radius: 1px; opacity: 0.75;
+  }
+  .ctrl-row {
+    display: flex; align-items: center; gap: 6px;
+  }
+  .time-readout {
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    font-size: 12px; color: var(--text-secondary);
+    margin-left: 6px; font-variant-numeric: tabular-nums;
+  }
+  .speed-select {
+    margin-left: auto;
+    border-radius: 999px; padding: 4px 10px; font-size: 12px;
+    border-color: var(--border); background: var(--surface-muted);
+  }
+
+  /* Empty drop state */
+  #hintOverlay {
+    position: absolute; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+    background: rgba(246, 247, 249, 0.78);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    z-index: 20;
+  }
+  #hintOverlay.hidden { display: none; }
+  .drop-box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow-md);
+    border-radius: 20px;
+    padding: 36px 44px;
+    text-align: center;
+    max-width: 420px; width: calc(100% - 32px);
+    transition: border-color 0.16s ease, transform 0.16s ease;
+  }
+  .drop-box.dragover {
+    border-color: var(--left);
+    transform: scale(1.01);
+  }
+  .drop-icon {
+    width: 44px; height: 44px; margin: 0 auto 16px;
+    border-radius: 12px; background: var(--surface-muted);
+    display: grid; place-items: center; color: var(--text);
+  }
+  .drop-box h2 {
+    font-size: 17px; font-weight: 600; letter-spacing: -0.015em;
+    margin-bottom: 8px;
+  }
+  .drop-box p {
+    color: var(--text-secondary); font-size: 13px; line-height: 1.55;
+    margin-bottom: 20px;
+  }
+  .shortcut-row {
+    display: flex; justify-content: center; gap: 14px; flex-wrap: wrap;
+    margin-top: 18px; color: var(--text-tertiary); font-size: 11.5px;
+  }
+  .shortcut-row span { display: inline-flex; align-items: center; gap: 4px; }
+  kbd {
+    font-family: inherit; font-size: 10.5px; font-weight: 600;
+    padding: 1px 5px; border-radius: 5px;
+    background: var(--surface-muted); border: 1px solid var(--border-strong);
+    color: var(--text-secondary);
+  }
+
+  /* Sidebar */
+  #sidebar {
+    background: var(--surface);
+    border-left: 1px solid var(--border);
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+  .sec {
+    padding: 14px 16px; border-bottom: 1px solid var(--border);
+  }
+  .sec-title {
+    font-size: 12px; font-weight: 600; color: var(--text);
+    margin-bottom: 10px; letter-spacing: -0.01em;
+  }
+  .kv-grid {
+    display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; font-size: 12.5px;
+  }
+  .kv-grid .k { color: var(--text-secondary); }
+  .kv-grid .v {
+    text-align: right; color: var(--text); font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .checks {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px;
+  }
+  .checks label {
+    display: flex; align-items: center; gap: 7px; cursor: pointer;
+    font-size: 12.5px; color: var(--text);
+  }
+  .checks input[type=checkbox] {
+    width: 14px; height: 14px; accent-color: var(--text); cursor: pointer;
+  }
+  .slider-row {
+    display: flex; align-items: center; gap: 10px; margin-top: 10px;
+    font-size: 12.5px; color: var(--text-secondary);
+  }
+  .slider-row input[type=range] { flex: 1; accent-color: var(--text); }
+  .slider-val {
+    min-width: 36px; text-align: right; color: var(--text);
+    font-variant-numeric: tabular-nums; font-size: 12px;
+  }
+
+  #eventsSec {
+    flex: 1; display: flex; flex-direction: column; overflow: hidden; padding: 14px 16px;
+  }
+  #eventList {
+    flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 2px;
+    font-size: 12px;
+  }
+  .ev-item {
+    display: flex; align-items: center; gap: 8px;
+    padding: 5px 8px; border-radius: 8px; cursor: pointer;
+    transition: background 0.12s;
+  }
+  .ev-item:hover { background: var(--surface-muted); }
+  .ev-time {
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    font-size: 11px; color: var(--text-tertiary); min-width: 44px;
+  }
+  .ev-tag { font-weight: 600; font-size: 11.5px; min-width: 60px; }
+  .ev-desc {
+    color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+
+  #errorBanner {
+    display: none; position: absolute; top: 14px; left: 50%; transform: translateX(-50%);
+    z-index: 30;
+    background: #fef2f2; border: 1px solid #fecaca; color: #b91c1c;
+    padding: 8px 14px; border-radius: 10px; max-width: 440px; font-size: 12.5px;
+    box-shadow: var(--shadow-md);
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="topbar">
+    <div class="brand">
+      <div class="brand-mark">AR</div>
+      <span>Trajectory</span>
+      <span id="modeBadge" class="pill-tag">Empty</span>
+    </div>
+    <span id="fileName"></span>
+    <select id="folderPickerSel" class="speed-select" style="display:none;margin-left:0;max-width:220px;" title="Switch recording in folder"></select>
+    <div class="spacer"></div>
+    <div class="segmented" role="group" aria-label="Camera View">
+      <button data-cam="iso" class="active">3D</button>
+      <button data-cam="top">Top</button>
+      <button data-cam="front">Front</button>
+      <button data-cam="side">Side</button>
+      <button data-cam="follow">Follow</button>
+    </div>
+    <button id="btnResetCam" class="ghost" title="Reset view (R)">Reset</button>
+    <button id="btnFolder" title="Pick a folder and load the latest .mcap">Open Folder</button>
+    <button id="btnOpen" class="primary">Open File</button>
+    <button id="btnSidebar" class="ghost" title="Toggle inspector">Inspector</button>
+    <input id="fileInput" type="file" accept=".mcap" hidden>
+    <input id="folderInput" type="file" webkitdirectory directory multiple hidden>
+  </div>
+
+  <div id="viewportWrap">
+    <canvas id="canvas"></canvas>
+
+    <div id="hud">
+      <div id="hudInfo" class="hud-card" style="display:none"></div>
+    </div>
+
+    <div class="legend">
+      <span class="legend-item"><i class="dot" style="background:var(--left)"></i>Left</span>
+      <span class="legend-item"><i class="dot" style="background:var(--right)"></i>Right</span>
+      <span class="legend-item"><i class="dot" style="background:var(--head)"></i>Head</span>
+      <span class="legend-item"><i class="dot" style="background:var(--obj)"></i>Objects</span>
+      <span class="legend-item"><i class="dot" style="background:var(--pinch)"></i>Pinch</span>
+    </div>
+
+    <div id="controlsDock">
+      <div id="timelineWrap">
+        <div id="timelineTrack">
+          <div id="timelineFill"></div>
+          <div id="timelineEvents"></div>
+          <div id="timelineThumb"></div>
+        </div>
+      </div>
+      <div class="ctrl-row">
+        <button id="btnPlay" class="primary icon-btn" title="Play / Pause (Space)" aria-label="Play">
+          <svg id="iconPlay" width="13" height="13" viewBox="0 0 16 16" fill="currentColor"><path d="M4 2.5v11l9.5-5.5L4 2.5z"/></svg>
+          <svg id="iconPause" width="13" height="13" viewBox="0 0 16 16" fill="currentColor" style="display:none"><rect x="3.5" y="2.5" width="3.2" height="11" rx="1"/><rect x="9.3" y="2.5" width="3.2" height="11" rx="1"/></svg>
+        </button>
+        <button id="btnPrev" class="icon-btn ghost" title="Previous frame (Left Arrow)" aria-label="Previous frame">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M10.5 3.2L4.8 8l5.7 4.8V3.2z"/></svg>
+        </button>
+        <button id="btnNext" class="icon-btn ghost" title="Next frame (Right Arrow)" aria-label="Next frame">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M5.5 3.2L11.2 8l-5.7 4.8V3.2z"/></svg>
+        </button>
+        <button id="btnLoop" class="icon-btn ghost active" title="Loop playback" aria-label="Loop">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12.5 5.5A4.5 4.5 0 0 0 4 4.5"/><path d="M12.5 2.5v3h-3"/><path d="M3.5 10.5A4.5 4.5 0 0 0 12 11.5"/><path d="M3.5 13.5v-3h3"/></svg>
+        </button>
+        <span class="time-readout" id="timeReadout">0.00s / 0.00s</span>
+        <select id="speedSel" class="speed-select" title="Playback speed">
+          <option value="0.1">0.1x</option>
+          <option value="0.25">0.25x</option>
+          <option value="0.5">0.5x</option>
+          <option value="1" selected>1.0x</option>
+          <option value="2">2.0x</option>
+          <option value="4">4.0x</option>
+        </select>
+      </div>
+    </div>
+
+    <div id="errorBanner"></div>
+
+    <div id="hintOverlay">
+      <div id="dropBox" class="drop-box">
+        <div class="drop-icon">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
+            <polyline points="3.27 6.96 12 12.01 20.73 6.96"/>
+            <line x1="12" y1="22.08" x2="12" y2="12"/>
+          </svg>
+        </div>
+        <h2>Open a trajectory recording</h2>
+        <p>Drop a .mcap file or export folder here, or pick a folder to automatically load the newest recording. Runs fully offline.</p>
+        <div style="display:flex;gap:10px;justify-content:center;">
+          <button id="btnOpenBig" class="primary" style="padding:9px 18px;border-radius:10px;">Choose File</button>
+          <button id="btnFolderBig" style="padding:9px 18px;border-radius:10px;">Load Latest from Folder</button>
+        </div>
+        <div class="shortcut-row">
+          <span><kbd>Drag</kbd> Orbit</span>
+          <span><kbd>Right Drag</kbd> Pan</span>
+          <span><kbd>Scroll</kbd> Zoom</span>
+          <span><kbd>Space</kbd> Play</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="sidebar">
+    <div class="sec">
+      <div class="sec-title">Recording</div>
+      <div class="kv-grid">
+        <span class="k">Mode</span><span class="v" id="mMode">-</span>
+        <span class="k">Duration</span><span class="v" id="mSpan">-</span>
+        <span class="k">Rate</span><span class="v" id="mFps">-</span>
+        <span class="k">Scene</span><span class="v" id="mScene">-</span>
+        <span class="k">Objects</span><span class="v" id="mObjs">-</span>
+        <span class="k">Events</span><span class="v" id="mEvents">-</span>
+      </div>
+    </div>
+
+    <div class="sec">
+      <div class="sec-title">Layers</div>
+      <div class="checks">
+        <label><input type="checkbox" id="optLeft" checked> Left hand</label>
+        <label><input type="checkbox" id="optRight" checked> Right hand</label>
+        <label><input type="checkbox" id="optSkeleton" checked> Skeleton</label>
+        <label><input type="checkbox" id="optTrails" checked> Trails</label>
+        <label><input type="checkbox" id="optHead" checked> Head pose</label>
+        <label><input type="checkbox" id="optObjects" checked> Objects</label>
+        <label><input type="checkbox" id="optAim" checked> Aim rays</label>
+        <label><input type="checkbox" id="optGrid" checked> Floor grid</label>
+        <label><input type="checkbox" id="optLabels" checked> Labels</label>
+        <label><input type="checkbox" id="optHeadTrail"> Head trail</label>
+      </div>
+      <div class="slider-row">
+        <span>Trail</span>
+        <input type="range" id="trailSec" min="0" max="11" step="0.5" value="2.5">
+        <span class="slider-val" id="trailSecLabel">2.5s</span>
+      </div>
+      <div class="slider-row">
+        <span>Size</span>
+        <input type="range" id="pointScale" min="0.5" max="2.5" step="0.1" value="1.0">
+        <span class="slider-val" id="pointScaleLabel">1.0x</span>
+      </div>
+    </div>
+
+    <div id="eventsSec">
+      <div class="sec-title">Events</div>
+      <div id="eventList"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Embedded fzstd (MIT License) for offline Zstandard chunk decompression -->
+<script>
+!function(f){typeof module!='undefined'&&typeof exports=='object'?module.exports=f():typeof define!='undefined'&&define.amd?define(['fzstd',f]):(typeof self!='undefined'?self:this).fzstd=f()}(function(){var _e={};"use strict";var r=ArrayBuffer,t=Uint8Array,e=Uint16Array,n=Int16Array,a=Uint32Array,s=Int32Array,i=function(r,e,n){if(t.prototype.slice)return t.prototype.slice.call(r,e,n);(null==e||e<0)&&(e=0),(null==n||n>r.length)&&(n=r.length);var a=new t(n-e);return a.set(r.subarray(e,n)),a},o=function(r,e,n,a){if(t.prototype.fill)return t.prototype.fill.call(r,e,n,a);for((null==n||n<0)&&(n=0),(null==a||a>r.length)&&(a=r.length);n<a;++n)r[n]=e;return r},u=function(r,e,n,a){if(t.prototype.copyWithin)return t.prototype.copyWithin.call(r,e,n,a);for((null==n||n<0)&&(n=0),(null==a||a>r.length)&&(a=r.length);n<a;)r[e++]=r[n++]};_e.ZstdErrorCode={InvalidData:0,WindowSizeTooLarge:1,InvalidBlockType:2,FSEAccuracyTooHigh:3,DistanceTooFarBack:4,UnexpectedEOF:5};var h=["invalid zstd data","window size too large (>2046MB)","invalid block type","FSE accuracy too high","match distance too far back","unexpected EOF"],f=function(r,t,e){var n=Error(t||h[r]);if(n.code=r,Error.captureStackTrace&&Error.captureStackTrace(n,f),!e)throw n;return n},l=function(r,t,e){for(var n=0,a=0;n<e;++n)a|=r[t++]<<(n<<3);return a},v=function(r,t){return(r[t]|r[t+1]<<8|r[t+2]<<16|r[t+3]<<24)>>>0},c=function(r,e){var n=r[0]|r[1]<<8|r[2]<<16;if(3126568==n&&253==r[3]){var a=r[4],i=a>>5&1,o=a>>2&1,u=3&a,h=a>>6;8&a&&f(0);var c=6-i,b=3==u?4:u,y=l(r,c,b),p=h?1<<h:i,w=l(r,c+=b,p)+(1==h&&256),g=w;if(!i){var d=1<<10+(r[5]>>3);g=d+(d>>3)*(7&r[5])}g>2145386496&&f(1);var m=new t((1==e?w||g:e?0:g)+12);return m[0]=1,m[4]=4,m[8]=8,{b:c+p,y:0,l:0,d:y,w:e&&1!=e?e:m.subarray(12),e:g,o:new s(m.buffer,0,3),u:w,c:o,m:Math.min(131072,g)}}if(25481893==(n>>4|r[3]<<20))return v(r,4)+8;f(0)},b=function(r){for(var t=0;1<<t<=r;++t);return t-1},y=function(a,s,i){var o=4+(s<<3),u=5+(15&a[s]);u>i&&f(3);for(var h=1<<u,l=h,v=-1,c=-1,y=-1,p=h,w=new r(512+(h<<2)),g=new n(w,0,256),d=new e(w,0,256),m=new e(w,512,h),z=512+(h<<1),E=new t(w,z,h),k=new t(w,z+h);v<255&&l>0;){var A=b(l+1),T=o>>3,x=(1<<A+1)-1,F=(a[T]|a[T+1]<<8|a[T+2]<<16)>>(7&o)&x,S=(1<<A)-1,B=x-l-1,I=F&S;if(I<B?(o+=A,F=I):(o+=A+1,F>S&&(F-=B)),g[++v]=--F,-1==F?(l+=F,E[--p]=v):l-=F,!F)do{var U=o>>3;c=(a[U]|a[U+1]<<8)>>(7&o)&3,o+=2,v+=c}while(3==c)}(v>255||l)&&f(0);for(var D=0,M=(h>>1)+(h>>3)+3,W=h-1,O=0;O<=v;++O){var j=g[O];if(j<1)d[O]=-j;else for(y=0;y<j;++y){E[D]=O;do{D=D+M&W}while(D>=p)}}for(D&&f(0),y=0;y<h;++y){var C=d[E[y]]++,H=k[y]=u-b(C);m[y]=(C<<H)-h}return[o+7>>3,{b:u,s:E,n:k,t:m}]},p=function(r,n){var a=0,s=-1,i=new t(292),u=r[n],h=i.subarray(0,256),l=i.subarray(256,268),v=new e(i.buffer,268);if(u<128){var c=y(r,n+1,6),p=c[1],w=c[0]<<3,g=r[n+=u];g||f(0);for(var d=0,m=0,z=p.b,E=z,k=(++n<<3)-8+b(g);!((k-=z)<w);){var A=k>>3;if(h[++s]=p.s[d+=(r[A]|r[A+1]<<8)>>(7&k)&(1<<z)-1],(k-=E)<w)break;h[++s]=p.s[m+=(r[A=k>>3]|r[A+1]<<8)>>(7&k)&(1<<E)-1],z=p.n[d],d=p.t[d],E=p.n[m],m=p.t[m]}++s>255&&f(0)}else{for(s=u-127;a<s;a+=2){var T=r[++n];h[a]=T>>4,h[a+1]=15&T}++n}var x=0;for(a=0;a<s;++a)(I=h[a])>11&&f(0),x+=I&&1<<I-1;var F=b(x)+1,S=1<<F,B=S-x;for(B&B-1&&f(0),h[s++]=b(B)+1,a=0;a<s;++a){var I;++l[h[a]=(I=h[a])&&F+1-I]}var U=new t(S<<1),D=U.subarray(0,S),M=U.subarray(S);for(v[F]=0,a=F;a>0;--a){var W=v[a];o(M,a,W,v[a-1]=W+l[a]*(1<<F-a))}for(v[0]!=S&&f(0),a=0;a<s;++a){var O=h[a];if(O){var j=v[O];o(D,a,j,v[O]=j+(1<<F-O))}}return[n,{n:M,b:F,s:D}]},w=y(new t([81,16,99,140,49,198,24,99,12,33,196,24,99,102,102,134,70,146,4]),0,6)[1],g=y(new t([33,20,196,24,99,140,33,132,16,66,8,33,132,16,66,8,33,68,68,68,68,68,68,68,68,36,9]),0,6)[1],d=y(new t([32,132,16,66,102,70,68,68,68,68,36,73,2]),0,5)[1],m=function(r,t){for(var e=r.length,n=new s(e),a=0;a<e;++a)n[a]=t,t+=1<<r[a];return n},z=new t(new s([0,0,0,0,16843009,50528770,134678020,202050057,269422093]).buffer,0,36),E=m(z,0),k=new t(new s([0,0,0,0,0,0,0,0,16843009,50528770,117769220,185207048,252579084,16]).buffer,0,53),A=m(k,3),T=function(r,t,e){var n=r.length,a=t.length,s=r[n-1],i=(1<<e.b)-1,o=-e.b;s||f(0);for(var u=0,h=e.b,l=(n<<3)-8+b(s)-h,v=-1;l>o&&v<a;){var c=l>>3;t[++v]=e.s[u=(u<<h|(r[c]|r[c+1]<<8|r[c+2]<<16)>>(7&l))&i],l-=h=e.n[u]}l==o&&v+1==a||f(0)},x=function(r,t,e){var n=6,a=t.length+3>>2,s=a<<1,i=a+s;T(r.subarray(n,n+=r[0]|r[1]<<8),t.subarray(0,a),e),T(r.subarray(n,n+=r[2]|r[3]<<8),t.subarray(a,s),e),T(r.subarray(n,n+=r[4]|r[5]<<8),t.subarray(s,i),e),T(r.subarray(n),t.subarray(i),e)},F=function(r,n,a){var s,u=n.b,h=r[u],l=h>>1&3;n.l=1&h;var v=h>>3|r[u+1]<<5|r[u+2]<<13,c=(u+=3)+v;if(1==l){if(u>=r.length)return;return n.b=u+1,a?(o(a,r[u],n.y,n.y+=v),a):o(new t(v),r[u])}if(!(c>r.length)){if(0==l)return n.b=c,a?(a.set(r.subarray(u,c),n.y),n.y+=v,a):i(r,u,c);if(2==l){var m=r[u],F=3&m,S=m>>2&3,B=m>>4,I=0,U=0;F<2?1&S?B|=r[++u]<<4|(2&S&&r[++u]<<12):B=m>>3:(U=S,S<2?(B|=(63&r[++u])<<4,I=r[u]>>6|r[++u]<<2):2==S?(B|=r[++u]<<4|(3&r[++u])<<12,I=r[u]>>2|r[++u]<<6):(B|=r[++u]<<4|(63&r[++u])<<12,I=r[u]>>6|r[++u]<<2|r[++u]<<10)),++u;var D=a?a.subarray(n.y,n.y+n.m):new t(n.m),M=D.length-B;if(0==F)D.set(r.subarray(u,u+=B),M);else if(1==F)o(D,r[u++],M);else{var W=n.h;if(2==F){var O=p(r,u);I+=u-(u=O[0]),n.h=W=O[1]}else W||f(0);(U?x:T)(r.subarray(u,u+=I),D.subarray(M),W)}var j=r[u++];if(j){255==j?j=32512+(r[u++]|r[u++]<<8):j>127&&(j=j-128<<8|r[u++]);var C=r[u++];3&C&&f(0);for(var H=[g,d,w],L=2;L>-1;--L){var Z=C>>2+(L<<1)&3;if(1==Z){var q=new t([0,0,r[u++]]);H[L]={s:q.subarray(2,3),n:q.subarray(0,1),t:new e(q.buffer,0,1),b:0}}else 2==Z?(u=(s=y(r,u,9-(1&L)))[0],H[L]=s[1]):3==Z&&(n.t||f(0),H[L]=n.t[L])}var G=n.t=H,J=G[0],K=G[1],N=G[2],P=r[c-1];P||f(0);var Q=(c<<3)-8+b(P)-N.b,R=Q>>3,V=0,X=(r[R]|r[R+1]<<8)>>(7&Q)&(1<<N.b)-1,Y=(r[R=(Q-=K.b)>>3]|r[R+1]<<8)>>(7&Q)&(1<<K.b)-1,$=(r[R=(Q-=J.b)>>3]|r[R+1]<<8)>>(7&Q)&(1<<J.b)-1;for(++j;--j;){var _=N.s[X],rr=N.n[X],tr=J.s[$],er=J.n[$],nr=K.s[Y],ar=K.n[Y],sr=1<<nr,ir=sr+((r[R=(Q-=nr)>>3]|r[R+1]<<8|r[R+2]<<16|r[R+3]<<24)>>>(7&Q)&sr-1);R=(Q-=k[tr])>>3;var or=A[tr]+((r[R]|r[R+1]<<8|r[R+2]<<16)>>(7&Q)&(1<<k[tr])-1);R=(Q-=z[_])>>3;var ur=E[_]+((r[R]|r[R+1]<<8|r[R+2]<<16)>>(7&Q)&(1<<z[_])-1);if(R=(Q-=rr)>>3,X=N.t[X]+((r[R]|r[R+1]<<8)>>(7&Q)&(1<<rr)-1),R=(Q-=er)>>3,$=J.t[$]+((r[R]|r[R+1]<<8)>>(7&Q)&(1<<er)-1),R=(Q-=ar)>>3,Y=K.t[Y]+((r[R]|r[R+1]<<8)>>(7&Q)&(1<<ar)-1),ir>3)n.o[2]=n.o[1],n.o[1]=n.o[0],n.o[0]=ir-=3;else{var hr=ir-(0!=ur);hr?(ir=3==hr?n.o[0]-1:n.o[hr],hr>1&&(n.o[2]=n.o[1]),n.o[1]=n.o[0],n.o[0]=ir):ir=n.o[0]}for(L=0;L<ur;++L)D[V+L]=D[M+L];M+=ur;var fr=(V+=ur)-ir;if(fr<0){var lr=-fr,vr=n.e+fr;for(lr>or&&(lr=or),L=0;L<lr;++L)D[V+L]=n.w[vr+L];V+=lr,or-=lr,fr=0}for(L=0;L<or;++L)D[V+L]=D[fr+L];V+=or}if(V!=M)for(;M<D.length;)D[V++]=D[M++];else V=D.length;a?n.y+=V:D=i(D,0,V)}else if(a){if(n.y+=B,M)for(L=0;L<B;++L)D[L]=D[M+L]}else M&&(D=i(D,M));return n.b=c,D}f(2)}},S=function(r,e){if(1==r.length)return r[0];for(var n=new t(e),a=0,s=0;a<r.length;++a){var i=r[a];n.set(i,s),s+=i.length}return n};function B(r,t){for(var e=[],n=+!t,a=0,s=0;r.length;){var i=c(r,n||t);if("object"==typeof i){for(n?(t=null,i.w.length==i.u&&(e.push(t=i.w),s+=i.u)):(e.push(t),i.e=0);!i.l;){var o=F(r,i,t);o||f(5),t?i.e=i.y:(e.push(o),s+=o.length,u(i.w,0,o.length),i.w.set(o,i.w.length-o.length))}a=i.b+4*i.c}else a=i;r=r.subarray(a)}return S(e,s)}_e.decompress=B;var I=function(){function r(r){this.ondata=r,this.c=[],this.l=0,this.z=0}return r.prototype.push=function(r,e){if("number"==typeof this.s){var n=Math.min(r.length,this.s);r=r.subarray(n),this.s-=n}var a=r.length+this.l;if(!this.s){if(e){if(!a)return void this.ondata(new t(0),!0);a<5&&f(5)}else if(a<18)return this.c.push(r),void(this.l=a);if(this.l&&(this.c.push(r),r=S(this.c,a),this.c=[],this.l=0),"number"==typeof(this.s=c(r)))return this.push(r,e)}if("number"!=typeof this.s){if(a<(this.z||3))return e&&f(5),this.c.push(r),void(this.l=a);if(this.l&&(this.c.push(r),r=S(this.c,a),this.c=[],this.l=0),!this.z&&a<(this.z=2&r[this.s.b]?4:3+(r[this.s.b]>>3|r[this.s.b+1]<<5|r[this.s.b+2]<<13)))return e&&f(5),this.c.push(r),void(this.l=a);for(this.z=0;;){var s=F(r,this.s);if(!s){e&&f(5);var i=r.subarray(this.s.b);return this.s.b=0,this.c.push(i),void(this.l+=i.length)}if(this.ondata(s,!1),u(this.s.w,0,s.length),this.s.w.set(s,this.s.w.length-s.length),this.s.l){var o=r.subarray(this.s.b);return this.s=4*this.s.c,void this.push(o,e)}}}else e&&f(5)},r}();_e.Decompress=I;return _e})
+</script>
+
+<!-- Optional auto-loaded latest recording generated by tools/trajectory.py -->
+<script src="../build/trajectory/latest.js"></script>
+
+<script>
+(() => {
+  'use strict';
+
+  // =========================================================================
+  // 1. MCAP + Protobuf Parser (matches modules/trajectory/trajectory.proto)
+  // =========================================================================
+  const MCAP_MAGIC = [0x89, 0x4d, 0x43, 0x41, 0x50, 0x30, 0x0d, 0x0a];
+  const JOINT_POS_VALID = 4;
+  const POSITION_ABSENT = -32768;
+  const TEXT_DECODER = new TextDecoder('utf-8');
+
+  // Godot XRHandTracker.HandJoint (OpenXR XrHandJointEXT) 26-joint skeleton
+  const HAND_BONES = [
+    [1, 0],
+    [1, 2], [2, 3], [3, 4], [4, 5],
+    [1, 6], [6, 7], [7, 8], [8, 9], [9, 10],
+    [1, 11], [11, 12], [12, 13], [13, 14], [14, 15],
+    [1, 16], [16, 17], [17, 18], [18, 19], [19, 20],
+    [1, 21], [21, 22], [22, 23], [23, 24], [24, 25],
+    [7, 12], [12, 17], [17, 22]
+  ];
+  const FINGERTIPS = new Set([5, 10, 15, 20, 25]);
+
+  function readU64Num(dv, off) {
+    const lo = dv.getUint32(off, true);
+    const hi = dv.getUint32(off + 4, true);
+    return hi * 4294967296 + lo;
+  }
+
+  function readStr(bytes, dv, off) {
+    const len = dv.getUint32(off, true);
+    const text = TEXT_DECODER.decode(bytes.subarray(off + 4, off + 4 + len));
+    return [text, off + 4 + len];
+  }
+
+  function decodeVarint(bytes, pos) {
+    let res = 0, shift = 0;
+    while (pos < bytes.length) {
+      const b = bytes[pos++];
+      res += (b & 0x7f) * Math.pow(2, shift);
+      if ((b & 0x80) === 0) break;
+      shift += 7;
+    }
+    return [res, pos];
+  }
+
+  function decodeZigZag32(u) {
+    return (u >>> 1) ^ -(u & 1);
+  }
+
+  function decodePackedFloats(bytes, start, end) {
+    const count = ((end - start) / 4) | 0;
+    const out = new Float32Array(count);
+    const dv = new DataView(bytes.buffer, bytes.byteOffset + start, count * 4);
+    for (let i = 0; i < count; i++) out[i] = dv.getFloat32(i * 4, true);
+    return out;
+  }
+
+  function decodePackedSint32(bytes, start, end) {
+    const out = [];
+    let pos = start;
+    while (pos < end) {
+      let u = 0, shift = 0;
+      while (pos < end) {
+        const b = bytes[pos++];
+        u |= (b & 0x7f) << shift;
+        if ((b & 0x80) === 0) break;
+        shift += 7;
+      }
+      out.push(decodeZigZag32(u));
+    }
+    return out;
+  }
+
+  function decodePackedUint32(bytes, start, end) {
+    const out = [];
+    let pos = start;
+    while (pos < end) {
+      let val;
+      [val, pos] = decodeVarint(bytes, pos);
+      out.push(val);
+    }
+    return out;
+  }
+
+  function skipProtoField(bytes, pos, wireType) {
+    if (wireType === 0) {
+      while (pos < bytes.length && (bytes[pos++] & 0x80)) {}
+      return pos;
+    }
+    if (wireType === 1) return pos + 8;
+    if (wireType === 2) {
+      const [len, next] = decodeVarint(bytes, pos);
+      return next + len;
+    }
+    if (wireType === 5) return pos + 4;
+    return bytes.length;
+  }
+
+  function decodeFullFrame(bytes) {
+    let pos = 0;
+    const f = {
+      compact: false,
+      head: null, leftAim: null, rightAim: null,
+      leftInput: 0, rightInput: 0,
+      jointFlags: null, jointPoses: null,
+      objectIds: [], objectPoses: null
+    };
+    while (pos < bytes.length) {
+      const [tag, p1] = decodeVarint(bytes, pos);
+      pos = p1;
+      const field = tag >>> 3;
+      const wire = tag & 7;
+      if (wire === 2) {
+        const [len, start] = decodeVarint(bytes, pos);
+        const end = start + len;
+        pos = end;
+        if (field === 1) f.head = decodePackedFloats(bytes, start, end);
+        else if (field === 2) f.leftAim = decodePackedFloats(bytes, start, end);
+        else if (field === 3) f.rightAim = decodePackedFloats(bytes, start, end);
+        else if (field === 6) f.jointFlags = bytes.slice(start, end);
+        else if (field === 7) f.jointPoses = decodePackedFloats(bytes, start, end);
+        else if (field === 8) f.objectIds = decodePackedUint32(bytes, start, end);
+        else if (field === 9) f.objectPoses = decodePackedFloats(bytes, start, end);
+      } else if (wire === 0) {
+        const [val, next] = decodeVarint(bytes, pos);
+        pos = next;
+        if (field === 4) f.leftInput = val;
+        else if (field === 5) f.rightInput = val;
+      } else {
+        pos = skipProtoField(bytes, pos, wire);
+      }
+    }
+    return f;
+  }
+
+  function decodeCompactFrame(bytes) {
+    let pos = 0;
+    const f = {
+      compact: true,
+      headMm: null, jointFlags: null, jointXyzMm: null,
+      objectIds: [], objectXyzMm: null
+    };
+    while (pos < bytes.length) {
+      const [tag, p1] = decodeVarint(bytes, pos);
+      pos = p1;
+      const field = tag >>> 3;
+      const wire = tag & 7;
+      if (wire === 2) {
+        const [len, start] = decodeVarint(bytes, pos);
+        const end = start + len;
+        pos = end;
+        if (field === 1) f.headMm = decodePackedSint32(bytes, start, end);
+        else if (field === 2) f.jointFlags = bytes.slice(start, end);
+        else if (field === 3) f.jointXyzMm = decodePackedSint32(bytes, start, end);
+        else if (field === 4) f.objectIds = decodePackedUint32(bytes, start, end);
+        else if (field === 5) f.objectXyzMm = decodePackedSint32(bytes, start, end);
+      } else {
+        pos = skipProtoField(bytes, pos, wire);
+      }
+    }
+    return f;
+  }
+
+  function parseMcap(buffer) {
+    const bytes = new Uint8Array(buffer);
+    const dv = new DataView(buffer);
+    if (bytes.length < 8) throw new Error('File is too small to be a valid MCAP recording.');
+    for (let i = 0; i < 8; i++) {
+      if (bytes[i] !== MCAP_MAGIC[i]) throw new Error('Invalid MCAP header.');
+    }
+
+    const channels = new Map();
+    const rawMessages = [];
+    let truncatedAt = null;
+    let pos = 8;
+
+    function processMessageRecord(buf, view, bodyStart, bodyLen) {
+      const chId = view.getUint16(bodyStart, true);
+      const seq = view.getUint32(bodyStart + 2, true);
+      const logTimeNs = view.getBigUint64(bodyStart + 6, true);
+      const payload = buf.subarray(bodyStart + 22, bodyStart + bodyLen);
+      rawMessages.push({ chId, seq, logTimeNs, payload });
+    }
+
+    while (pos + 9 <= bytes.length) {
+      if (pos + 8 === bytes.length) {
+        let isMagic = true;
+        for (let i = 0; i < 8; i++) if (bytes[pos + i] !== MCAP_MAGIC[i]) { isMagic = false; break; }
+        if (isMagic) break;
+      }
+      const opcode = bytes[pos];
+      const recLen = readU64Num(dv, pos + 1);
+      const bodyStart = pos + 9;
+      if (bodyStart + recLen > bytes.length) {
+        truncatedAt = pos;
+        break;
+      }
+
+      if (opcode === 0x04) {
+        const id = dv.getUint16(bodyStart, true);
+        const schemaId = dv.getUint16(bodyStart + 2, true);
+        const [topic, p1] = readStr(bytes, dv, bodyStart + 4);
+        const [encoding] = readStr(bytes, dv, p1);
+        channels.set(id, { id, schemaId, topic, encoding });
+      } else if (opcode === 0x05) {
+        processMessageRecord(bytes, dv, bodyStart, recLen);
+      } else if (opcode === 0x06) {
+        const uncompressedSize = readU64Num(dv, bodyStart + 16);
+        const [compression, pComp] = readStr(bytes, dv, bodyStart + 28);
+        const recordsLen = readU64Num(dv, pComp);
+        const compressed = bytes.subarray(pComp + 8, pComp + 8 + recordsLen);
+        let chunkBytes;
+        if (!compression) {
+          chunkBytes = compressed;
+        } else if (compression === 'zstd') {
+          chunkBytes = window.fzstd.decompress(compressed, new Uint8Array(uncompressedSize));
+        } else {
+          throw new Error('Unsupported MCAP compression: ' + compression);
+        }
+        const cdv = new DataView(chunkBytes.buffer, chunkBytes.byteOffset, chunkBytes.byteLength);
+        let cpos = 0;
+        while (cpos + 9 <= chunkBytes.length) {
+          const cop = chunkBytes[cpos];
+          const clen = readU64Num(cdv, cpos + 1);
+          if (cpos + 9 + clen > chunkBytes.length) break;
+          if (cop === 0x04) {
+            const id = cdv.getUint16(cpos + 9, true);
+            const schemaId = cdv.getUint16(cpos + 11, true);
+            const [topic, p1] = readStr(chunkBytes, cdv, cpos + 13);
+            const [encoding] = readStr(chunkBytes, cdv, p1);
+            channels.set(id, { id, schemaId, topic, encoding });
+          } else if (cop === 0x05) {
+            processMessageRecord(chunkBytes, cdv, cpos + 9, clen);
+          }
+          cpos += 9 + clen;
+        }
+      } else if (opcode === 0x0f || opcode === 0x02) {
+        break;
+      }
+      pos = bodyStart + recLen;
+    }
+
+    const frames = [];
+    const events = [];
+    const objRegistry = new Map();
+    let startMeta = null;
+    let epochNs = null;
+    let mode = 'unknown';
+    let currentSegment = 0;
+
+    for (const msg of rawMessages) {
+      const ch = channels.get(msg.chId);
+      if (!ch) continue;
+      if (ch.topic === '/arvision/events') {
+        try {
+          const ev = JSON.parse(TEXT_DECODER.decode(msg.payload));
+          if (epochNs === null && typeof ev.t_us === 'number') {
+            epochNs = msg.logTimeNs - BigInt(Math.round(ev.t_us)) * 1000n;
+          }
+          const tSec = (ev.t_us || 0) / 1e6;
+          ev._tSec = tSec;
+          events.push(ev);
+          if (ev.event === 'start') {
+            startMeta = ev;
+            if (ev.mode) mode = ev.mode;
+          } else if (ev.event === 'segment') {
+            currentSegment = typeof ev.segment === 'number' ? ev.segment : (currentSegment + 1);
+          } else if (ev.event === 'register') {
+            objRegistry.set(ev.id, {
+              id: ev.id,
+              key: ev.key || ('obj_' + ev.id),
+              dynamic: !!ev.dynamic,
+              meta: ev.meta || {},
+              staticPose: ev.pose || null,
+              createdT: tSec,
+              removedT: Infinity
+            });
+          } else if (ev.event === 'remove') {
+            const o = objRegistry.get(ev.id);
+            if (o) o.removedT = tSec;
+          }
+        } catch (e) {}
+      } else if (ch.topic === '/arvision/full' || ch.topic === '/arvision/compact') {
+        const isCompact = ch.topic === '/arvision/compact';
+        if (mode === 'unknown') mode = isCompact ? 'compact' : 'full';
+        const decoded = isCompact ? decodeCompactFrame(msg.payload) : decodeFullFrame(msg.payload);
+        if (epochNs === null) epochNs = msg.logTimeNs;
+        const deltaNs = msg.logTimeNs - epochNs;
+        const tSec = deltaNs > 0n ? Number(deltaNs) / 1e9 : 0;
+
+        const frame = {
+          t: tSec,
+          seq: msg.seq,
+          segment: currentSegment,
+          compact: isCompact,
+          head: null,
+          leftAim: null,
+          rightAim: null,
+          leftInput: 0,
+          rightInput: 0,
+          leftJoints: [],
+          rightJoints: [],
+          objects: []
+        };
+
+        if (isCompact) {
+          if (decoded.headMm && decoded.headMm.length === 3 && decoded.headMm[0] !== POSITION_ABSENT) {
+            frame.head = [decoded.headMm[0] / 1000, decoded.headMm[1] / 1000, decoded.headMm[2] / 1000];
+          }
+          const flags = decoded.jointFlags || new Uint8Array(6);
+          const xyz = decoded.jointXyzMm || [];
+          for (let h = 0; h < 2; h++) {
+            const arr = h === 0 ? frame.leftJoints : frame.rightJoints;
+            for (let j = 0; j < 3; j++) {
+              const idx = h * 3 + j;
+              const fl = flags[idx] || 0;
+              const x = xyz[idx * 3], y = xyz[idx * 3 + 1], z = xyz[idx * 3 + 2];
+              if ((fl & JOINT_POS_VALID) && x !== undefined && x !== POSITION_ABSENT) {
+                arr.push([x / 1000, y / 1000, z / 1000]);
+              } else {
+                arr.push(null);
+              }
+            }
+          }
+          const oids = decoded.objectIds || [];
+          const oxyz = decoded.objectXyzMm || [];
+          for (let i = 0; i < oids.length; i++) {
+            const x = oxyz[i * 3], y = oxyz[i * 3 + 1], z = oxyz[i * 3 + 2];
+            if (x !== undefined && x !== POSITION_ABSENT) {
+              frame.objects.push({ id: oids[i], pos: [x / 1000, y / 1000, z / 1000], quat: null });
+            }
+          }
+        } else {
+          if (decoded.head && decoded.head.length === 7) frame.head = Array.from(decoded.head);
+          if (decoded.leftAim && decoded.leftAim.length === 7) frame.leftAim = Array.from(decoded.leftAim);
+          if (decoded.rightAim && decoded.rightAim.length === 7) frame.rightAim = Array.from(decoded.rightAim);
+          frame.leftInput = decoded.leftInput || 0;
+          frame.rightInput = decoded.rightInput || 0;
+          const flags = decoded.jointFlags || new Uint8Array(52);
+          const poses = decoded.jointPoses || new Float32Array(52 * 7);
+          for (let h = 0; h < 2; h++) {
+            const arr = h === 0 ? frame.leftJoints : frame.rightJoints;
+            for (let j = 0; j < 26; j++) {
+              const idx = h * 26 + j;
+              if (flags[idx] & JOINT_POS_VALID) {
+                const b = idx * 7;
+                arr.push([poses[b], poses[b + 1], poses[b + 2]]);
+              } else {
+                arr.push(null);
+              }
+            }
+          }
+          const oids = decoded.objectIds || [];
+          const oposes = decoded.objectPoses || [];
+          for (let i = 0; i < oids.length; i++) {
+            const b = i * 7;
+            frame.objects.push({
+              id: oids[i],
+              pos: [oposes[b], oposes[b + 1], oposes[b + 2]],
+              quat: [oposes[b + 3], oposes[b + 4], oposes[b + 5], oposes[b + 6]]
+            });
+          }
+        }
+        frames.push(frame);
+      }
+    }
+
+    frames.sort((a, b) => a.t - b.t);
+    const duration = frames.length > 0 ? frames[frames.length - 1].t : (events.length ? events[events.length - 1]._tSec : 0);
+
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, minZ = Infinity, maxZ = -Infinity;
+    function includePt(p) {
+      if (!p) return;
+      if (p[0] < minX) minX = p[0]; if (p[0] > maxX) maxX = p[0];
+      if (p[1] < minY) minY = p[1]; if (p[1] > maxY) maxY = p[1];
+      if (p[2] < minZ) minZ = p[2]; if (p[2] > maxZ) maxZ = p[2];
+    }
+    const stride = Math.max(1, Math.floor(frames.length / 400));
+    for (let i = 0; i < frames.length; i += stride) {
+      const f = frames[i];
+      if (f.head) includePt(f.head);
+      for (const p of f.leftJoints) includePt(p);
+      for (const p of f.rightJoints) includePt(p);
+      for (const o of f.objects) includePt(o.pos);
+    }
+    for (const o of objRegistry.values()) {
+      if (o.staticPose) includePt(o.staticPose);
+    }
+    if (!isFinite(minX)) { minX = -0.5; maxX = 0.5; minY = 0; maxY = 1.5; minZ = -0.5; maxZ = 0.5; }
+    const center = [(minX + maxX) / 2, (minY + maxY) / 2, (minZ + maxZ) / 2];
+    const radius = Math.max(0.4, Math.hypot(maxX - minX, maxY - minY, maxZ - minZ) * 0.6);
+
+    return {
+      mode, frames, events, objRegistry, startMeta, duration, truncatedAt,
+      bounds: { minX, maxX, minY, maxY, minZ, maxZ, center, radius }
+    };
+  }
+
+  // Expose parser for automated Node verification
+  if (typeof window !== 'undefined') window.__ARVisionParseMcap = parseMcap;
+
+  // =========================================================================
+  // 2. 3D Math
+  // =========================================================================
+  function quatRotateVec(q, v) {
+    const [qx, qy, qz, qw] = q;
+    const [vx, vy, vz] = v;
+    const tx = 2 * (qy * vz - qz * vy);
+    const ty = 2 * (qz * vx - qx * vz);
+    const tz = 2 * (qx * vy - qy * vx);
+    return [
+      vx + qw * tx + (qy * tz - qz * ty),
+      vy + qw * ty + (qz * tx - qx * tz),
+      vz + qw * tz + (qx * ty - qy * tx)
+    ];
+  }
+  function vSub(a, b) { return [a[0] - b[0], a[1] - b[1], a[2] - b[2]]; }
+  function vCross(a, b) {
+    return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  }
+  function vNorm(a) {
+    const l = Math.hypot(a[0], a[1], a[2]) || 1;
+    return [a[0] / l, a[1] / l, a[2] / l];
+  }
+
+  // =========================================================================
+  // 3. State & UI Bindings
+  // =========================================================================
+  const state = {
+    rec: null,
+    playing: false,
+    loop: true,
+    speed: 1.0,
+    time: 0,
+    frameIdx: 0,
+    lastRaf: 0,
+    camMode: 'iso',
+    cam: { target: [0, 0.9, 0], yaw: 0.65, pitch: 0.38, dist: 1.8 },
+    opts: {
+      left: true, right: true, skeleton: true, trails: true,
+      head: true, objects: true, aim: true, grid: true,
+      labels: true, headTrail: false,
+      trailSec: 2.5, pointScale: 1.0
+    }
+  };
+
+  const canvas = document.getElementById('canvas');
+  const ctx = canvas.getContext('2d');
+  const elModeBadge = document.getElementById('modeBadge');
+  const elFileName = document.getElementById('fileName');
+  const elHudInfo = document.getElementById('hudInfo');
+  const elHint = document.getElementById('hintOverlay');
+  const elDropBox = document.getElementById('dropBox');
+  const elError = document.getElementById('errorBanner');
+  const elEventList = document.getElementById('eventList');
+  const elTimelineWrap = document.getElementById('timelineWrap');
+  const elTimelineFill = document.getElementById('timelineFill');
+  const elTimelineThumb = document.getElementById('timelineThumb');
+  const elTimelineEvents = document.getElementById('timelineEvents');
+  const elTimeReadout = document.getElementById('timeReadout');
+  const btnPlay = document.getElementById('btnPlay');
+  const iconPlay = document.getElementById('iconPlay');
+  const iconPause = document.getElementById('iconPause');
+  const btnLoop = document.getElementById('btnLoop');
+
+  function setPlaying(val) {
+    state.playing = val;
+    iconPlay.style.display = val ? 'none' : 'block';
+    iconPause.style.display = val ? 'block' : 'none';
+  }
+
+  function showError(msg) {
+    elError.textContent = msg;
+    elError.style.display = 'block';
+    setTimeout(() => { elError.style.display = 'none'; }, 7000);
+  }
+
+  function findFrameIndex(frames, t) {
+    if (!frames.length) return 0;
+    let lo = 0, hi = frames.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi + 1) >> 1;
+      if (frames[mid].t <= t) lo = mid;
+      else hi = mid - 1;
+    }
+    return lo;
+  }
+
+  function resetCamera(preset) {
+    if (preset) state.camMode = preset;
+    document.querySelectorAll('[data-cam]').forEach(b => {
+      b.classList.toggle('active', b.dataset.cam === state.camMode);
+    });
+    const b = state.rec ? state.rec.bounds : { center: [0, 0.9, 0], radius: 0.9 };
+    state.cam.target = [...b.center];
+    state.cam.dist = Math.max(0.8, b.radius * 2.3);
+    if (state.camMode === 'iso') { state.cam.yaw = 0.65; state.cam.pitch = 0.38; }
+    else if (state.camMode === 'top') { state.cam.yaw = 0; state.cam.pitch = 1.52; }
+    else if (state.camMode === 'front') { state.cam.yaw = 0; state.cam.pitch = 0.05; }
+    else if (state.camMode === 'side') { state.cam.yaw = Math.PI / 2; state.cam.pitch = 0.08; }
+  }
+
+  function loadBuffer(buffer, name) {
+    try {
+      const rec = parseMcap(buffer);
+      if (!rec.frames.length) {
+        showError('No trajectory frames found in this MCAP file.');
+        return;
+      }
+      state.rec = rec;
+      state.time = 0;
+      state.frameIdx = 0;
+      setPlaying(true);
+      elHint.classList.add('hidden');
+      elHudInfo.style.display = 'block';
+      elFileName.textContent = name;
+      elModeBadge.textContent = rec.mode === 'full' ? 'Full' : 'Compact';
+      elModeBadge.className = 'pill-tag ' + (rec.mode === 'full' ? 'full' : 'compact');
+
+      document.getElementById('mMode').textContent =
+        (rec.mode === 'full' ? 'Full' : 'Compact') + (rec.truncatedAt ? ' (Recovered)' : '');
+      document.getElementById('mSpan').textContent = `${rec.duration.toFixed(2)}s (${rec.frames.length} frames)`;
+      const fps = rec.duration > 0 ? (rec.frames.length / rec.duration).toFixed(1) : '-';
+      document.getElementById('mFps').textContent = `${fps} Hz`;
+      const sc = rec.startMeta ? `${rec.startMeta.scene || '-'} (${rec.startMeta.profile || '-'})` : '-';
+      document.getElementById('mScene').textContent = sc;
+      document.getElementById('mObjs').textContent = String(rec.objRegistry.size);
+      document.getElementById('mEvents').textContent = String(rec.events.length);
+
+      buildEventUI(rec);
+      resetCamera('iso');
+      updatePlaybackUI();
+    } catch (err) {
+      console.error(err);
+      showError('Failed to parse MCAP: ' + err.message);
+    }
+  }
+
+  function loadFile(file) {
+    const reader = new FileReader();
+    reader.onload = () => loadBuffer(reader.result, file.name);
+    reader.readAsArrayBuffer(file);
+  }
+
+  function eventColor(kind) {
+    if (kind === 'marker') return '#ef4444';
+    if (kind === 'button') return '#f59e0b';
+    if (kind === 'segment') return '#5856d6';
+    if (kind === 'round_start' || kind === 'round_end') return '#10b981';
+    if (kind === 'gap' || kind === 'pause') return '#ef4444';
+    return '#9ca3af';
+  }
+
+  function summarizeEvent(ev) {
+    if (ev.event === 'button') return `${ev.hand || ''} ${ev.action || ''} ${ev.pressed ? 'down' : 'up'}`;
+    if (ev.event === 'marker') return `${ev.label || ''}`;
+    if (ev.event === 'register') return `${ev.dynamic ? 'dynamic' : 'static'} ${ev.key || ev.id}`;
+    if (ev.event === 'segment') return `#${ev.segment} (${ev.reason || ''})`;
+    if (ev.event === 'round_start') return ev.trial || ev.round_id || '';
+    if (ev.event === 'stop') return `${ev.samples ?? 0} samples, ${ev.dropped ?? 0} dropped`;
+    return ev.round_id || '';
+  }
+
+  function buildEventUI(rec) {
+    elEventList.innerHTML = '';
+    elTimelineEvents.innerHTML = '';
+    const dur = Math.max(rec.duration, 0.001);
+
+    rec.events.forEach((ev) => {
+      const pct = Math.min(100, Math.max(0, (ev._tSec / dur) * 100));
+      if (ev.event !== 'start' && ev.event !== 'stop') {
+        const tick = document.createElement('div');
+        tick.className = 'ev-tick';
+        tick.style.left = pct + '%';
+        tick.style.background = eventColor(ev.event);
+        elTimelineEvents.appendChild(tick);
+      }
+
+      const row = document.createElement('div');
+      row.className = 'ev-item';
+      row.innerHTML = `<span class="ev-time">${ev._tSec.toFixed(2)}s</span>` +
+        `<span class="ev-tag" style="color:${eventColor(ev.event)}">${ev.event}</span>` +
+        `<span class="ev-desc">${summarizeEvent(ev)}</span>`;
+      row.onclick = () => {
+        state.time = Math.min(rec.duration, Math.max(0, ev._tSec));
+        state.frameIdx = findFrameIndex(rec.frames, state.time);
+        updatePlaybackUI();
+      };
+      elEventList.appendChild(row);
+    });
+  }
+
+  function updatePlaybackUI() {
+    if (!state.rec) return;
+    const dur = Math.max(state.rec.duration, 0.0001);
+    const pct = Math.min(100, Math.max(0, (state.time / dur) * 100));
+    elTimelineFill.style.width = pct + '%';
+    elTimelineThumb.style.left = pct + '%';
+    elTimeReadout.textContent = `${state.time.toFixed(2)}s / ${state.rec.duration.toFixed(2)}s  (#${state.frameIdx + 1})`;
+  }
+
+  // =========================================================================
+  // 4. 3D Canvas Renderer (Clean Light Studio Theme)
+  // =========================================================================
+  function resizeCanvas() {
+    const rect = canvas.parentElement.getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+    canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+  }
+  window.addEventListener('resize', resizeCanvas);
+  resizeCanvas();
+
+  function getCameraBasis(frame) {
+    let target = state.cam.target;
+    let yaw = state.cam.yaw;
+    let pitch = state.cam.pitch;
+    let dist = state.cam.dist;
+
+    if (state.camMode === 'follow' && frame && frame.head) {
+      target = [frame.head[0], frame.head[1] - 0.15, frame.head[2]];
+      if (frame.head.length === 7) {
+        const fwd = quatRotateVec(frame.head.slice(3, 7), [0, 0, -1]);
+        yaw = Math.atan2(-fwd[0], -fwd[2]);
+        pitch = 0.25;
+      }
+      dist = Math.min(dist, 1.35);
+    }
+
+    const cp = Math.cos(pitch), sp = Math.sin(pitch);
+    const cy = Math.cos(yaw), sy = Math.sin(yaw);
+    const eye = [
+      target[0] + dist * cp * sy,
+      target[1] + dist * sp,
+      target[2] + dist * cp * cy
+    ];
+    const fwd = vNorm(vSub(target, eye));
+    const right = vNorm(vCross(fwd, [0, 1, 0]));
+    const up = vCross(right, fwd);
+    return { eye, fwd, right, up };
+  }
+
+  function render() {
+    const w = canvas.width, h = canvas.height;
+    const dpr = window.devicePixelRatio || 1;
+    ctx.clearRect(0, 0, w, h);
+
+    const rec = state.rec;
+    const frame = rec ? rec.frames[state.frameIdx] : null;
+    const cam = getCameraBasis(frame);
+    const fov = 50 * Math.PI / 180;
+    const focal = (h * 0.5) / Math.tan(fov * 0.5);
+    const cx = w * 0.5, cy = h * 0.48;
+
+    function project(p) {
+      const dx = p[0] - cam.eye[0];
+      const dy = p[1] - cam.eye[1];
+      const dz = p[2] - cam.eye[2];
+      const z = dx * cam.fwd[0] + dy * cam.fwd[1] + dz * cam.fwd[2];
+      if (z <= 0.03) return null;
+      const x = dx * cam.right[0] + dy * cam.right[1] + dz * cam.right[2];
+      const y = dx * cam.up[0] + dy * cam.up[1] + dz * cam.up[2];
+      const s = focal / z;
+      return { x: cx + x * s, y: cy - y * s, z, s };
+    }
+
+    function drawLine3D(a, b, color, width = 1.5, alpha = 1) {
+      const pa = project(a), pb = project(b);
+      if (!pa || !pb) return;
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width * dpr;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(pa.x, pa.y);
+      ctx.lineTo(pb.x, pb.y);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 1. Floor Grid
+    const floorY = rec ? Math.min(0, Math.floor(rec.bounds.minY * 5) / 5) : 0;
+    if (state.opts.grid) {
+      const gcx = rec ? Math.round(rec.bounds.center[0] * 2) / 2 : 0;
+      const gcz = rec ? Math.round(rec.bounds.center[2] * 2) / 2 : 0;
+      const half = 1.6, step = 0.2;
+      for (let i = -8; i <= 8; i++) {
+        const major = (i % 5 === 0);
+        const col = major ? 'rgba(15, 23, 42, 0.14)' : 'rgba(15, 23, 42, 0.06)';
+        const off = i * step;
+        drawLine3D([gcx - half, floorY, gcz + off], [gcx + half, floorY, gcz + off], col, major ? 1.1 : 0.8);
+        drawLine3D([gcx + off, floorY, gcz - half], [gcx + off, floorY, gcz + half], col, major ? 1.1 : 0.8);
+      }
+      drawLine3D([0, floorY, 0], [0.22, floorY, 0], '#ef4444', 1.8, 0.7);
+      drawLine3D([0, floorY, 0], [0, floorY + 0.22, 0], '#10b981', 1.8, 0.7);
+      drawLine3D([0, floorY, 0], [0, floorY, 0.22], '#007aff', 1.8, 0.7);
+    }
+
+    if (!rec || !frame) return;
+
+    // 2. Trails (isolated per segment)
+    if (state.opts.trails && state.opts.trailSec > 0) {
+      const fullAll = state.opts.trailSec >= 11;
+      const minT = fullAll ? 0 : Math.max(0, frame.t - state.opts.trailSec);
+      const startIdx = fullAll ? 0 : findFrameIndex(rec.frames, minT);
+      const span = Math.max(0.001, frame.t - minT);
+      const step = Math.max(1, Math.floor((state.frameIdx - startIdx) / 260));
+
+      function drawTrail(getPoint, color, width) {
+        let prev = null;
+        for (let i = startIdx; i <= state.frameIdx; i += step) {
+          const f = rec.frames[i];
+          if (f.segment !== frame.segment) { prev = null; continue; }
+          const pt = getPoint(f);
+          if (!pt) { prev = null; continue; }
+          if (prev) {
+            const frac = fullAll ? 0.65 : Math.max(0.1, (f.t - minT) / span);
+            drawLine3D(prev, pt, color, width * (0.45 + 0.55 * frac), frac * 0.8);
+          }
+          prev = pt;
+        }
+        const curPt = getPoint(frame);
+        if (prev && curPt) drawLine3D(prev, curPt, color, width, 0.85);
+      }
+
+      const idxJoint = frame.compact ? 1 : 10;
+      const palmJoint = 0;
+      if (state.opts.left) {
+        drawTrail(f => f.leftJoints[idxJoint], '#007aff', 2.2);
+        drawTrail(f => f.leftJoints[palmJoint], '#60a5fa', 1.2);
+      }
+      if (state.opts.right) {
+        drawTrail(f => f.rightJoints[idxJoint], '#ff6b00', 2.2);
+        drawTrail(f => f.rightJoints[palmJoint], '#fdba74', 1.2);
+      }
+      if (state.opts.headTrail) {
+        drawTrail(f => f.head ? f.head.slice(0, 3) : null, '#5856d6', 1.5);
+      }
+      if (state.opts.objects) {
+        for (const o of frame.objects) {
+          const oid = o.id;
+          drawTrail(f => {
+            const found = f.objects.find(x => x.id === oid);
+            return found ? found.pos : null;
+          }, '#10b981', 2.0);
+        }
+      }
+    }
+
+    const drawables = [];
+    const pScale = state.opts.pointScale * dpr;
+
+    function pushPoint(pos, radiusPx, color, ringColor = null, label = null) {
+      const p = project(pos);
+      if (!p) return;
+      drawables.push({
+        z: p.z,
+        draw: () => {
+          const r = Math.max(2 * dpr, Math.min(24 * dpr, radiusPx * pScale * (1.15 / Math.max(0.35, p.z))));
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+          ctx.fillStyle = color;
+          ctx.fill();
+          if (ringColor) {
+            ctx.lineWidth = 1.8 * dpr;
+            ctx.strokeStyle = ringColor;
+            ctx.stroke();
+          }
+          if (label && state.opts.labels) {
+            ctx.font = `500 ${11 * dpr}px -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif`;
+            ctx.fillStyle = '#374151';
+            ctx.fillText(label, p.x + r + 5 * dpr, p.y + 3.5 * dpr);
+          }
+        }
+      });
+    }
+
+    // 3. Static & Dynamic Objects
+    if (state.opts.objects) {
+      for (const reg of rec.objRegistry.values()) {
+        if (!reg.dynamic && reg.staticPose && frame.t >= reg.createdT && frame.t <= reg.removedT) {
+          const pos = reg.staticPose.slice(0, 3);
+          const r = reg.meta.radius_m || 0.04;
+          pushPoint(pos, 7.5 + r * 35, 'rgba(16, 185, 129, 0.25)', '#059669', reg.key);
+          drawLine3D(pos, [pos[0], floorY, pos[2]], 'rgba(16, 185, 129, 0.28)', 1);
+        }
+      }
+      for (const o of frame.objects) {
+        const reg = rec.objRegistry.get(o.id);
+        const label = reg ? reg.key : ('obj_' + o.id);
+        const r = (reg && reg.meta && reg.meta.radius_m) ? reg.meta.radius_m : 0.03;
+        pushPoint(o.pos, 6.5 + r * 40, '#10b981', '#ffffff', label);
+        drawLine3D(o.pos, [o.pos[0], floorY, o.pos[2]], 'rgba(16, 185, 129, 0.24)', 1);
+      }
+    }
+
+    // 4. Head
+    if (state.opts.head && frame.head) {
+      const hp = frame.head.slice(0, 3);
+      pushPoint(hp, 9, '#5856d6', '#ffffff', 'Head');
+      if (frame.head.length === 7) {
+        const q = frame.head.slice(3, 7);
+        const fwd = quatRotateVec(q, [0, 0, -0.22]);
+        const up = quatRotateVec(q, [0, 0.065, 0]);
+        const rt = quatRotateVec(q, [0.095, 0, 0]);
+        const tip = [hp[0] + fwd[0], hp[1] + fwd[1], hp[2] + fwd[2]];
+        const c1 = [tip[0] + rt[0] + up[0], tip[1] + rt[1] + up[1], tip[2] + rt[2] + up[2]];
+        const c2 = [tip[0] - rt[0] + up[0], tip[1] - rt[1] + up[1], tip[2] - rt[2] + up[2]];
+        const c3 = [tip[0] - rt[0] - up[0], tip[1] - rt[1] - up[1], tip[2] - rt[2] - up[2]];
+        const c4 = [tip[0] + rt[0] - up[0], tip[1] + rt[1] - up[1], tip[2] + rt[2] - up[2]];
+        drawLine3D(hp, tip, '#5856d6', 2.0, 0.8);
+        [c1, c2, c3, c4].forEach(c => drawLine3D(hp, c, '#5856d6', 1.1, 0.35));
+        drawLine3D(c1, c2, '#5856d6', 1.2, 0.45);
+        drawLine3D(c2, c3, '#5856d6', 1.2, 0.45);
+        drawLine3D(c3, c4, '#5856d6', 1.2, 0.45);
+        drawLine3D(c4, c1, '#5856d6', 1.2, 0.45);
+      }
+    }
+
+    // 5. Hands
+    function drawHand(joints, aim, inputBits, mainColor, tipColor, sideLabel) {
+      const pinching = (inputBits & 1) !== 0;
+      if (frame.compact) {
+        const [palm, idx, thm] = joints;
+        if (state.opts.skeleton) {
+          if (palm && idx) drawLine3D(palm, idx, mainColor, 2.0, 0.82);
+          if (palm && thm) drawLine3D(palm, thm, mainColor, 2.0, 0.82);
+          if (idx && thm) drawLine3D(idx, thm, tipColor, 1.3, 0.55);
+        }
+        if (palm) pushPoint(palm, 7, mainColor, '#ffffff', sideLabel);
+        if (idx) pushPoint(idx, 5, tipColor, '#ffffff', null);
+        if (thm) pushPoint(thm, 5, tipColor, '#ffffff', null);
+      } else {
+        if (state.opts.skeleton) {
+          for (const [a, b] of HAND_BONES) {
+            if (joints[a] && joints[b]) {
+              drawLine3D(joints[a], joints[b], mainColor, (a === 1 || b === 0) ? 2.4 : 1.7, 0.82);
+            }
+          }
+        }
+        for (let j = 0; j < joints.length; j++) {
+          const p = joints[j];
+          if (!p) continue;
+          const isTip = FINGERTIPS.has(j);
+          const isPalm = j === 0;
+          const r = isPalm ? 6.2 : (isTip ? 4.5 : 3.0);
+          const ring = (pinching && (j === 5 || j === 10)) ? '#ef4444' : (isPalm ? '#ffffff' : null);
+          pushPoint(p, r, isTip ? tipColor : mainColor, ring, isPalm ? sideLabel : null);
+        }
+        if (state.opts.aim && aim && (inputBits & 4)) {
+          const orig = aim.slice(0, 3);
+          const dir = quatRotateVec(aim.slice(3, 7), [0, 0, -0.55]);
+          const end = [orig[0] + dir[0], orig[1] + dir[1], orig[2] + dir[2]];
+          drawLine3D(orig, end, pinching ? '#ef4444' : mainColor, pinching ? 2.2 : 1.1, 0.55);
+        }
+      }
+    }
+
+    if (state.opts.left) drawHand(frame.leftJoints, frame.leftAim, frame.leftInput, '#007aff', '#0284c7', 'L');
+    if (state.opts.right) drawHand(frame.rightJoints, frame.rightAim, frame.rightInput, '#ff6b00', '#ea580c', 'R');
+
+    drawables.sort((a, b) => b.z - a.z);
+    for (const d of drawables) d.draw();
+
+    const fmt = p => p ? `${p[0].toFixed(3)}, ${p[1].toFixed(3)}, ${p[2].toFixed(3)}` : '---';
+    const lIdx = frame.leftJoints[frame.compact ? 1 : 10];
+    const rIdx = frame.rightJoints[frame.compact ? 1 : 10];
+    const lPinch = (frame.leftInput & 1) ? ' PINCH' : '';
+    const rPinch = (frame.rightInput & 1) ? ' PINCH' : '';
+    elHudInfo.innerHTML =
+      `<div class="hud-row"><span class="hud-label" style="color:var(--text-secondary)">Time</span><span>${frame.t.toFixed(3)}s</span></div>` +
+      `<div class="hud-row"><span class="hud-label" style="color:var(--head)">Head</span><span>${fmt(frame.head)}</span></div>` +
+      `<div class="hud-row"><span class="hud-label" style="color:var(--left)">Left</span><span>${fmt(lIdx)}${lPinch}</span></div>` +
+      `<div class="hud-row"><span class="hud-label" style="color:var(--right)">Right</span><span>${fmt(rIdx)}${rPinch}</span></div>`;
+  }
+
+  function tick(now) {
+    if (!state.lastRaf) state.lastRaf = now;
+    const dt = Math.min(0.1, (now - state.lastRaf) / 1000);
+    state.lastRaf = now;
+
+    if (state.rec && state.playing) {
+      state.time += dt * state.speed;
+      if (state.time >= state.rec.duration) {
+        if (state.loop && state.rec.duration > 0) {
+          state.time = state.time % state.rec.duration;
+        } else {
+          state.time = state.rec.duration;
+          setPlaying(false);
+        }
+      }
+      state.frameIdx = findFrameIndex(state.rec.frames, state.time);
+      updatePlaybackUI();
+    }
+    render();
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+
+  // =========================================================================
+  // 5. Interactions
+  // =========================================================================
+  let dragMode = null, lastX = 0, lastY = 0;
+  canvas.addEventListener('contextmenu', e => e.preventDefault());
+  canvas.addEventListener('mousedown', e => {
+    dragMode = (e.button === 2 || e.shiftKey) ? 'pan' : 'orbit';
+    lastX = e.clientX; lastY = e.clientY;
+    if (state.camMode === 'follow') {
+      state.camMode = 'iso';
+      document.querySelectorAll('[data-cam]').forEach(b => b.classList.toggle('active', b.dataset.cam === 'iso'));
+    }
+  });
+  window.addEventListener('mousemove', e => {
+    if (!dragMode) return;
+    const dx = e.clientX - lastX, dy = e.clientY - lastY;
+    lastX = e.clientX; lastY = e.clientY;
+    if (dragMode === 'orbit') {
+      state.cam.yaw -= dx * 0.007;
+      state.cam.pitch = Math.max(-1.52, Math.min(1.52, state.cam.pitch + dy * 0.007));
+    } else if (dragMode === 'pan') {
+      const cam = getCameraBasis(null);
+      const scale = state.cam.dist * 0.0018;
+      for (let i = 0; i < 3; i++) {
+        state.cam.target[i] += (-dx * cam.right[i] + dy * cam.up[i]) * scale;
+      }
+    }
+  });
+  window.addEventListener('mouseup', () => { dragMode = null; });
+  canvas.addEventListener('wheel', e => {
+    e.preventDefault();
+    state.cam.dist = Math.max(0.25, Math.min(20, state.cam.dist * Math.exp(e.deltaY * 0.0012)));
+  }, { passive: false });
+
+  let scrubbing = false;
+  function scrubAt(clientX) {
+    if (!state.rec) return;
+    const rect = elTimelineWrap.getBoundingClientRect();
+    const frac = Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
+    state.time = frac * state.rec.duration;
+    state.frameIdx = findFrameIndex(state.rec.frames, state.time);
+    updatePlaybackUI();
+  }
+  elTimelineWrap.addEventListener('mousedown', e => { scrubbing = true; scrubAt(e.clientX); });
+  window.addEventListener('mousemove', e => { if (scrubbing) scrubAt(e.clientX); });
+  window.addEventListener('mouseup', () => { scrubbing = false; });
+
+  const fileInput = document.getElementById('fileInput');
+  const folderInput = document.getElementById('folderInput');
+  const folderSel = document.getElementById('folderPickerSel');
+  let folderFiles = [];
+
+  function loadFolderMcapList(files) {
+    const mcaps = Array.from(files)
+      .filter(f => f.name.toLowerCase().endsWith('.mcap'))
+      .sort((a, b) => (b.lastModified || 0) - (a.lastModified || 0));
+    if (!mcaps.length) {
+      showError('No .mcap files found in the selected folder.');
+      return;
+    }
+    folderFiles = mcaps;
+    folderSel.innerHTML = '';
+    mcaps.forEach((f, idx) => {
+      const opt = document.createElement('option');
+      opt.value = String(idx);
+      const dt = f.lastModified ? new Date(f.lastModified).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+      opt.textContent = dt ? `${f.name} (${dt})` : f.name;
+      folderSel.appendChild(opt);
+    });
+    folderSel.style.display = mcaps.length > 1 ? 'inline-block' : 'none';
+    loadFile(mcaps[0]);
+  }
+
+  folderSel.onchange = e => {
+    const idx = parseInt(e.target.value, 10);
+    if (folderFiles[idx]) loadFile(folderFiles[idx]);
+  };
+
+  document.getElementById('btnOpen').onclick = () => fileInput.click();
+  document.getElementById('btnOpenBig').onclick = () => fileInput.click();
+  document.getElementById('btnFolder').onclick = () => folderInput.click();
+  document.getElementById('btnFolderBig').onclick = () => folderInput.click();
+  fileInput.onchange = e => {
+    folderSel.style.display = 'none';
+    if (e.target.files[0]) loadFile(e.target.files[0]);
+    fileInput.value = '';
+  };
+  folderInput.onchange = e => {
+    if (e.target.files && e.target.files.length) loadFolderMcapList(e.target.files);
+    folderInput.value = '';
+  };
+
+  document.getElementById('btnSidebar').onclick = () => {
+    document.getElementById('app').classList.toggle('sidebar-hidden');
+    setTimeout(resizeCanvas, 0);
+  };
+  document.getElementById('btnResetCam').onclick = () => resetCamera();
+  document.querySelectorAll('[data-cam]').forEach(btn => {
+    btn.onclick = () => resetCamera(btn.dataset.cam);
+  });
+
+  btnPlay.onclick = () => {
+    if (!state.rec) return;
+    if (!state.playing && state.time >= state.rec.duration) state.time = 0;
+    setPlaying(!state.playing);
+  };
+  btnLoop.onclick = () => {
+    state.loop = !state.loop;
+    btnLoop.classList.toggle('active', state.loop);
+  };
+  document.getElementById('btnPrev').onclick = () => {
+    if (!state.rec) return;
+    setPlaying(false);
+    state.frameIdx = Math.max(0, state.frameIdx - 1);
+    state.time = state.rec.frames[state.frameIdx].t;
+    updatePlaybackUI();
+  };
+  document.getElementById('btnNext').onclick = () => {
+    if (!state.rec) return;
+    setPlaying(false);
+    state.frameIdx = Math.min(state.rec.frames.length - 1, state.frameIdx + 1);
+    state.time = state.rec.frames[state.frameIdx].t;
+    updatePlaybackUI();
+  };
+  document.getElementById('speedSel').onchange = e => { state.speed = parseFloat(e.target.value); };
+
+  const optMap = {
+    optLeft: 'left', optRight: 'right', optSkeleton: 'skeleton', optTrails: 'trails',
+    optHead: 'head', optObjects: 'objects', optAim: 'aim', optGrid: 'grid',
+    optLabels: 'labels', optHeadTrail: 'headTrail'
+  };
+  for (const [id, key] of Object.entries(optMap)) {
+    document.getElementById(id).onchange = e => { state.opts[key] = e.target.checked; };
+  }
+  const elTrailSec = document.getElementById('trailSec');
+  elTrailSec.oninput = e => {
+    const v = parseFloat(e.target.value);
+    state.opts.trailSec = v;
+    document.getElementById('trailSecLabel').textContent = v >= 11 ? 'All' : (v.toFixed(1) + 's');
+  };
+  const elPointScale = document.getElementById('pointScale');
+  elPointScale.oninput = e => {
+    const v = parseFloat(e.target.value);
+    state.opts.pointScale = v;
+    document.getElementById('pointScaleLabel').textContent = v.toFixed(1) + 'x';
+  };
+
+  async function collectDroppedEntry(entry, out) {
+    if (entry.isFile) {
+      if (entry.name.toLowerCase().endsWith('.mcap')) {
+        const file = await new Promise((res, rej) => entry.file(res, rej));
+        out.push(file);
+      }
+    } else if (entry.isDirectory) {
+      const reader = entry.createReader();
+      while (true) {
+        const batch = await new Promise((res, rej) => reader.readEntries(res, rej));
+        if (!batch.length) break;
+        for (const child of batch) await collectDroppedEntry(child, out);
+      }
+    }
+  }
+
+  window.addEventListener('dragover', e => { e.preventDefault(); elDropBox.classList.add('dragover'); });
+  window.addEventListener('dragleave', e => { if (e.relatedTarget === null) elDropBox.classList.remove('dragover'); });
+  window.addEventListener('drop', async e => {
+    e.preventDefault();
+    elDropBox.classList.remove('dragover');
+    const items = e.dataTransfer.items;
+    if (items && items.length && items[0].webkitGetAsEntry) {
+      const found = [];
+      for (const item of items) {
+        const entry = item.webkitGetAsEntry();
+        if (entry) await collectDroppedEntry(entry, found);
+      }
+      if (found.length) { loadFolderMcapList(found); return; }
+    }
+    if (e.dataTransfer.files && e.dataTransfer.files.length) {
+      loadFolderMcapList(e.dataTransfer.files);
+    }
+  });
+
+  window.addEventListener('keydown', e => {
+    if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+    if (e.code === 'Space') { e.preventDefault(); btnPlay.click(); }
+    else if (e.code === 'ArrowLeft') { e.preventDefault(); document.getElementById('btnPrev').click(); }
+    else if (e.code === 'ArrowRight') { e.preventDefault(); document.getElementById('btnNext').click(); }
+    else if (e.key === 'r' || e.key === 'R') { resetCamera(); }
+  });
+
+  // Auto-load latest recording from ../build/trajectory/latest.js if present
+  if (window.__ARVISION_LATEST_MCAP && window.__ARVISION_LATEST_MCAP.base64) {
+    try {
+      const bin = atob(window.__ARVISION_LATEST_MCAP.base64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      loadBuffer(bytes.buffer, window.__ARVISION_LATEST_MCAP.name || 'latest.mcap');
+    } catch (err) {
+      console.error('Failed to auto-load latest.js:', err);
+    }
+  }
+})();
+</script>
+</body>
+</html>

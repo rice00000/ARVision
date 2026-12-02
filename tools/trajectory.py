@@ -1,6 +1,7 @@
 """Collect and inspect ARVision trajectory recordings."""
 
 import argparse
+import base64
 from collections import Counter
 from contextlib import ExitStack
 import csv
@@ -432,9 +433,64 @@ def collect_quest(destination, profile=None, package=PACKAGE):
     yield from sorted(recorded)
 
 
+def collect_quest_latest(destination, profile=None, package=PACKAGE):
+    if not COMPONENT.fullmatch(package):
+        raise ValueError("invalid Android package name")
+    command = [adb(), "exec-out", "run-as", package]
+    root = PurePosixPath("files/profiles")
+    listed = subprocess.run(
+        [*command, "sh", "-c", f'find {root} -type f -name "*{EXTENSION}" -exec stat -c "%Y %n" {{}} + 2>/dev/null || true'],
+        stdout=subprocess.PIPE, check=True, encoding="utf-8",
+    ).stdout
+    best = None
+    for line in listed.splitlines():
+        parts = line.strip().split(" ", 1)
+        if len(parts) != 2 or not parts[0].isdigit():
+            continue
+        mtime, raw_path = int(parts[0]), PurePosixPath(parts[1])
+        if raw_path.parent.name != "trajectory" or raw_path.parent.parent.parent != root:
+            continue
+        owner = raw_path.parent.parent.name
+        if COMPONENT.fullmatch(owner) and COMPONENT.fullmatch(raw_path.name) and (profile is None or owner == profile):
+            rel = raw_path.relative_to(root)
+            if best is None or mtime > best[0]:
+                best = (mtime, rel)
+    if best is None:
+        return []
+    rel = best[1]
+    target = destination.joinpath(*rel.parts)
+    with subprocess.Popen([*command, "tar", "-C", str(root), "-cf", "-", str(rel)],
+                          stdout=subprocess.PIPE) as process, process.stdout as output:
+        with tarfile.open(fileobj=output, mode="r|") as archive:
+            for member in archive:
+                if member.isfile():
+                    with archive.extractfile(member) as source:
+                        _copy_record(source, target)
+        if process.wait():
+            raise subprocess.CalledProcessError(process.returncode, process.args)
+    return [target]
+
+
+def write_latest_js(paths, output=OUT / "latest.js"):
+    files = [Path(p) for p in paths if Path(p).is_file()]
+    if not files:
+        return None
+    newest = max(files, key=lambda p: p.stat().st_mtime)
+    payload = json.dumps({
+        "name": newest.name,
+        "base64": base64.b64encode(newest.read_bytes()).decode("ascii"),
+    })
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=output.parent) as folder:
+        staged = Path(folder) / output.name
+        staged.write_text(f"window.__ARVISION_LATEST_MCAP = {payload};\n", encoding="utf-8")
+        staged.replace(output)
+    return output
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    commands = parser.add_subparsers(dest="command", required=True)
+    commands = parser.add_subparsers(dest="command", required=False)
     commands.add_parser("inspect", help="count frames and events, and report recovered tails")
     commands.add_parser("csv", help="export frames, joints, objects and events as CSV")
     commands.add_parser("replay", help="convert a recording to replay JSONL")
@@ -465,11 +521,17 @@ def main():
             destination = args.out or args.file.with_suffix(".jsonl")
             export_replay(args.file, destination)
             print(destination)
-        else:
-            copied = (collect_local(local_profiles(), args.out, args.profile) if args.command == "local"
-                      else collect_quest(args.out, args.profile, args.package))
+        elif args.command is None:
+            copied = collect_quest_latest(OUT / "quest")
             for path in copied:
                 print(path)
+            write_latest_js(copied)
+        else:
+            copied = list(collect_local(local_profiles(), args.out, args.profile) if args.command == "local"
+                          else collect_quest(args.out, args.profile, args.package))
+            for path in copied:
+                print(path)
+            write_latest_js(copied)
     except (OSError, ValueError, KeyError, DecodeError, McapError, subprocess.CalledProcessError, tarfile.TarError) as exc:
         parser.exit(1, f"{exc}\n")
 
