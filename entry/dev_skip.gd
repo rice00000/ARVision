@@ -9,7 +9,7 @@ extends CanvasLayer
 ##     full go (Megan, Nov 18 6:05: skip works in every game, for prototype testing). Either way the hub gives the
 ##     game's stones and opens the next game, as after a real one.
 ##   * Wei's room: back to the workshop
-##   * the hub, menu closed: open it; menu open: the leading game (and in its own row, the recommended level)
+##   * the hub, menu closed: open it; menu open: the leading game
 ##   * otherwise, Onion talking: cut the line
 
 const NEXT_PART := {"1": &"touch", "2": &"emerge", "3": &"pickup", "4": &"place", "5": &"reveal"}
@@ -77,11 +77,10 @@ func skip() -> void:
 			_say("menu opened")
 			return
 		if hub.state == &"hub" and not hub.ring.turning:   # Megan, Nov 18: the next game (its recommended level)
-			var piece: Impression = hub.row.leader() if hub.row != null and hub.row.opened else hub.ring.leader()
-			if piece != null and not piece.sealed:
-				Events.selected.emit(&"right", piece.target, Vector3.ZERO, Vector3.FORWARD)
-				_say("chose " + String(piece.kind))
-				return
+			var piece := hub.ring.leader()
+			Events.selected.emit(&"right", piece.target, Vector3.ZERO, Vector3.FORWARD)
+			_say("chose " + String(piece.kind))
+			return
 	elif entry != null and is_instance_valid(entry):
 		for id: StringName in [&"entry_skip_setup", &"entry_part_all"]:
 			var target := entry.find_child(String(id), true, false) as Target

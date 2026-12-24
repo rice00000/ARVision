@@ -3,27 +3,26 @@ extends Node
 ## The workshop after the opening (Scene 7; Megan's visual pass, Nov 18, `claude/VISUAL_PASS_LOG.md`):
 ## hub → game → hub → … → the gear lifted out → closing.
 ##
-## * **The cauldron is the menu.** While it is closed a still ☰ floats over the brew; the cauldron glows when a
-##   hand comes near it or aims at it (the first few times Onion says "Games"); one tap (touch or pinch) on
-##   the cauldron or the ☰ opens the bubble menu ([ImpressionRing]): each choice rises in its own bubble. The
-##   first time, after the reveal, the menu waits for that tap; after ~5 s with none, the teaching hand shows a
-##   tap at the cauldron (no line). Once open it stays open until a choice (it rests after ~20 s with no hand
-##   near, and wakes when one comes).
-## * **Tasks** on an arc of bubbles: one pinch picks an open game. Everyday Objects is the first choice.
-##   The teaching hand shows aim-and-pinch after a wait. Find Objects and the later games unlock as the child
-##   tries the games in order. Turn to fit also needs a cup setup and the CV server.
-## * **Places:** below the tasks from after the first game: ? (the controls tour) · eye (the child's look for the
-##   real room) · the Virtual Workshop house (with the stones badge) · ✕ (finish, after Onion asks).
+## Kept simple for eyes that are still learning to see (Dec 23; docs/workshop.md): few things, big and solid, one
+## pinch to play, one way out, and nothing that goes away by itself.
+##
+## * **The cauldron is the menu.** It glows when a hand comes near it or aims at it (the first few times Onion says
+##   "Games"); one tap (touch or pinch) opens the bubble menu ([ImpressionRing]): each choice rises in its own
+##   bubble. The first time, after the reveal, the menu opens by itself. Once open it stays open until a choice.
+## * **At most three games** ([method _offer_games]): the one to play next straight ahead, the last two played beside
+##   it. Games that aren't open yet are not shown; a new one rises with Onion's line after the game before it.
+##   One pinch plays the child's next level at once. Staff can start any game and level from their page.
+## * **The house below,** from after the first game: the Virtual Workshop, with the stones badge.
+## * **Help:** a hand raised, or a pinch on Onion, shows what the hands can do here ([method _tour]). A child who
+##   waits a while is shown a pinch without asking.
 ## * **Check-in:** when due, its own optional button above the games. It returns directly to this menu.
-## * **Stones and levels** (design chat, Nov 18, `claude/DESIGN_STONES_AND_LEVELS.md`): after every game its
-##   stones rise from the brew into the house's badge (effort, not accuracy: 3 first time, 2 on a repeat, 1 for
-##   leaving early); the first time Onion says what they're for. Pressing a game with a finished level opens its
-##   own row (the recommended level big in the middle). What's been played, one-time lines and the look are
-##   saved per child (HubMemory).
+## * **Stones** (design chat, Nov 18): after every game its stones rise from the brew into the house's badge (effort,
+##   not accuracy: 3 first time, 2 on a repeat, 1 for leaving early); the first time Onion says what they're for.
+##   What's been played and one-time lines are saved per child (HubMemory).
 ## * **The gear** turns in its socket. Lifting it out ends the visit: Onion asks "All done for today?"; set back
 ##   in, nothing happens; let go anywhere else, the closing starts (the gear flies home into the cauldron).
-## * **During a game** the cauldron sits in a clear place on the table. Pinch and release it to pause, or drag it.
-##   Pinch the ✕ to leave the game and bring the workshop menu back.
+## * **During a game** the cauldron sits in a clear place on the table. Pinch and release it to pause, or drag it:
+##   ▶ goes on playing, ✕ goes back to the menu. Both wait as long as the child needs.
 ## * **Pause** (the Menu, the staff page) pauses the world and the running game.
 ##   Nothing in the hub times out, and a lost hand never counts as a choice.
 
@@ -31,6 +30,9 @@ signal _picked_signal
 signal _game_resumed
 
 const CUE_AFTER := 5.0          # seconds without a tap / choice before the teaching hand shows it (first visit)
+const CUE_LATER := 15.0         # ...and once the child has played before
+## Games shown at once: the next one and the last ones played.
+const SHOWN := 3
 const WELCOME := "Welcome to the workshop."
 ## Story chat, Nov 18 (locked): the stones, the first time they land in the house's badge.
 const STONES_YOURS := "Oh, look! Some magic stones!"
@@ -49,27 +51,30 @@ const SHELF_AWAKE := "Oh! The shelf is ready, too."
 const ODD_COLOR_AWAKE := "Someone has mixed up the colours. Can you spot the odd one?"
 ## The first time the child picks the house (not waited for: the child goes in at once).
 const COME_ALONG := "Come along. There's something I'd like to show you."
-const ROW_WAIT := 8.0           # a game's own row or the looks: this long with no press, they sink
 const LEFT_EARLY := "We can come back to these."
 const ALL_DONE := "All done for today?"
 const GLOW_NEAR_FROM := 0.35            # a hand this close to the cauldron starts its glow...
 const GLOW_NEAR_FULL := 0.12            # ...fully at this distance
 const GEAR_SEAT := 0.008
-## Sound labels (Megan, Nov 18): a bubble says its name ([method Impression.title_for]) when a hand comes to it;
-## a closed one says "Soon".
-const SOON := "Soon"
+const ONION_OVER := 0.14
+const SUBTITLE_OVER := 14.0       # degrees: the subtitles clear the bubbles
+## Sound labels (Megan, Nov 18): a bubble says its name ([method Impression.title_for]) when a hand comes to it.
 const GAMES := "Games"          # the cauldron's label, the first few times a hand comes to it
 const GAMES_TIMES := 3
-const STOP_GUARD := 0.5         # a ✕ bubble ignores presses for its first half second (no double press)
-const STOP_WAIT := 6.0          # with no choice for this long, the ✕ bubble sinks and things carry on
-const STOP_SCALE := 0.45
-const TOUR_STEP := 5.0          # seconds per tour step (its line and one teaching-hand demo)
-const TOUR_DIM := 0.25          # what the tour isn't showing fades a little (story chat: no dramatic dimming)
-## The controls tour (design chat, Nov 18; step 2 is a pinch, Megan 9:13): what each step says.
-## Story chat revision, Nov 18: an opening line, then one line per control; no closing line (Onion nods).
+const PAUSE_GUARD := 0.5        # the pause's bubbles ignore presses for their first half second (no double press)
+const PAUSE_SCALE := 0.6
+const PAUSE_GAP := 0.19         # metres between the ▶ and the ✕
+const TOUR_STEP := 5.0          # seconds per help step (its line and one teaching-hand demo)
+const TOUR_DIM := 0.25          # what help isn't showing fades a little (story chat: no dramatic dimming)
+## Help in the hub (design and story chats, Nov 18): an opening line, then one line per control; no closing line
+## (Onion nods).
 const TOUR_OPENING := "Need a little reminder? I'll show you."
-const TOUR_LINES: Array[String] = ["Tap the cauldron to find your games.", "Pinch a bubble to choose.",
-		"This little house leads to your Virtual Workshop.", "When you're ready to finish, lift the gear."]
+const TOUR_LINES: Dictionary[StringName, String] = {
+	&"cauldron": "Tap the cauldron to find your games.",
+	&"game": "Pinch a bubble to choose.",
+	&"house": "This little house leads to your Virtual Workshop.",
+	&"gear": "When you're ready to finish, lift the gear.",
+}
 const LABEL_QUIET := 1.2        # seconds of Onion's quiet before a label may play
 const LABEL_SETTLE := 2.0       # no label in the hub's first seconds (a resting hand sits near)
 ## Dots needs both opening games so children with an earlier save that has only played the shelf still try the desk.
@@ -80,13 +85,14 @@ const PLAY_AFTER := {
 	&"odd_color": [&"butterflies"],
 	&"turn_to_fit": [&"odd_color"],
 }
-## Games played on Wei's bench (the socket fades under it; the pause offers the eye).
+## Games played on Wei's bench (the socket fades under it).
 const BENCH_GAMES: Array[StringName] = [&"shelf", &"real_life", &"odd_color"]
 
 var workshop: Workshop
 var activities: Array[Summonable] = []
 var ring: ImpressionRing
-## During a game: the cauldron's pause bubble (one ✕, "Stop"); in the hub: the finish check's ✕. Null otherwise.
+## While a game is paused at the cauldron: ▶ ("Keep playing") and ✕ ("Stop"). Null otherwise.
+var resume_bubble: Impression
 var stop_bubble: Impression
 var cauldron_menu: WorkshopCauldronMenu
 ## The child lifts the gear out to finish.
@@ -98,15 +104,10 @@ var state := &"idle"            # &"hub", &"game", &"check_in", &"home", &"closi
 var check_in_board: WorkshopCheckIn
 var _offered_check_in: Place
 var played: Array[StringName] = []
-## Saved per child: games played, one-time lines, the look (design chat, Nov 18).
+## Saved per child: games played, one-time lines (design chat, Nov 18).
 var memory: HubMemory
-## The stones badge on the house (from when the places row shows).
+## The stones badge on the house.
 var badge: StonesBadge
-## A row shown in the menu's place: a game's levels (&"levels") or the looks (&"looks"); null otherwise.
-var row: ImpressionRing
-var row_kind := &""
-## During a game: the pause bubble's eye (shelf and Turn to fit only), beside the ✕.
-var eye_bubble: Impression
 ## The menu has been opened by the child at least once.
 var ever_opened := false
 var _picked: StringName = &""
@@ -122,20 +123,16 @@ var _label_turn := 0            # bumped by each new label: a cut label doesn't 
 var _label_now := ""            # the label being said (with its count), "" once it has finished
 var _clock := 0.0               # game time, seconds (unpaused)
 var _clock_real := 0.0          # time that runs while paused too (the pause bubble's own clock)
-var _stop_since := 0.0
-var _stop_chosen := false
-var _cauldron_tapped := false
+var _paused_at := 0.0            # when the pause's bubbles came (_clock_real)
+var _pause_answer := &""         # &"stop", &"resume" or &"" (not yet)
 var _game_paused := false
 var _touring := false
 var _tour_id := 0
 var _cauldron_hover := false
-var _row_pressed: Impression
-var _row_since := 0.0
-var _pause_lit: Impression          # the pause bubble lit now (✕ or eye), or null
+var _pause_lit: Impression       # the pause bubble lit now (▶ or ✕), or null
 var _asked_for: Summonable        # the game staff chose on their page: the hub starts it as soon as it can
 var _pinch_frame := -1              # the frame a lit bubble last took a pinch (the ray's select of it is the same pinch)
-var _stop_pick := &""            # the pause bubbles' answer: &"stop", &"eye" or &"" (carry on)
-var _looking := false            # the looks row is up (from the hub's eye)
+var _pieces: Dictionary[StringName, Impression] = {}   # every game's bubble, shown or not
 
 
 func _ready() -> void:
@@ -151,7 +148,7 @@ func _ready() -> void:
 ## Starts the game [param id] at [param level_id] (empty: the one that comes next for this child), locked or not.
 ## A game being played stops first. False when the hub cannot: a goodbye, a check-in, the Virtual Workshop.
 func play(id: StringName, level_id: StringName) -> bool:
-	if state not in [&"hub", &"game", &"asking"]:
+	if state not in [&"hub", &"game"]:
 		return false
 	_asked_for = _activity(id)
 	_asked_for.level = _asked_for.task().level_by_id(level_id)
@@ -194,15 +191,12 @@ func run(on: Workshop, list: Array, first := &"", welcome := false, closing := C
 		first = &"dots"
 	var activity := _activity(first)
 	for game in activities:
-		await _offer(game, game != activity and not _unlocked(game))
-	var next_game := ring.impressions.find_custom(func(piece: Impression) -> bool:
-		return not piece.sealed and piece.kind not in played)
-	if activity != null:
-		ring.offset = float(ring.impressions.find(_impression_of(activity)))
-	elif next_game >= 0:
-		ring.offset = float(next_game)
+		_pieces[game.id()] = _make_piece(game)
+	_offer_games()
+	if workshop != null:
+		workshop.attend(_rim())
 	if not played.is_empty():
-		_show_places()   # a later visit: the places row is there from the start
+		_show_house(_stones())   # a later visit: the house is there from the start
 	if activity != null:
 		ever_opened = true   # a jump: the child is past the first tap; the game starts at once
 		await _run(activity)
@@ -220,7 +214,7 @@ func run(on: Workshop, list: Array, first := &"", welcome := false, closing := C
 			break
 
 
-## The hub's own loop, until the visit ends (the gear lifted out and let go, or the ✕ confirmed).
+## The hub's own loop, until the visit ends (the gear lifted out and let go).
 func _visit(home: Callable) -> void:
 	while true:
 		_picked = &""
@@ -228,14 +222,8 @@ func _visit(home: Callable) -> void:
 		if choice == &"check_in":
 			await _run_check_in(_offered_check_in)
 			continue
-		if choice not in [&"gear_finish", &"finish", &"gear_home"] and not await _choose_level(_activity(choice)):
-			continue
 		if choice == &"gear_finish":
 			break
-		if choice == &"finish":
-			if await _ask_finish():
-				break
-			continue
 		if choice == &"gear_home":
 			if home.is_valid():
 				if memory == null or memory.first_time(&"house_come"):
@@ -330,12 +318,13 @@ func _hub() -> StringName:
 	state = &"hub"
 	_hub_since = _clock
 	if memory != null and App.reality != null:
-		# The child's look, every time the hub begins (Megan, Nov 18: the room stayed dark after a jump that cut the
-		# dots off mid-haze; the dots' 60 % dim lives on the room, which outlasts scenes). Spotlight: Normal here.
+		# The child's filter, every time the hub begins (Megan, Nov 18: the room stayed dark after a jump that cut the
+		# dots off mid-haze; the dots' 60 % dim lives on the room, which outlasts scenes).
 		App.reality.apply_view(memory.room_view())
 	Lantern.quiet = false   # the lanterns breathe again (and the odd ember rises)
 	ambience.hub()
 	SceneMarker.show_text("Hub")
+	_subtitles_at(SUBTITLE_OVER)
 	_refresh_check_in_offer()
 	if ring.opened:
 		ring.wake()
@@ -360,14 +349,26 @@ func _hub() -> StringName:
 			_demo.stop()
 			cued = &""
 			waited = 0.0
-		if played.is_empty() and cued == &"" and waited > CUE_AFTER and ring.leader() != null:
+		if ring.lit != null or _touring:
+			waited = 0.0   # a hand is choosing, or help is showing it already
+		if cued == &"" and waited > (CUE_AFTER if played.is_empty() else CUE_LATER):
 			cued = &"pinch"
 			_demo.aim_pinch(ring.leader().target)
+	_stop_tour()
 	_demo.stop()
-	if _picked == &"":
+	_subtitles_at(NAN)
+	if _asked_for != null:
 		_picked = _asked_for.id()
+		_asked_for = null
 	print("HUB choice: ", _picked)
 	return _picked
+
+
+## [param elevation] degrees over the horizon, or NAN: where the child looks.
+func _subtitles_at(elevation: float) -> void:
+	var voice := App.module(&"Voice")
+	if voice != null:
+		voice.fixed_elevation = elevation
 
 
 ## The child tapped the cauldron: the fog rises with the pieces (the menu is open until a choice).
@@ -384,31 +385,43 @@ func _open_menu() -> void:
 	_opening = false
 
 
-## Add the game's bubble to the menu before it opens.
-func _offer(activity: Summonable, locked: bool) -> void:
-	var impression := activity.make_impression() as Impression
+## The bubble of [param activity].
+func _make_piece(activity: Summonable) -> Impression:
+	var piece := activity.make_impression() as Impression
 	var levels := activity.levels()
 	if levels.size() == 1:
-		impression.level = levels[0]
-	await ring.add(impression, _mouth())
-	if locked:
-		impression.set_sealed(true)   # shown, not open yet: a press says "Soon" (Megan: there's more to explore)
-	if impression.kind == &"shelf":
-		impression.set_rows(_shelf_rows())   # one row more for each shelf level finished
-	if workshop != null:
-		workshop.attend(_rim())
+		piece.level = levels[0]
+	if piece.kind == &"shelf":
+		piece.set_rows(_shelf_rows())   # one row more for each shelf level finished
+	return piece
+
+
+## Puts the games to choose from in the menu: straight ahead the one to play next (the first open game not played
+## yet, else the one left alone longest), beside it the last ones played.
+func _offer_games() -> void:
+	var open := activities.filter(_unlocked).map(func(game: Summonable) -> StringName: return game.id())
+	var fresh := open.filter(func(id: StringName) -> bool: return id not in played)
+	var known := played.filter(func(id: StringName) -> bool: return id in open)   # the longest ago first
+	var next: StringName = known.pop_front() if fresh.is_empty() else fresh[0]
+	var shown := known.slice(-(SHOWN - 1))
+	var ahead := mini(1, shown.size())
+	shown.insert(ahead, next)
+	var pieces: Array[Impression] = []
+	pieces.assign(shown.map(func(id: StringName) -> Impression: return _pieces[id]))
+	ring.show_games(pieces, ahead)
 
 
 func _run(activity: Summonable) -> void:
 	if activity == null:
 		return
 	state = &"game"
+	if badge != null:
+		badge.land_all()
 	Lantern.quiet = true    # steady glow, no embers: nothing moves on its own beside a task
 	ambience.game()
 	current = activity
 	_exited = false
 	carry.stop()
-	_demo.stop()
 	await HubGlow.quiet_all(0.3)
 	if ring.opened or ring.visible:
 		await ring.sink(_mouth(), 0.9)   # Megan, Nov 18: the pieces sink into the cauldron with the fog during a game
@@ -428,7 +441,7 @@ func _run(activity: Summonable) -> void:
 	if under_bench:
 		workshop.hide_socket(false)
 	if _game_paused:
-		_cauldron_tapped = true
+		_pause_answer = &"resume"
 		await _game_resumed
 	print("HUB ", activity.id(), " finished: ", outcome)
 	Events.report(&"hub_activity_finished", {activity = activity.id(), outcome = outcome})
@@ -445,18 +458,18 @@ func _run(activity: Summonable) -> void:
 	cauldron_menu.end_game()
 	current = null
 	ever_opened = true
-	var woke := _next_unlock()
-	if woke != null:
-		ring.offset = float(ring.impressions.find(woke))
-	await ring.rise(_mouth())   # and the menu rises again by itself, back at the hub
-	# After the first game: the places row (with the stones badge) appears below, the next game opens.
+	var before := ring.impressions
+	_offer_games()
 	if ring.door == null:
-		_show_places(stones_before)
-	elif badge != null:
+		_show_house(stones_before)   # from after the first game
+	else:
 		badge.set_count(stones_before)
-	if woke != null:
-		await woke.unseal()
-	ring.wake()
+	await ring.rise(_mouth())   # and the menu rises again by itself, back at the hub
+	var woke := ring.leader()
+	if woke in before or woke.kind in played:
+		woke = null
+	else:
+		_play(&"unlock", woke.global_position)
 	_after_game(woke, stones, grew)   # not awaited: presses on the bubbles work while Onion talks and stones fly
 
 
@@ -482,7 +495,7 @@ func _refresh_check_in_offer() -> void:
 
 func _can_pick_check_in() -> bool:
 	return state == &"hub" and _picked == &"" and ring.opened and not ring.turning \
-			and row == null and not _looking and not _touring and not carry.held and not get_tree().paused
+			and not _touring and not carry.held and not get_tree().paused
 
 
 func _run_check_in(place: Place) -> void:
@@ -528,18 +541,12 @@ func _on_check_in_round(_trial: StringName, condition: Dictionary) -> void:
 		Events.say("Magic dots! Sweep your hand the way they flow.")
 
 
-## At most one new game opens on each return to the hub.
-func _next_unlock() -> Impression:
-	for piece in ring.impressions:
-		if piece.sealed and _unlocked(_activity(piece.kind)):
-			return piece
-	return null
-
-
-## A game is left early through the cauldron's ✕: its round is dropped (interrupted), "We can come back to these."
-## Ends the game being played, if there is one: its ✕, or staff.
+## Ends the game being played, if there is one: its ✕, or staff. Its round is dropped (interrupted).
 func stop_game() -> void:
 	if current == null or _exited:
+		return
+	if _game_paused:   # the pause closes first, then comes back here
+		_pause_answer = &"stop"
 		return
 	_exited = true
 	print("HUB exit: ", current.id())
@@ -553,7 +560,6 @@ func _closing_starts() -> void:
 		_seat_at = gear.global_position + Vector3.UP * GEAR_SEAT   # for a restart
 	carry.stop()
 	_demo.stop()
-	_drop_stop_bubble()
 	ambience.fade_out(3.0)
 	if ring.visible:
 		await ring.sink(_mouth())   # Scene 10: the bubbles sink quietly into the cauldron first
@@ -568,14 +574,6 @@ func _build_ring() -> void:
 	ring.visible = false   # closed: the child's tap on the cauldron opens it
 	ring.opened = false
 	ring.chosen.connect(func(impression: Impression) -> void:
-		if impression.kind == &"help":
-			impression.reset_bubble()   # the menu stays: the tour plays over it
-			_tour()
-			return
-		if impression.kind == &"eye":
-			impression.reset_bubble()
-			_looks_from_hub()
-			return
 		_pick(&"gear_home" if impression == ring.door else impression.kind))
 	ring.hovered.connect(func(impression: Impression) -> void:
 		# A soft glass tink, a note higher up the scale for each bubble along the arc, then its name.
@@ -585,7 +583,8 @@ func _build_ring() -> void:
 			# Its name, then the count (design chat, Nov 18: "Seven stones"). The teaser line is cut.
 			_label(impression.label(), false, StonesBadge.spoken(badge.count if badge != null else _stones()))
 			return
-		_label(SOON if impression.sealed else impression.label()))
+		_label(impression.label()))
+	Events.help_requested.connect(_tour)
 	Events.selected.connect(func(_hand: StringName, target: Target, _o: Vector3, _d: Vector3) -> void: _on_press(target, true))
 	Events.side_menu_pinch.connect(_on_side_menu_pinch)
 	Events.trial_started.connect(func(_trial: StringName, _condition: Dictionary) -> void:
@@ -636,63 +635,38 @@ func _on_press(target: Target, pinched: bool) -> void:
 				voice.skip()
 			App.session.stop()
 		return
-	if stop_bubble != null and is_instance_valid(stop_bubble) and target == stop_bubble.target:
-		if pinched and _clock_real - _stop_since >= STOP_GUARD:
-			_stop_chosen = true   # pinch only: a sweep through it never counts
-		return
-	if eye_bubble != null and is_instance_valid(eye_bubble) and target == eye_bubble.target:
-		if pinched and _clock_real - _stop_since >= STOP_GUARD:
-			_stop_pick = &"eye"
+	if stop_bubble != null and target in [stop_bubble.target, resume_bubble.target]:
+		if pinched and _clock_real - _paused_at >= PAUSE_GUARD:   # a pinch only: a sweep through never counts
+			_pause_answer = stop_bubble.kind if target == stop_bubble.target else resume_bubble.kind
 		return
 	var on_cauldron := target == cauldron_menu.target
-	if row != null:
-		# A game's own row or the looks: a tap on the cauldron takes them away; a pinch picks (a look stays up).
-		if on_cauldron:
-			_cauldron_tapped = true
-			return
-		var piece := row.impression_for(target)
-		if piece == null or not pinched:
-			return
-		_row_since = _clock_real
-		if row_kind == &"looks":
-			_press_look(piece)
-		elif row.press(piece) == &"chosen":
-			pass   # it pops; [signal ImpressionRing.chosen] follows
-		return
 	if on_cauldron and state == &"closed":
 		_restart_tapped = true   # after the goodbye: start again
 		return
 	if on_cauldron and state == &"game":
 		if pinched and cauldron_menu.in_game:
 			if _game_paused:
-				_cauldron_tapped = true
+				_pause_answer = &"resume"
 			elif not get_tree().paused:
 				_pause_game()
 		return
-	if on_cauldron and state == &"asking":
-		if pinched:
-			_cauldron_tapped = true
-		return
 	if state != &"hub" or get_tree().paused:
 		return
-	_stop_tour()   # any real action ends the tour at once (and happens as usual)
+	_stop_tour()   # any real action ends the help at once (and happens as usual)
 	if on_cauldron:
 		_open_menu()   # the cauldron takes a tap (Scene 2 taught it) or a pinch
 		return
 	if not pinched:
 		return   # a bubble is chosen by a pinch (a click on the desktop) only: never by a touch or a hand passing by (Megan, Nov 18)
 	var impression := ring.impression_for(target)
-	if impression != null and ring.press(impression) == &"sealed":
-		_play(&"locked_bonk", impression.global_position)
-		_label(SOON)
+	if impression != null:
+		ring.press(impression)
 
 
-## The bubble a pinch takes now: the pause's lit one, else the open row's, else (in the hub) the menu's.
+## The bubble a pinch takes now: the pause's lit one, else (in the hub) the menu's.
 func _lit() -> Impression:
 	if stop_bubble != null:
 		return _pause_lit
-	if row != null:
-		return row.lit
 	if state == &"hub" and ring != null and not get_tree().paused:
 		return ring.lit
 	return null
@@ -800,7 +774,7 @@ func _cauldron_step(delta: float) -> void:
 		cauldron_menu.update_glow(0.0, delta)
 		return
 	var open_to_tap := state == &"hub" and not ring.opened and not _opening and not get_tree().paused
-	var targetable := open_to_tap or state in [&"asking", &"closed"]
+	var targetable := open_to_tap or state == &"closed"
 	cauldron_menu.set_target_layer(Pointer.TARGET_LAYER if targetable else 0)
 	var want := 0.0
 	if open_to_tap and App.rig:
@@ -870,7 +844,7 @@ func _label(text: String, anywhere := false, then := "") -> bool:
 	return true
 
 
-# --- Places, stones and levels (design chat, Nov 18, `claude/DESIGN_STONES_AND_LEVELS.md`) -------------------
+# --- The house and the stones (design chat, Nov 18, `claude/DESIGN_STONES_AND_LEVELS.md`) -------------------
 
 ## Previously played games stay unlocked, including games opened from the staff page.
 func _unlocked(activity: Summonable) -> bool:
@@ -879,12 +853,11 @@ func _unlocked(activity: Summonable) -> bool:
 	return activity.is_available() and (id in played or before.all(func(game: StringName) -> bool: return game in played))
 
 
-## The places row: ? · eye · house · ✕ (design chat, Nov 18), the house with the stones badge showing
-## [param stones] (default: the inventory's count).
-func _show_places(stones := -1) -> void:
+## The house below the games, its stones badge showing [param stones].
+func _show_house(stones: int) -> void:
 	var house := Impression.make(&"house")
-	ring.set_places([Impression.make(&"help"), Impression.make(&"eye"), house, Impression.make(&"finish")] as Array[Impression], house)
-	badge = StonesBadge.attach(house, stones if stones >= 0 else _stones())
+	ring.set_door(house)
+	badge = StonesBadge.attach(house, stones)
 
 
 ## The menu's Cheat button (testing; Home adds the 50 stones): every game played and open, every level finished.
@@ -896,11 +869,8 @@ func _cheat() -> void:
 			played.append(activity.id())
 		if activity.task() != null:
 			App.main.progress.finish_all(activity.task())
-		var piece := _impression_of(activity)
-		if piece != null:
-			piece.unseal()
-			if piece.kind == &"shelf":
-				piece.set_rows(_shelf_rows(), 0.4)
+	_offer_games()
+	_pieces[&"shelf"].set_rows(_shelf_rows(), 0.4)
 	_refresh_check_in_offer()
 	if badge != null:
 		(func() -> void: badge.set_count(_stones())).call_deferred()   # Home adds the stones after its report
@@ -1006,9 +976,7 @@ func _stones_rise(stones: int, grew: bool) -> void:
 	if not is_instance_valid(mine) or state != &"hub":
 		return
 	if grew:
-		var shelf := _impression_of(_activity(&"shelf"))
-		if shelf != null:
-			shelf.set_rows(_shelf_rows(), 0.4)
+		_pieces[&"shelf"].set_rows(_shelf_rows(), 0.4)
 	if memory != null and &"stones" in memory.said:
 		return
 	var house := ring.door
@@ -1026,180 +994,25 @@ func _stones_rise(stones: int, grew: bool) -> void:
 		house.set_waiting(0.0)
 
 
-## Pressing a game (§5b): with nothing of it finished (or one level), its recommended level, at once. Else its own
-## row: the recommended next level big in the middle, the finished ones around it to play again. True = play
-## (the level is set on [param activity]); false = back to the menu (a tap on the cauldron, or ROW_WAIT s).
-func _choose_level(activity: Summonable) -> bool:
-	if activity == null:
-		return false
-	if activity == _asked_for:   # the level is chosen already
-		_asked_for = null
-		return true
-	if badge != null:
-		badge.land_all()
-	var levels := activity.levels()
-	var done := activity.done_levels()
-	if levels.size() <= 1 or done.is_empty():
-		activity.level = activity.recommended()
-		return true
-	var best := activity.recommended()
-	var shown: Array[Impression] = []
-	var middle := 0
-	for level in levels:
-		if level != best and level not in done:
-			continue
-		if level == best:
-			middle = shown.size()
-		var piece := activity.make_impression() as Impression
-		piece.title = level.title
-		piece.level = level
-		if not LevelPiece.dress(piece, level) and piece.kind == &"shelf":
-			piece.set_rows(_shelf_rows())
-		shown.append(piece)
-	await ring.sink(_mouth(), 0.4)
-	await _open_row(&"levels", shown, middle)
-	var picked := await _wait_row()
-	var level: TaskLevel = picked.level if picked != null else null
-	await _close_row()
-	if level == null:
-		await ring.rise(_mouth(), 0.6)
-		return false
-	activity.level = level
-	print("HUB level: ", level.id)
-	return true
+# --- Pausing a game at the cauldron -----------------------------------------------------------------------
 
-
-# --- Rows in the menu's place: a game's levels, the looks ----------------------------------------------------
-
-func _open_row(kind: StringName, pieces: Array[Impression], middle := -1) -> void:
-	row_kind = kind
-	_row_pressed = null
-	_cauldron_tapped = false
-	var eye := App.head().global_position
-	var mouth := _menu_mouth()
-	if cauldron_menu.in_game:
-		for piece in pieces:
-			piece.target_layer = Pointer.SIDE_MENU_LAYER
-	row = ImpressionRing.make(self, pieces, _menu_spot(), eye, Vector3.INF if cauldron_menu.in_game else mouth)
-	row.name = "row_%s" % kind
-	row.centre = middle
-	row.visible = false
-	row.opened = false
-	row.hovered.connect(func(piece: Impression) -> void:
-		_play(&"hover_tink", piece.global_position, Sounds.step(row.impressions.find(piece)))
-		_label(piece.label(), true))
-	row.chosen.connect(func(piece: Impression) -> void: _row_pressed = piece)
-	await row.rise(mouth, 0.4)
-	_row_since = _clock_real
-
-
-## Waits for a press in the row (a level: the bubble that popped) or for it to be left: a tap on the cauldron,
-## or ROW_WAIT s with no press (null).
-func _wait_row() -> Impression:
-	while row != null:
-		await get_tree().process_frame
-		if _row_pressed != null:
-			return _row_pressed
-		if _cauldron_tapped or _asked_for != null:
-			return null
-		if _clock_real - _row_since >= ROW_WAIT:
-			return null
-	return null
-
-
-func _close_row() -> void:
-	if row == null:
-		return
-	var leaving := row
-	await leaving.sink(_menu_mouth(), 0.4)
-	leaving.queue_free()
-	if row == leaving:
-		row = null
-		row_kind = &""
-	_cauldron_tapped = false
-
-
-## The eye in the hub's places row (§6): the menu sinks, the four looks rise; the menu comes back after.
-func _looks_from_hub() -> void:
-	if _looking or state != &"hub":
-		return
-	_looking = true
-	_stop_tour()
-	await ring.sink(_mouth(), 0.4)
-	await _show_looks()
-	if state == &"hub":
-		await ring.rise(_mouth(), 0.6)
-	_looking = false
-
-
-## The looks row: Normal · High contrast · Edges · Black and white, each a little picture of the same scene in
-## that look, the current one ringed. A pinch applies one to the real room at once (it stays up); a tap on the
-## cauldron or ROW_WAIT s without a press leaves, keeping the last one chosen.
-func _show_looks(in_game := false) -> void:
-	var pieces: Array[Impression] = []
-	for id in HubMemory.LOOKS:
-		if in_game or id not in HubMemory.GAME_ONLY:   # Spotlight only in a game (Megan, Nov 18)
-			pieces.append(Impression.make_look(id))
-	await _open_row(&"looks", pieces)
-	for piece in row.impressions:
-		piece.set_picked(memory != null and piece.look == memory.look)
-	await _wait_row()
-	await _close_row()
-
-
-func _press_look(piece: Impression) -> void:
-	if piece.look == &"" or row == null:
-		return
-	print("HUB look: ", piece.look)
-	if memory != null:
-		memory.choose_look(piece.look)
-	for other in row.impressions:
-		other.set_picked(other == piece)
-	piece.touched()
-	_play(&"hover_tink", piece.global_position, Sounds.step(1))
-
-
-# --- The ✕ bubble: pausing a game, the finish check (design chat, Nov 18) -------------------------------
-
-## The cauldron pauses play until Stop, a second pinch on the pot, or the menu timeout.
+## The cauldron pauses play until the child pinches ▶ or ✕ (or the cauldron again: the same as ▶).
 func _pause_game() -> void:
 	_game_paused = true
 	App.hold_pause(&"cauldron", true)
-	# Keep the prescribed view during the dots. The other games that offer Looks keep it here.
-	var with_eye := current.id() in BENCH_GAMES or current.id() == &"turn_to_fit"
-	var chosen := await _offer_stop(&"stop", with_eye)
-	if _stop_pick == &"eye":
-		await _show_looks(true)
-		_stop_pick = &""
+	var answer := await _ask_pause()
 	_game_paused = false
 	App.hold_pause(&"cauldron", false)
 	_game_resumed.emit()
-	if chosen:
+	if answer == &"stop":
 		stop_game()
 
 
-## The finish check (the places row's ✕): "All done for today?", then one ✕ over the brew. True = finish.
-func _ask_finish() -> bool:
-	state = &"asking"
-	_stop_tour()
-	await ring.sink(_mouth(), 0.6)
-	await Onion.line(ALL_DONE, self)
-	var yes := await _offer_stop(&"finish")
-	state = &"hub"
-	if not yes:
-		print("HUB finish: not yet")
-		await ring.rise(_mouth())
-	return yes
-
-
-## Raises one ✕ bubble of [param kind] from the brew (with the eye on its left when [param with_eye]: eye · ✕)
-## and waits: true if the ✕ was pinched (it pops), false after STOP_WAIT s, a tap on the cauldron (they sink) or
-## a pinch on the eye ([member _stop_pick] = &"eye"). Runs while the world is paused.
 ## Lights the one pause bubble aimed at or nearest a hand (as the menu's), so the lit one is what a pinch takes.
 func _light_pause(bubbles: Array[Impression]) -> void:
 	var best := 0.0
 	_pause_lit = null
-	if _clock_real - _stop_since < STOP_GUARD:
+	if _clock_real - _paused_at < PAUSE_GUARD:
 		bubbles = []   # still rising: nothing lit yet, so nothing lit ever ignores a pinch
 	for piece in bubbles:
 		var near := 0.0
@@ -1218,127 +1031,94 @@ func _light_pause(bubbles: Array[Impression]) -> void:
 		piece.set_near(best if piece == _pause_lit else 0.0)
 
 
-func _offer_stop(kind: StringName, with_eye := false) -> bool:
-	_stop_chosen = false
-	_stop_pick = &""
-	_cauldron_tapped = false
-	stop_bubble = Impression.make(kind)
-	var bubbles: Array[Impression] = [stop_bubble]
-	if with_eye:
-		eye_bubble = Impression.make(&"eye")
-		bubbles.push_front(eye_bubble)
+## Raises ▶ · ✕ from the brew and waits, as long as it takes: &"resume" or &"stop". Runs while the world is paused.
+func _ask_pause() -> StringName:
+	_pause_answer = &""
+	resume_bubble = Impression.make(&"resume")
+	stop_bubble = Impression.make(&"stop")
+	var bubbles: Array[Impression] = [resume_bubble, stop_bubble]
 	for piece in bubbles:
-		if cauldron_menu.in_game:
-			piece.target_layer = Pointer.SIDE_MENU_LAYER
+		piece.target_layer = Pointer.SIDE_MENU_LAYER
 		piece.add_bubble()
 		add_child(piece)
-	var mouth := _menu_mouth()
+	var mouth := cauldron_menu.mouth_position()
 	var eye := App.head().global_position
-	var top := _menu_spot() + Vector3.DOWN * 0.06
+	var top := ImpressionRing.spot(mouth, eye)   # over the cauldron the child just pinched, like the menu
 	var toward := Vector3(eye.x - top.x, 0.0, eye.z - top.z).normalized()
 	var right := Vector3.UP.cross(toward).normalized()   # the child's right
-	var size := STOP_SCALE
-	var spots: Array[Vector3] = []
-	for i in bubbles.size():
-		spots.append(top + right * (i - (bubbles.size() - 1) * 0.5) * 0.15)
-	var rise := create_tween()
-	rise.tween_method(func(k: float) -> void:
+	var spots: Array[Vector3] = [top - right * PAUSE_GAP * 0.5, top + right * PAUSE_GAP * 0.5]
+	var move := func(k: float) -> void:   # 0 in the brew, 1 in place
 		for i in bubbles.size():
-			var piece := bubbles[i]
-			piece.scale = Vector3.ONE * size * lerpf(0.2, 1.0, k)
-			piece.global_position = mouth.lerp(spots[i], k) - Vector3.UP * Impression.MIDDLE.y * size * lerpf(0.2, 1.0, k)
-			piece.look_at(piece.global_position + toward, Vector3.UP, true)
-			piece.scale = Vector3.ONE * size * lerpf(0.2, 1.0, k), 0.0, 1.0, 0.4).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+			var size := PAUSE_SCALE * lerpf(0.2, 1.0, k)
+			var at := mouth.lerp(spots[i], k) - Vector3.UP * Impression.MIDDLE.y * size
+			bubbles[i].look_at_from_position(at, at + toward, Vector3.UP, true)
+			bubbles[i].scale = Vector3.ONE * size
+	create_tween().tween_method(move, 0.0, 1.0, 0.4).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	_play(&"brew_rise", mouth)
-	_stop_since = _clock_real
+	_paused_at = _clock_real
 	var labelled := {}
-	while _clock_real - _stop_since < STOP_WAIT:
+	while _pause_answer == &"":
 		await get_tree().process_frame
-		if _stop_chosen or _stop_pick != &"" or _cauldron_tapped or _asked_for != null:
-			break
 		_light_pause(bubbles)
 		for piece in bubbles:
-			if not labelled.get(piece, false) and _hand_near(piece.target.global_position, 0.12):
+			if not labelled.get(piece, false) and _hand_near(piece.target, 0.12):
 				labelled[piece] = _label(piece.label(), true)
 	_pause_lit = null
-	var chosen := _stop_chosen
-	var popped: Impression = stop_bubble if chosen else (eye_bubble if _stop_pick == &"eye" else null)
-	if chosen:
-		_stop_pick = &"stop"
-	if popped != null:
-		popped.touched()
-		popped.pop()
-	var starts: Array[Vector3] = []
-	for piece in bubbles:
-		starts.append(piece.global_position)
+	var popped := stop_bubble if _pause_answer == &"stop" else resume_bubble
+	popped.touched()
+	popped.pop()
 	_play(&"brew_sink", mouth)
 	var sink := create_tween()
-	sink.tween_method(func(k: float) -> void:
-		for i in bubbles.size():
-			if bubbles[i] != popped and is_instance_valid(bubbles[i]):
-				bubbles[i].global_position = starts[i].lerp(mouth, k)
-				bubbles[i].scale = Vector3.ONE * size * lerpf(1.0, 0.2, k), 0.0, 1.0, 0.4).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	sink.tween_method(move, 1.0, 0.0, 0.4).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
 	await sink.finished
-	_drop_stop_bubble()
-	_cauldron_tapped = false
-	_stop_chosen = false
-	return chosen
-
-
-func _drop_stop_bubble() -> void:
-	for piece in [stop_bubble, eye_bubble]:
-		if piece != null and is_instance_valid(piece):
-			piece.hide()
-			piece.queue_free()
+	for piece in bubbles:
+		piece.queue_free()
 	stop_bubble = null
-	eye_bubble = null
+	resume_bubble = null
+	return _pause_answer
 
 
-func _hand_near(at: Vector3, within: float) -> bool:
-	if App.rig == null:
-		return false
+func _hand_near(target: Target, within: float) -> bool:
 	for side: StringName in [&"left", &"right"]:
 		var pointer := App.rig.pointer(side)
-		if pointer != null and (pointer.global_position.distance_to(at) < within or (stop_bubble != null and pointer.aimed == stop_bubble.target)):
+		if pointer.aimed == target or pointer.global_position.distance_to(target.global_position) < within:
 			return true
 	return false
 
 
-# --- The controls tour (the ? bubble; design chat, Nov 18) -------------------------------------------------
+# --- Help in the hub (design chat, Nov 18) ------------------------------------------------------------------
 
-## Four steps, one control at a time: the thing shown stays bright while the rest of the menu dims to half, the
-## teaching hand shows the action, Onion says the line; ~5 s each, on by itself. Any real action stops it.
+## A raised hand or a pinch on Onion: what the hands can do here, one thing at a time. The thing shown stays bright
+## while the rest dims a little, the teaching hand shows the action, Onion says the line; ~5 s each, on by itself.
+## Any real action stops it.
 func _tour() -> void:
-	if _touring or state != &"hub":
+	if _touring or _welcoming or state != &"hub" or _picked != &"" or _opening or get_tree().paused:
 		return
 	_touring = true
 	_tour_id += 1
 	var mine := _tour_id
-	print("HUB tour starts")
+	print("HUB help starts")
+	var steps: Array[StringName] = [&"cauldron"]
+	if ring.opened:
+		steps.assign([&"game", &"house", &"gear"] if ring.door != null else [&"game", &"gear"])
 	var gear := workshop.gear_node() if workshop != null else null
 	await Onion.line(TOUR_OPENING, self)
 	if mine != _tour_id or state != &"hub":
 		return
 	await get_tree().create_timer(BREATH, false).timeout
-	for step in TOUR_LINES.size():
+	for step in steps:
 		if mine != _tour_id or state != &"hub":
 			break
-		var shown: Impression = null
-		match step:
-			1: shown = ring.leader()
-			2: shown = ring.door
-			3: shown = ring.place_of(&"finish")
+		var shown: Impression = {&"game": ring.leader(), &"house": ring.door}.get(step)
 		for piece in ring._all():
 			piece.set_dim(0.0 if piece == shown else TOUR_DIM)
 		_play(&"hover_tink", _mouth(), Sounds.step(-1))
-		match step:
-			0: _demo.tap(_rim())
-			1, 2:
-				if shown != null:
-					_demo.aim_pinch(shown.target)
-			3:
-				if gear != null:
-					_demo.pinch_lift(gear)
+		if step == &"cauldron":
+			_demo.tap(_rim())
+		elif shown != null:
+			_demo.aim_pinch(shown.target)
+		elif gear != null:
+			_demo.pinch_lift(gear)
 		var began := _clock
 		Onion.line(TOUR_LINES[step], self)
 		while _clock - began < TOUR_STEP and mine == _tour_id:
@@ -1352,7 +1132,7 @@ func _tour() -> void:
 func _stop_tour() -> void:
 	if _touring:
 		_tour_id += 1
-		print("HUB tour stopped")
+		print("HUB help stopped")
 		_end_tour()
 
 
@@ -1364,13 +1144,6 @@ func _end_tour() -> void:
 
 
 # --- Helpers -------------------------------------------------------------------------------------------
-
-func _impression_of(activity: Summonable) -> Impression:
-	for impression in ring.impressions:
-		if is_instance_valid(impression) and impression.kind == activity.id():
-			return impression
-	return null
-
 
 func _activity(id: StringName) -> Summonable:
 	for a in activities:
@@ -1403,20 +1176,10 @@ func _mouth() -> Vector3:
 	return App.reality.in_front(0.6, 0.4).origin
 
 
-func _menu_mouth() -> Vector3:
-	return cauldron_menu.mouth_position() if cauldron_menu.in_game else _mouth()
-
-
-func _menu_spot() -> Vector3:
-	if cauldron_menu.in_game:
-		return App.reality.in_front(0.45, -0.14).origin
-	return ImpressionRing.spot(_mouth(), App.reality.placement_frame().origin)
-
-
-## Where Onion waits in the hub: beside the cauldron, lifted (the layout's reveal spot).
+## Where Onion waits in the hub: beside the cauldron (the layout's reveal spot), high enough to look over the bubbles.
 func _onion_spot() -> Vector3:
 	if workshop != null and workshop.layout != null:
-		return workshop.layout.onion_reveal
+		return workshop.layout.onion_reveal + Vector3.UP * ONION_OVER
 	return workshop.onion_position() if workshop != null else Vector3.ZERO
 
 

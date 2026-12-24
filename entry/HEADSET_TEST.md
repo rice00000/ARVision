@@ -338,6 +338,15 @@ Notes:
 
 ---
 
+## 11. The workshop menu and Hidden Shapes
+
+- [ ] The three bubbles are in easy reach and read clearly against a real wall.
+- [ ] One pinch on the big one starts the game. Nothing else has to be chosen.
+- [ ] Pause: ▶ and ✕ rise over the cauldron in view, and wait.
+- [ ] Hidden Shapes: the whole board and its card are in view and in reach; the table does not cut into it.
+- [ ] A small wave moves one shape. Reaching to pinch does not set off a wave by itself.
+- [ ] Subtitles stay off the card.
+
 ## At the end
 
 - [ ] Total time seated: ______ min. Any neck strain from looking down? yes / no

@@ -139,6 +139,19 @@ class Actor:
         self.wait(0.15)
         self.move_hand(side, ready, at=point)
 
+    def pinch(self, side, point):
+        """Reaches to `point`, pinches there, and pulls back."""
+        ready = self.body.ready(side)
+        along = unit(sub(point, ready))
+        hand = sub(point, mul(along, TIP_REACH))
+        self.body.path(side, ready, hand)
+        self.face(point)
+        self.body.check_view(self.observe()["head"], point)
+        self.move_hand(side, ready, at=point)
+        self.move_hand(side, hand, at=add(point, along))
+        self.sim.click(side, "trigger_click")
+        self.move_hand(side, ready, at=point)
+
     def carry(self, side, point, radius, to, release_delay):
         """Tidy up: comes down onto the thing at `point` from above (passing over the others), so it
         pinches it, takes it to `to` (where it stands in its cubby), then lets go."""

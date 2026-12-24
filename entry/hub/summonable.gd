@@ -73,14 +73,21 @@ func done_levels() -> Array[TaskLevel]:
 		return App.main != null and App.main.progress.is_done(task(), l))
 
 
-## The level to play next ([method TaskProgress.next]: not finished, or not yet climbed to 70 % of its range),
-## else the last.
+## The level to play next ([method TaskProgress.next]: not finished, or not yet climbed to 70 % of its range), else
+## the one with the fewest rounds played, the hardest first.
 func recommended() -> TaskLevel:
 	var list := levels()
 	if list.is_empty():
 		return null
 	var next := App.main.progress.next(task(), list) if App.main != null else list[0]
-	return next if next != null else list.back()
+	if next != null:
+		return next
+	var least: TaskLevel = list.back()
+	list.reverse()
+	for each in list:
+		if each.ladder() and Ladders.rounds(each.ladder()) < Ladders.rounds(least.ladder()):
+			least = each
+	return least
 
 
 ## What the next go plays (and forgets the hub's pick).

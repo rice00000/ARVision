@@ -2,24 +2,15 @@ class_name HubMemory
 extends Node
 ## What the workshop hub remembers per child (saved with their progress, key "hub"; design chat, Nov 18,
 ## `claude/DESIGN_STONES_AND_LEVELS.md`): which games they have played (so the next game opens one at a time,
-## across visits), which one-time lines Onion has said, and the visual look they picked through the eye.
-##
-## The look is the child's own filter ([code]Vision.view[/code], the one staff edit on the Vision page): picking
-## one sets it, so it is the base view from then on. [member look] only says which picture wears the ring.
+## across visits) and which one-time lines Onion has said.
 
-## Megan, Nov 18: Wei's other filters are looks the child can turn on too (Greyscale, Dim room, Spotlight).
-## Spotlight lights only round a game's focus, so it's offered in a game's pause bubble only (GAME_ONLY); in the
-## hub the room shows Normal while it's the chosen look ([method room_view]).
-const LOOKS: Array[StringName] = [&"normal", &"high_contrast", &"edges", &"black_white", &"greyscale", &"dim", &"spotlight"]
-const GAME_ONLY: Array[StringName] = [&"spotlight"]
+const NORMAL := preload("res://content/views/normal.tres")
 
 var save_key := "hub"
-## Game ids played at least once (finished or left).
+## Game ids played at least once (finished or left), the longest ago first.
 var played: Array[StringName] = []
 ## One-time lines already said (&"stones", &"more").
 var said: Array[StringName] = []
-## The child's look (one of LOOKS).
-var look := &"normal"
 
 
 ## The one memory, under the app's main node (made on first use).
@@ -36,7 +27,7 @@ static func get_or_make() -> HubMemory:
 
 func save_state() -> Dictionary:
 	return {played = played.map(func(id: StringName) -> String: return String(id)),
-			said = said.map(func(id: StringName) -> String: return String(id)), look = String(look)}
+			said = said.map(func(id: StringName) -> String: return String(id))}
 
 
 func load_state(data: Dictionary) -> void:
@@ -46,15 +37,12 @@ func load_state(data: Dictionary) -> void:
 	said.clear()
 	for id: Variant in data.get("said", []):
 		said.append(StringName(str(id)))
-	look = StringName(str(data.get("look", "normal")))
-	if look not in LOOKS:
-		look = &"normal"
 
 
 func mark_played(id: StringName) -> void:
-	if id not in played:
-		played.append(id)
-		Save.request()
+	played.erase(id)
+	played.append(id)
+	Save.request()
 
 
 ## True the first time (and remembers it).
@@ -66,22 +54,6 @@ func first_time(line: StringName) -> bool:
 	return true
 
 
-## The child picked [param id]: it shows in the real room now and from the start of every later visit.
-func choose_look(id: StringName) -> void:
-	if id not in LOOKS:
-		return
-	look = id
-	Vision.set_view(view_of(id))
-	if App.reality != null:
-		App.reality.apply_view(Vision.view)
-	Events.report(&"view_chosen", {look = String(id), title = view_of(id).title})
-	Save.request()
-
-
-## What the room shows in the hub (no game): the child's look, but Normal for a game-only look.
+## What the room shows in the hub (no game): the child's own filter, but Normal for one that lights only a game's focus.
 func room_view() -> View:
-	return view_of(&"normal") if look in GAME_ONLY else Vision.view
-
-
-static func view_of(id: StringName) -> View:
-	return load("res://content/views/%s.tres" % id) as View
+	return Vision.view if Vision.view.focus_radius == 0.0 else NORMAL

@@ -1,5 +1,5 @@
 extends Node
-## Pictures of the hub's stones, levels and the eye (design chat, Nov 18, DESIGN_STONES_AND_LEVELS), to
+## Pictures of the hub's stones, pause and house (design chat, Nov 18, DESIGN_STONES_AND_LEVELS), to
 ## build/hub_stones/:
 ##   xvfb-run -a -s "-screen 0 1280x800x24" godot --rendering-driver opengl3 --xr-mode off --path . \
 ##       res://tools/stones_shots.tscn -- --profile=test_capture --mode=play
@@ -13,6 +13,7 @@ var _hub: WorkshopController
 func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute(_out)
 	get_window().size = Vector2i(1280, 800)
+	Engine.max_fps = 60   # the waits below count frames
 	Profile.wipe()
 	var app: Node3D = load("res://main.tscn").instantiate()
 	app.autostart = false
@@ -47,17 +48,20 @@ func _ready() -> void:
 	await _until(func() -> bool: return hub.ring.opened and not hub.ring.turning)
 	await _pause(0.8)
 	_press(hub, &"shelf")
-	await _until(func() -> bool: return hub.row != null and hub.row.opened, 900)
-	await _pause(0.5)
-	await _shot("level_row", "The shelf's own row (Size Match done before): the next level, Shadow Match, big in the middle; Size Match beside it")
-	Events.selected.emit(&"right", hub.row.leader().target, Vector3.ZERO, Vector3.FORWARD)
 	await _until(func() -> bool: return hub.state == &"game" and App.session.running and App.session.trial != null)
 	await _pause(2.0)
 	Events.selected.emit(&"right", hub.cauldron_menu.target, Vector3.ZERO, Vector3.FORWARD)
-	await _until(func() -> bool: return hub.eye_bubble != null)
+	await _until(func() -> bool: return hub.stop_bubble != null)
 	await _pause(0.6)
-	await _shot("pause_eye_x", "Shelf paused: eye · ✕ over the brew")
-	await _pause(6.5)
+	await _shot("pause", "Shelf paused: ▶ · ✕ over the brew")
+	var pause_cam := App.rig.head as Camera3D
+	var pause_was := pause_cam.global_transform
+	pause_cam.look_at(hub.cauldron_menu.global_position + Vector3.UP * 0.15)
+	await _pause(0.3)
+	await _shot("pause_looked_at", "Shelf paused, looking at the cauldron")
+	pause_cam.global_transform = pause_was
+	Events.selected.emit(&"right", hub.resume_bubble.target, Vector3.ZERO, Vector3.FORWARD)
+	await _until(func() -> bool: return not get_tree().paused)
 	await _finish_rounds()
 	await _until(func() -> bool: return hub.state == &"hub" and hub.badge != null and hub.badge.flying(), 1800)
 	_look(-0.7)
@@ -71,7 +75,7 @@ func _ready() -> void:
 	cam.look_at(hub.ring.global_position + Vector3.DOWN * 0.08)
 	cam.fov = 70.0
 	await _pause(0.2)
-	await _shot("menu_looked_at", "Looking straight at the menu (as a child does): the places row curves round the child, all one size")
+	await _shot("menu_looked_at", "Looking straight at the menu (as a child does): three games at most, the house below")
 	cam.global_transform = was
 	cam.fov = 25.0
 	cam.look_at(hub.badge.global_position)
@@ -81,16 +85,6 @@ func _ready() -> void:
 	await _until(func() -> bool: return _line == WorkshopController.STONES_SPEND, 900)
 	await _pause(2.5)
 	_look(-0.6)
-	Events.selected.emit(&"right", hub.ring.place_of(&"eye").target, Vector3.ZERO, Vector3.FORWARD)
-	await _until(func() -> bool: return hub.row != null and hub.row.opened, 900)
-	await _pause(0.5)
-	await _shot("looks_row", "The eye: four looks, the current one ringed")
-	Events.selected.emit(&"right", hub.row.impressions[2].target, Vector3.ZERO, Vector3.FORWARD)
-	await _pause(0.6)
-	await _shot("looks_edges", "Edges picked: the real room changes (sim), the ring moves")
-	Events.selected.emit(&"right", hub.cauldron_menu.target, Vector3.ZERO, Vector3.FORWARD)
-	await _until(func() -> bool: return hub.row == null and hub.ring.opened, 900)
-	await _pause(0.5)
 	Events.selected.emit(&"right", hub.ring.door.target, Vector3.ZERO, Vector3.FORWARD)
 	var home := App.module(&"Home")
 	await _until(func() -> bool: return home.is_open, 900)

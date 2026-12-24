@@ -14,6 +14,7 @@ var _visit: MotionVisit
 func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute(_out)
 	get_window().size = Vector2i(1280, 800)
+	Engine.max_fps = 60   # the waits below count frames
 	Profile.wipe()
 	var app: Node3D = load("res://main.tscn").instantiate()
 	app.autostart = false
@@ -38,7 +39,7 @@ func _ready() -> void:
 	await _shot("s7_hub_closed", "Scene 7: the first visit: the menu closed: the ☰ over the brew, the cauldron glowing softly")
 	await _until(func() -> bool: return hub.ring.opened and not hub.ring.turning)
 	await _pause(1.5)
-	await _shot("s7_bubbles_first", "Scene 7: Everyday Objects in front, Find Objects and the dots locked")
+	await _shot("s7_bubbles_first", "Scene 7: Everyday Objects, the only game yet")
 	_press(hub, &"real_life")
 	await _pause(0.12)
 	await _shot("s7_chosen_pop", "Scene 7: Everyday Objects chosen")
@@ -57,18 +58,17 @@ func _ready() -> void:
 	await _finish_rounds()
 	await _until(func() -> bool: return hub.state == &"hub" and not hub.ring.turning and hub.ring.door != null, 1800)
 	await _pause(1.5)
-	await _shot("s8_back_dots_and_door", "Scene 8→7: back at the hub: the dots opened, the Virtual Workshop house below")
+	await _shot("s8_back_dots_and_door", "Scene 8→7: back at the hub: the dots opened between the two games played, the Virtual Workshop house below")
 	_look(-0.75)
 	await _pause(0.3)
 	await _shot("s7_bubbles_lower", "Scene 7: looking a little lower: the arc and the door")
+	var cam := App.rig.head as Camera3D
+	var was := cam.global_transform
+	cam.look_at(hub.ring.global_position + Vector3.DOWN * 0.05)
+	await _pause(0.3)
+	await _shot("s7_menu_looked_at", "Scene 7: looking straight at the menu, as a child does")
+	cam.global_transform = was
 	_look(-0.6)
-	hub.ring.set_process(false)   # the desktop hand stays near the menu: show the rest as it looks after ~20 s
-	hub.ring.call(&"_rest_to", 1.0, ImpressionRing.REST_SECONDS)
-	await _pause(ImpressionRing.REST_SECONDS + 0.3)
-	await _shot("s7_bubbles_resting", "Scene 7: ~20 s with no hand near: the bubbles rest (70 %, in place)")
-	hub.ring.call(&"_rest_to", 0.0, ImpressionRing.WAKE_SECONDS)
-	await _pause(ImpressionRing.WAKE_SECONDS + 0.2)
-	hub.ring.set_process(true)
 	_press(hub, &"dots")
 	await _until(func() -> bool:
 		_visit = App.main.get_node_or_null(^"FirstVisit/Visit/Motion") as MotionVisit

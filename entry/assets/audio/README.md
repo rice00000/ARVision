@@ -19,8 +19,7 @@ Built by `tools/sound/design.py` (`opening`) from the team's SFX library, Novemb
 ## The hub (Nov 18)
 Built by `design.py hub`, in C major. `hover_tink` = glass pluck, pitched up the pentatonic bubble by bubble
 (`Sounds.step`). `bubble_pop` = a small bubble burst (aXLsound UI) with a pop and glint. `chosen_chime` = a rolled
-celesta C-E-G with wind bells. `locked_bonk` = a chest lock jiggling, muffled, on a low wooden D (never a buzzer);
-`lock_click` = one chest-lock click (Cinetools Treasure Chest); `unlock` = C-G-C plucks, harp, glitter. `brew_rise` = a bloop
+celesta C-E-G with wind bells. `unlock` (a new game) = C-G-C plucks, harp, glitter. `brew_rise` = a bloop
 leaving the brew, air, a quick C-E-G (front-loaded, like the rise's ease-out); `brew_sink` = air drawn in, G-E-C
 falling, a low gulp at 0.42 s (`Sounds.BREW_LAND`) that `ImpressionRing.sink` lands on the bubbles meeting the brew. `stone_clink` = a gem clink and G6. `gear_lift` = a book
 pick-up and a tiny gear tick. `impression_<kind>` = each bubble's own two-note pluck motif over a hint of its game

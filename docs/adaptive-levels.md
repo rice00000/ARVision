@@ -29,6 +29,7 @@ On the [staff page](staff-page.md): **Easier** / **Harder** (one step) and **Sta
 |---|---|
 | matching | Shadow Match 1 big thing → 5 · Size Match 2 big → 5 · Color Match 2 big → 6 · Similar Shadows 2 big look-alikes → 6 things · Clutter Search 2 big things, 1 scrap → 4 things, 12 scraps · Ready to Study 2 → 5 · Bookshelf Match 1 → 5 · Make a Sandwich 1 → 3 fillings |
 | odd colour | Odd Color opposite → near colors · Odd Color 2 → almost the same · Odd Color Adaptive, endless |
+| wholes | Hidden Shapes 2 shapes, big sway → 5 shapes, tiny sway |
 | flow | Steady Flow 100% big dots → 50% · Mixed Flow 70% → 15% |
 | catching | Butterfly Circle 3 slow → 8 fast · Both Ways 4 → 12 · Butterfly Swarm 100% → 55% · Busy Swarm 70% → 20% |
 

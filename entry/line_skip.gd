@@ -2,7 +2,8 @@ class_name LineSkip
 extends Node
 ## A deliberate press on Onion cuts the line it is speaking short, so a child can move things along
 ## instead of waiting through every line (the Voice module reports a cut-off line as
-## line_finished(text, false), and the stories' say() move on at once).
+## line_finished(text, false), and the stories' say() move on at once). With Onion quiet, a pinch on it asks for
+## help, like a raised hand.
 ##
 ## What counts as a press on Onion: a pinch whose ray, or a fingertip going in, lands within [constant RADIUS]
 ## of Onion's middle, AND that lands on nothing else: a press on a Target (the cauldron, a button), on the
@@ -91,13 +92,17 @@ func _on_selected(_side: StringName, target: Target, origin: Vector3, direction:
 	var off := to_onion.cross(line).length()
 	if off > RADIUS:
 		return
-	_press(off / RADIUS, rival_line.call(origin, line) if rival_line.is_valid() else INF)
+	var quiet: bool = App.module(&"Voice").speaking() == ""
+	if _press(off / RADIUS, rival_line.call(origin, line) if rival_line.is_valid() else INF) and quiet:
+		Events.help_requested.emit()
 
 
-func _press(onion_ratio: float, rival_ratio: float) -> void:
+## True when the press was meant for Onion.
+func _press(onion_ratio: float, rival_ratio: float) -> bool:
 	if rival_ratio <= onion_ratio or _now() - _took_at < TOOK_WINDOW:
-		return
+		return false
 	skip()
+	return true
 
 
 ## The middle of the Onion in view (the opening's, the workshop's or the room intro's), or INF.

@@ -19,7 +19,7 @@ Put the headset on and hold still: the opening starts by itself, with no setup a
 
 In standalone games, point and pinch **Menu**. **Close** (×) resumes the same round; **Stop this game** (any level) goes back to the levels. Dots at the upper right show a level's rounds (gold done, ringed now); the guide says "Last one!" before the last. In games where help only comes when asked, a child who has not tried for 8 s is told once to raise a hand. **Games** offers Find the object and Global motion. **My room** opens the room to arrange it; its **Shop** sells furniture, pets and rooms. Completed levels and replays earn magic stones. [Home and rewards](docs/home.md).
 
-In workshop games, pinch the cauldron and let go in place to pause. Drag it to move it along the tabletop plane. Pinch × to leave a paused game.
+In workshop games, pinch the cauldron and let go in place to pause. Drag it to move it along the tabletop plane. Pinch ▶ to go on or × to leave. See [workshop](docs/workshop.md).
 
 Run a fixed session with `--plan=res://content/sessions/tech_demo.tres` or `demo.tres`.
 

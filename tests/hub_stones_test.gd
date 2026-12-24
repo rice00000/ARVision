@@ -1,6 +1,5 @@
 extends TestCase
-## The hub's stones, games and levels, and the eye (design chat, Nov 18, `claude/DESIGN_STONES_AND_LEVELS.md`
-## and the 9:54 update of `claude/DESIGN_EXIT_AND_HELP.md`).
+## The hub's stones, games and levels (design chat, Nov 18, `claude/DESIGN_STONES_AND_LEVELS.md`).
 
 const SHELF := preload("res://content/tasks/tidy_shelf.tres")
 
@@ -25,7 +24,7 @@ func _to_hub(prep := Callable(), first := &"", check_ins := false) -> WorkshopCo
 	return app.find_child("WorkshopController", true, false) as WorkshopController
 
 
-## Games played on earlier visits.
+## Games played on earlier visits, the longest ago first.
 func _played(ids: Array[StringName]) -> void:
 	var memory := HubMemory.get_or_make()
 	for id in ids:
@@ -52,8 +51,8 @@ func _pinch(target: Target) -> void:
 
 
 func _piece(hub: WorkshopController, kind: StringName) -> Impression:
-	for piece in hub.ring.impressions + hub.ring.places:
-		if is_instance_valid(piece) and piece.kind == kind:
+	for piece in hub.ring.impressions:
+		if piece.kind == kind:
 			return piece
 	return null
 
@@ -73,8 +72,8 @@ func test_the_dots_with_nothing_right_still_earn_three_stones_and_no_trophy() ->
 	var hub := await _to_hub(func() -> void: _played([&"shelf", &"real_life"]))
 	expect(await _open(hub), "the menu opens")
 	var dots := _piece(hub, &"dots")
-	expect(dots != null and not dots.sealed, "the dots are open (the shelf was played on an earlier visit)")
-	expect(hub.ring.door != null and hub.badge != null, "a later visit: the places row and the badge from the start")
+	expect(dots != null, "the dots are open (the shelf was played on an earlier visit)")
+	expect(hub.ring.door != null and hub.badge != null, "a later visit: the house and the badge from the start")
 	_pinch(dots.target)
 	expect(await until(func() -> bool: return hub.state == &"game" and App.session.running, 60.0), "the dots play")
 	Engine.time_scale = 4.0
@@ -95,68 +94,32 @@ func test_leaving_a_game_by_the_x_earns_one_stone_and_never_marks_it_done() -> v
 	expect(await until(func() -> bool: return hub.state == &"game" and App.session.trial != null, 30.0), "the desk plays")
 	_pinch(hub.cauldron_menu.target)
 	expect(await until(func() -> bool: return hub.stop_bubble != null, 5.0), "paused: the ✕ rises")
-	expect(hub.eye_bubble != null, "the eye stays available during the desk game")
 	await wait(0.7)
 	_pinch(hub.stop_bubble.target)
 	expect(await until(func() -> bool: return hub.state == &"hub", 40.0), "back at the hub")
 	expect_eq(_stones(), 1, "one stone for trying")
 	expect(not App.main.progress.is_done(SHELF, SHELF.level_by_id(&"outline")), "Ready to Study is not marked done")
-	expect(not _piece(hub, &"shelf").sealed and _piece(hub, &"dots").sealed, "trying the desk opens Find Objects only")
-
-
-func test_the_dots_pause_bubble_has_no_eye() -> void:
-	var hub := await _to_hub(func() -> void: _played([&"shelf", &"real_life"]))
-	expect(await _open(hub), "the menu opens")
-	_pinch(_piece(hub, &"dots").target)
-	expect(await until(func() -> bool: return hub.state == &"game" and App.session.running and App.session.trial != null, 60.0), "the dots play")
-	_pinch(hub.cauldron_menu.target)
-	expect(await until(func() -> bool: return hub.stop_bubble != null, 5.0), "paused: the ✕ rises")
-	expect(hub.eye_bubble == null, "the ✕ alone: the dots' dim must stay the same every round")
-	expect(is_equal_approx(App.reality.view.dim, MotionVisit.DIM.dim), "the room stays dimmed")
-	await wait(0.6)
-	_pinch(hub.cauldron_menu.target)   # carry on (never leave the world paused)
-	expect(await until(func() -> bool: return not app.get_tree().paused, 5.0), "a second tap: it carries on")
+	expect(_piece(hub, &"shelf") != null and _piece(hub, &"dots") == null, "trying the desk opens Find Objects only")
 
 
 func test_returning_after_the_desk_offers_shadow_match_in_one_press() -> void:
 	var hub := await _to_hub(func() -> void: _played([&"real_life"]))
 	expect(await _open(hub), "the menu opens")
-	expect(hub.ring.front() == _piece(hub, &"shelf"), "Find Objects is centered on a later visit")
+	expect(hub.ring.leader() == _piece(hub, &"shelf"), "Find Objects is centered on a later visit")
 	_pinch(_piece(hub, &"shelf").target)
 	expect(await until(func() -> bool: return hub.state == &"game" and hub.current.played_level != null, 20.0), "one press: the game starts")
-	expect(hub.row == null, "no level row")
 	expect_eq(hub.current.played_level.id, &"shadow", "Shadow Match, the first")
 
 
-func test_with_levels_done_a_press_opens_the_games_own_row_and_nothing_starts_by_itself() -> void:
+func test_with_levels_done_one_press_plays_the_next_level() -> void:
 	var hub := await _to_hub(func() -> void:
 		_played([&"shelf", &"real_life"])
 		_done([&"shadow", &"size"]))
 	expect_eq(_piece(hub, &"shelf").rows, 3, "the shelf has 3 rows (2 levels done)")
 	expect(await _open(hub), "the menu opens")
 	_pinch(_piece(hub, &"shelf").target)
-	expect(await until(func() -> bool: return hub.row != null and hub.row.opened, 10.0), "the shelf's own row rises")
-	expect(not hub.ring.visible, "the games and the places sank")
-	var titles := hub.row.impressions.map(func(p: Impression) -> String: return p.title)
-	expect_eq(titles, ["Shadow Match", "Size Match", "Clutter Search"], "the finished levels and the next one, in order")
-	expect_eq(hub.row.centre, 2, "the next one (Clutter Search) sits straight ahead")
-	expect(hub.row.leader().level.id == &"clutter", "and waits glowing")
-	var big := hub.row.impressions[2].scale.x
-	expect(big > hub.row.impressions[1].scale.x, "the biggest")
-	expect(hub.row.impressions[1].scale.x >= big * 0.6, "the others at least 60 %")
-	await wait(2.0)
-	expect(hub.state == &"hub" and App.session.trial == null, "nothing starts by itself")
-	_pinch(hub.cauldron_menu.target)
-	expect(await until(func() -> bool: return hub.row == null and hub.ring.opened, 10.0), "a tap on the cauldron: back to the menu")
-	_pinch(_piece(hub, &"shelf").target)
-	expect(await until(func() -> bool: return hub.row != null and hub.row.opened, 10.0), "the row again")
-	await wait(WorkshopController.ROW_WAIT + 1.5)
-	expect(hub.row == null and hub.ring.opened and hub.state == &"hub", "8 s with no press: back to the menu, nothing started")
-	_pinch(_piece(hub, &"shelf").target)
-	expect(await until(func() -> bool: return hub.row != null and hub.row.opened, 10.0), "the row again")
-	_pinch(hub.row.impressions[1].target)
-	expect(await until(func() -> bool: return hub.state == &"game" and hub.current.played_level != null, 20.0), "a finished level, pressed")
-	expect_eq(hub.current.played_level.id, &"size", "plays again: Size Match")
+	expect(await until(func() -> bool: return hub.state == &"game" and hub.current.played_level != null, 20.0), "one press: the game starts")
+	expect_eq(hub.current.played_level.id, &"clutter", "with the next level, Clutter Search")
 
 
 func test_the_next_level_is_saved_per_child() -> void:
@@ -168,7 +131,10 @@ func test_the_next_level_is_saved_per_child() -> void:
 	Save.reload()
 	expect_eq(shelf.recommended().id, &"clutter", "after a reload of the save, still Clutter Search")
 	_done([&"shadow", &"size", &"clutter", &"color", &"similar_shadows"])
-	expect_eq(shelf.recommended().id, &"similar_shadows", "all done: the last one")
+	expect_eq(shelf.recommended().id, &"similar_shadows", "all done: the hardest one")
+	for i in 2:
+		Ladders.climb(SHELF.level_by_id(&"similar_shadows").ladder(), &"correct")
+	expect_eq(shelf.recommended().id, &"color", "and then the one played least")
 
 
 func test_the_shelf_grows_a_row_per_level_up_to_four() -> void:
@@ -179,70 +145,19 @@ func test_the_shelf_grows_a_row_per_level_up_to_four() -> void:
 		piece.free()
 
 
-func test_the_eye_shows_the_looks_and_a_pinch_changes_the_real_room_and_is_saved() -> void:
-	var reported := record(Events.reported)
-	var hub := await _to_hub(func() -> void: _played([&"shelf", &"real_life"]))
-	expect(await _open(hub), "the menu opens")
-	var row := hub.ring.places.map(func(p: Impression) -> StringName: return p.kind)
-	expect_eq(row, [&"help", &"eye", &"house", &"finish"], "? · eye · house · ✕")
-	var eye_at := App.head().global_position
-	var gaps := hub.ring.places.map(func(p: Impression) -> float: return p.bubble.global_position.distance_to(eye_at))
-	expect(gaps.max() - gaps.min() < 0.04, "the row curves: every place about the same distance from the eyes (%s)" % [gaps.map(func(g: float) -> String: return "%.2f" % g)])
-	_pinch(hub.ring.place_of(&"eye").target)
-	expect(await until(func() -> bool: return hub.row != null and hub.row_kind == &"looks" and hub.row.opened, 10.0), "the looks rise")
-	var looks := hub.row.impressions.map(func(p: Impression) -> StringName: return p.look)
-	# Megan, Nov 18: Wei's Greyscale and Dim room too; Spotlight only in a game's pause bubble.
-	expect_eq(looks, [&"normal", &"high_contrast", &"edges", &"black_white", &"greyscale", &"dim"], "the hub's six looks, no Spotlight")
-	expect(hub.row.impressions[0].is_picked(), "the current look (Normal) is ringed")
-	var edges: Impression = hub.row.impressions[2]
-	_pinch(edges.target)
-	await frames(3)
-	expect_eq(App.reality.view.title, "Edges", "the real room changes at once")
-	expect(edges.is_picked() and not hub.row.impressions[0].is_picked(), "the ring moves to it")
-	expect(hub.row != null, "the looks stay up to try another")
-	expect(reported.any(func(r: Array) -> bool: return r[0] == &"view_chosen" and r[1].get("look", "") == "edges"), "view_chosen is logged")
-	_pinch(hub.cauldron_menu.target)
-	expect(await until(func() -> bool: return hub.row == null and hub.ring.opened, 10.0), "a tap on the cauldron: the menu comes back")
-	expect_eq(App.reality.view.title, "Edges", "the last look stays")
-	expect_eq(App.session.base_view.title, "Edges", "it is the base view from now on")
-	Save.write()
-	HubMemory.get_or_make().look = &"normal"
-	Save.reload()
-	expect_eq(HubMemory.get_or_make().look, &"edges", "saved with the child's progress")
-
-
-func test_the_dots_use_their_own_dim_and_the_childs_look_comes_back_after() -> void:
+func test_the_dots_use_their_own_dim_and_the_childs_filter_comes_back_after() -> void:
 	var hub := await _to_hub(func() -> void:
 		_played([&"shelf", &"real_life"])
-		HubMemory.get_or_make().choose_look(&"high_contrast"))
+		Vision.set_view(preload("res://content/views/high_contrast.tres")))
 	expect(await _open(hub), "the menu opens")
-	expect_eq(App.session.base_view.title, "High contrast", "the saved look is the base view")
+	expect_eq(App.session.base_view.title, "High contrast", "the child's filter is the base view")
 	_pinch(_piece(hub, &"dots").target)
 	expect(await until(func() -> bool: return App.session.trial != null and is_equal_approx(App.reality.view.dim, MotionVisit.DIM.dim), 60.0), "the dots: their fixed dim")
 	Engine.time_scale = 4.0
 	await _finish_rounds()
 	expect(await until(func() -> bool: return hub.state == &"hub", 90.0), "back at the hub")
 	Engine.time_scale = 1.0
-	expect_eq(App.reality.view.title, "High contrast", "the child's look is back")
-
-
-func test_the_shelf_pause_eye_opens_the_looks_and_the_game_carries_on_after() -> void:
-	var hub := await _to_hub(func() -> void: _played([&"real_life"]))
-	expect(await _open(hub), "the menu opens")
-	_pinch(_piece(hub, &"shelf").target)
-	expect(await until(func() -> bool: return hub.state == &"game" and App.session.trial != null, 30.0), "the shelf plays")
-	_pinch(hub.cauldron_menu.target)
-	expect(await until(func() -> bool: return hub.eye_bubble != null, 5.0), "eye · ✕")
-	await wait(0.7)
-	_pinch(hub.eye_bubble.target)
-	expect(await until(func() -> bool: return hub.row != null and hub.row_kind == &"looks" and hub.row.opened, 10.0), "the looks rise")
-	expect(app.get_tree().paused, "the game stays paused")
-	_pinch(hub.row.impressions[1].target)
-	await frames(3)
-	expect_eq(App.reality.view.title, "High contrast", "the real room changes")
-	_pinch(hub.cauldron_menu.target)
-	expect(await until(func() -> bool: return hub.row == null and not app.get_tree().paused, 10.0), "a tap: the looks sink and the game carries on")
-	expect(hub.state == &"game" and App.session.running, "the same game")
+	expect_eq(App.reality.view.title, "High contrast", "the child's filter is back")
 
 
 func test_weis_room_from_the_house_has_no_menu_a_cauldron_to_go_back_and_teal_stones() -> void:
@@ -363,16 +278,14 @@ func test_the_cauldron_relocates_and_drags_clear_of_obstacles_before_a_release_c
 	expect(await until(func() -> bool: return hub.state == &"hub" and not app.get_tree().paused, 20.0), "the ✕: back at the hub")
 
 
-## Megan, Nov 18: a jump (Staff tools → Scenes) to a game keeps the whole menu: the shelf, the locked games.
-func test_a_jump_to_the_dots_keeps_the_whole_menu() -> void:
+## Megan, Nov 18: a jump (Staff tools → Scenes) to a game keeps the child's own menu.
+func test_a_jump_to_the_dots_keeps_the_menu() -> void:
 	var hub := await _to_hub(Callable(), &"dots")
 	expect(await until(func() -> bool: return hub.state == &"game", 30.0), "the dots start at once")
-	expect(_piece(hub, &"shelf") != null, "the shelf is in the menu")
-	var butterflies := _piece(hub, &"butterflies")
-	expect(butterflies != null and butterflies.sealed, "the butterflies wait locked")
-	expect(_piece(hub, &"dots") != null and not _piece(hub, &"dots").sealed, "the dots are open")
 	hub.current.leave()
 	expect(await until(func() -> bool: return hub.state == &"hub" and not hub.ring.turning, 60.0), "back at the hub")
+	expect_eq(hub.ring.impressions.map(func(i: Impression) -> StringName: return i.kind), [&"dots", &"real_life"],
+			"the game jumped to, and the child's own next one")
 
 
 ## Aims the simulated right hand at [param target] and pinches (the real input path, not Events.selected).
@@ -402,34 +315,8 @@ func test_a_real_pinch_at_the_cauldron_pauses_the_shelf() -> void:
 	expect(await until(func() -> bool: return hub.state == &"hub" and not app.get_tree().paused, 20.0), "the ✕: back at the hub")
 
 
-## Megan, Nov 18: in a game's pause bubble the eye offers Spotlight too (it lights round the game's focus); back
-## in the hub the room shows Normal while Spotlight is the child's look.
-func test_spotlight_is_offered_in_a_game_and_the_hub_shows_normal() -> void:
-	var hub := await _to_hub()
-	expect(await _open(hub), "the menu opens")
-	_pinch(_piece(hub, &"real_life").target)
-	expect(await until(func() -> bool: return hub.state == &"game" and App.session.running and App.session.trial != null, 30.0), "the desk plays")
-	_pinch(hub.cauldron_menu.target)
-	expect(await until(func() -> bool: return hub.eye_bubble != null, 5.0), "paused: eye · ✕")
-	await wait(0.7)
-	_pinch(hub.eye_bubble.target)
-	expect(await until(func() -> bool: return hub.row != null and hub.row_kind == &"looks" and hub.row.opened, 10.0), "the looks rise")
-	var looks := hub.row.impressions.map(func(p: Impression) -> StringName: return p.look)
-	expect(looks.has(&"spotlight"), "Spotlight is offered in a game")
-	var spotlight: Impression = hub.row.impressions[looks.find(&"spotlight")]
-	_pinch(spotlight.target)
-	await frames(3)
-	expect_eq(App.reality.view.title, "Spotlight", "the game shows it")
-	expect_eq(hub.memory.look, &"spotlight", "and it's the child's look")
-	_pinch(hub.cauldron_menu.target)   # leave the looks: the game carries on
-	expect(await until(func() -> bool: return hub.row == null and not app.get_tree().paused, 10.0), "the game carries on")
-	await _finish_rounds()
-	expect(await until(func() -> bool: return hub.state == &"hub", 40.0), "back at the hub")
-	expect_eq(App.reality.view.title, "Normal", "the hub shows the room Normal")
-
-
-## Megan, Nov 18: the room stayed dark after a jump cut the dots off mid-haze. The hub begins in the child's look.
-func test_the_hub_begins_in_the_childs_look_whatever_was_left_on_the_room() -> void:
+## Megan, Nov 18: the room stayed dark after a jump cut the dots off mid-haze. The hub begins in the child's filter.
+func test_the_hub_begins_in_the_childs_filter_whatever_was_left_on_the_room() -> void:
 	var dark := View.new()
 	dark.dim = 0.6
 	var hub := await _to_hub(func() -> void: App.reality.apply_view(dark))
@@ -445,9 +332,9 @@ func test_an_earlier_shelf_save_keeps_its_progress_and_can_play_the_desk() -> vo
 		Save.reload())
 	expect(await _open(hub), "the menu opens")
 	var real_life := _piece(hub, &"real_life")
-	expect(real_life != null and not real_life.sealed, "Everyday Objects is open")
-	expect(not _piece(hub, &"shelf").sealed, "the earlier save keeps access to Find Objects")
-	expect(_piece(hub, &"dots").sealed, "the dots still wait for Everyday Objects")
+	expect(real_life == hub.ring.leader(), "Everyday Objects is next")
+	expect(_piece(hub, &"shelf") != null, "the earlier save keeps access to Find Objects")
+	expect(_piece(hub, &"dots") == null, "the dots still wait for Everyday Objects")
 	expect(real_life.find_child("drawn_real_life", true, false) != null, "its bubble wears Ready to Study's drawing")
 	var pot := hub.workshop.cauldron()
 	var table_pose := pot.global_transform
@@ -477,23 +364,8 @@ func test_an_earlier_shelf_save_keeps_its_progress_and_can_play_the_desk() -> vo
 	expect(pot.global_transform.is_equal_approx(table_pose), "the pot returns to its original table pose")
 	expect(App.main.progress.is_done(SHELF, SHELF.level_by_id(&"shadow")), "Shadow Match stays done")
 	expect(App.main.progress.is_done(SHELF, SHELF.level_by_id(&"outline")), "Ready to Study is marked done")
-	expect(not _piece(hub, &"dots").sealed, "the dots open directly once both games have been tried")
+	expect(_piece(hub, &"dots") != null, "the dots open directly once both games have been tried")
 	expect(_stones() > 0, "stones for it")
-
-
-func test_levels_megan_has_not_drawn_show_their_own_drawing_in_the_games_frame() -> void:
-	var hub := await _to_hub(func() -> void:
-		_played([&"shelf", &"real_life"])
-		_done([&"outline"]))
-	expect(await _open(hub), "the menu opens")
-	_pinch(_piece(hub, &"real_life").target)
-	expect(await until(func() -> bool: return hub.row != null and hub.row.opened, 10.0), "the Everyday Objects level row rises")
-	var titles := hub.row.impressions.map(func(p: Impression) -> String: return p.title)
-	expect_eq(titles, ["Ready to Study", "Bookshelf Match"], "the finished level and the next one")
-	expect(hub.row.impressions.all(func(p: Impression) -> bool: return p.find_child("drawn_real_life", true, false) != null),
-			"each wears its level's drawing")
-	_pinch(hub.cauldron_menu.target)
-	expect(await until(func() -> bool: return hub.row == null and hub.ring.opened, 10.0), "back to the menu")
 
 
 func test_parked_check_ins_are_offered_nowhere() -> void:

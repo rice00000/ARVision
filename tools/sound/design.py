@@ -60,8 +60,6 @@ SRC = {
     'soft54': UP + 'Accusonus SFX Cellar/Whoosh/SFX Cellar - Whoosh 54.wav',
     'burst1': UP + 'aXLsound/Big Room Sound/User Interface Sounds 用户界面音效/Comedy,Blip,Bubble Burst,Small 1.wav',
     'burst2': UP + 'aXLsound/Big Room Sound/User Interface Sounds 用户界面音效/Comedy,Blip,Bubble Burst,Small 2.wav',
-    'lock_up': UP + 'Cinetools/ST069 Treasure Chest（宝箱）/TCH_Chest_LockUp_4_ST.wav',
-    'lock_open': UP + 'Cinetools/ST069 Treasure Chest（宝箱）/TCH_Chest_Lock_Open_3_ST.wav',
     'strings_c': UP + 'CB_Sounddesign/Dreamcatcher（悠扬梦幻氛围）/04_Pads/Deep_Strings_Pad_2.wav',
     'enchant_c': UP + 'CB_Sounddesign/Dreamcatcher（悠扬梦幻氛围）/03_Melodic Drones/Enchanting_Bells_10.wav',
     'door_knock': UP + 'Carma Studio/CAFOFO/Doors（门）/Door Knock 1_1.wav',
@@ -412,7 +410,7 @@ def signature(notes, under=None, gap=0.07, under_db=-8.0):
 
 
 def hub():
-    """The bubble menu: hover, the chosen bubble's pop and name, locked and unlocked bubbles, menus, stones,
+    """The bubble menu: hover, the chosen bubble's pop and name, a new game, menus, stones,
     and a short motif for every game and button bubble (each its own, Effects chat Nov 17)."""
     tink = mix((hp(glassy('E6'), 1200), 0, 0), (hp(thumb('E5'), 600), 0.0, -14))     # pitched per bubble along the arc
     hub_out(length(tink, 0.25, 0.18), 'hover_tink', -34.0)
@@ -423,13 +421,7 @@ def hub():
     y = mix((roll, 0, 0), (lp(marimba('C4', 1.0, seed=2), 1500), 0.0, -14),
             (hp(fade(src('windbells', 0.2, 1.2), 0.02, 0.7), 3500), 0.08, -18))
     hub_out(length(verb(y, 0.45, 0.18, ring=0.5), 1.3, 0.6), 'chosen_chime', -24.0)
-    # A closed bubble pressed: the little lock jiggles, muffled, over a low wooden note (never a buzzer).
-    jiggle = lp(hp(trim(src('lock_up'), -40), 200), 1600)
-    y = mix((fade(jiggle, 0.0, 0.2), 0, -5), (lp(marimba('D4', 0.5, seed=5), 1800), 0.01, 0))
-    hub_out(length(y, 0.4, 0.2), 'locked_bonk', -29.0)
-    # The shackle springs open: one bright small click.
-    hub_out(fade(eq(cut(src('lock_open'), 0.015, 0.17), low=(250, -6)), 0.0, 0.08), 'lock_click', -27.0)
-    # It opened: a rising fifth and octave with a harp touch and glitter.
+    # A new game: a rising fifth and octave with a harp touch and glitter.
     harp = fade(speed(src('harp_e', 0.0, 0.9), -4), 0.01, 0.5)
     y = mix((plucks(['C5', 'G5', 'C6'], 0.06), 0, 0), (harp, 0.02, -12), (sparkle(0.6, seed=32), 0.1, -22))
     hub_out(length(verb(y, 0.4, 0.16, ring=0.45), 1.1, 0.55), 'unlock', -24.0)
@@ -467,11 +459,8 @@ def hub():
         'butterflies': signature(['E6', 'G6'], wings, gap=0.05),
         'real_life': signature(['G4', 'C5'], wood),
         'odd_color': signature(['A5', 'E6'], drops),
-        'help': signature(['D5', 'A5']),
-        'eye': signature(['G5', 'D6'], sparkle(0.4, seed=33), under_db=-20.0),
-        'look': signature(['E5', 'B5'], sparkle(0.4, seed=34), under_db=-20.0),
+        'resume': signature(['D5', 'A5']),
         'stop': signature(['G4', 'C4']),
-        'finish': signature(['G5', 'E5', 'C5'], gap=0.06),
     }
     for kind, y in signatures.items():
         hub_out(y, f'impression_{kind}', -25.0)

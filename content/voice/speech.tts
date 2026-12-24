@@ -129,7 +129,6 @@
     "trials/point_real/point_real_trial.gd:labels",
     "entry/fx/impression.gd:TITLES",
     "entry/entry.gd:PLACES",
-    "entry/fx/impression.gd:LOOK_TITLES",
     "entry/fx/stones_badge.gd:ONES",
     "entry/fx/stones_badge.gd:TENS"
   ],

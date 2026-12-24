@@ -54,7 +54,7 @@ func test_a_phone_opens_the_page_and_steers_play() -> void:
 	await _ask("POST", "/do", "1234", JSON.stringify({do = "resume"}))
 	expect(not get_tree().paused, "and plays on")
 	answer = await _ask("GET", "/more")
-	expect_eq(JSON.parse_string(answer[2]).games.size(), 6, "every game")
+	expect_eq(JSON.parse_string(answer[2]).games.size(), 7, "every game")
 	expect_eq((await _ask("GET", "/results"))[0], 200, "the dots results")
 	expect_eq((await _ask("GET", "/project.godot"))[0], 404, "nothing else is served")
 	expect_eq((await _ask("POST", "/do", "1234", JSON.stringify({do = "queue_free"})))[0], 404, "nothing else can be done")

@@ -33,7 +33,7 @@ func _choose_game(kind: StringName, timeout := 60.0) -> bool:
 		if hub == null or hub.state != &"hub" or hub.ring == null or hub.ring.turning:
 			return false
 		for impression in hub.ring.impressions:
-			if is_instance_valid(impression) and impression.kind == kind and not impression.sealed:
+			if is_instance_valid(impression) and impression.kind == kind:
 				found.target = impression.target
 				return true
 		return false
@@ -46,10 +46,6 @@ func _choose_game(kind: StringName, timeout := 60.0) -> bool:
 		if not await until(func() -> bool: return hub.ring.opened and not hub.ring.turning, 10.0):
 			return false
 	Events.selected.emit(&"right", found.target, Vector3.ZERO, Vector3.FORWARD)
-	# A game with a level finished opens its own row (design chat, Nov 18): pinch the recommended one.
-	await until(func() -> bool: return hub.state != &"hub" or (hub.row != null and hub.row.opened), 3.0)
-	if hub.row != null and hub.row_kind == &"levels":
-		Events.selected.emit(&"right", hub.row.leader().target, Vector3.ZERO, Vector3.FORWARD)
 	return true
 
 

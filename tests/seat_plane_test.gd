@@ -161,9 +161,7 @@ func test_a_child_alone_gets_through_the_whole_visit() -> void:
 	expect(await until(func() -> bool: return App.hub != null and App.hub.state == &"hub" and App.hub.ring.opened, 60.0), "to the workshop's menu")
 	if App.hub == null:
 		return
-	var open_games := App.hub.ring.impressions.filter(func(piece: Impression) -> bool: return not piece.sealed)
-	expect(not open_games.is_empty(), "a game to choose")
-	Events.selected.emit(&"right", open_games[0].target, Vector3.ZERO, Vector3.FORWARD)
+	Events.selected.emit(&"right", App.hub.ring.leader().target, Vector3.ZERO, Vector3.FORWARD)
 	expect(await until(func() -> bool: return App.session.running, 40.0), "it starts")
 	while App.session.running:
 		if App.session.trial != null and App.session.trial.is_running():

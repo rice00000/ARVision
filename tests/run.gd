@@ -3,6 +3,7 @@ extends Node
 ##
 ##   godot --headless --xr-mode off --fixed-fps 60 --path . res://tests/run.tscn -- --profile=test [--only=find]
 ##
+## --only picks scripts by path, or single tests: --only=hub_test.gd::test_the_menu.
 ## --fixed-fps 60 runs game time as fast as the machine allows. Without --headless
 ## it runs only tests/rendered/ (they need rendered frames); headless skips them.
 ## Uses (and wipes) a "test..." profile. Exit code = number of failed tests.
@@ -41,11 +42,11 @@ func _ready() -> void:
 	var errors := ScriptErrors.new()
 	OS.add_logger(errors)
 	for path in _scripts("res://tests"):
-		if path.begins_with("res://tests/rendered/") != rendered or (not only.is_empty() and not path.contains(only)):
+		if path.begins_with("res://tests/rendered/") != rendered or (not only.is_empty() and not path.contains(only.get_slice("::", 0))):
 			continue
 		var script: Script = load(path)
 		for method in script.get_script_method_list():
-			if not method.name.begins_with("test_"):
+			if not method.name.begins_with("test_") or ("::" in only and not method.name.contains(only.get_slice("::", 1))):
 				continue
 			_reset_saves(test_profile)
 			var case: TestCase = script.new()

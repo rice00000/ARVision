@@ -11,32 +11,21 @@ extends Node3D
 
 ## &"shelf", &"dots" or &"turn_to_fit".
 var kind := &""
-## Its own name, when it isn't its kind's (a level in a game's row: "Size Match"); see [method label].
-var title := ""
 ## The single level this bubble represents, if any.
 var level: TaskLevel
-## A look bubble's look (&"normal", &"high_contrast", &"edges", &"black_white"), or &"".
-var look := &""
 ## The shelf piece's rows (1..4): it grows a row with each shelf level finished (design chat, Nov 18).
 var rows := 2
 ## The size it stands at (the mesh's own size is its full size).
 var size := Vector3.ONE
 
-## Not selectable yet (see [method set_sealed]).
-var sealed := false
-const SEALED_SCALE := 0.75
-var _band: MeshInstance3D
 var _waiting := 0.0
 var _near := 0.0
 var _sounds: Sounds
 var _halo: MeshInstance3D
 var _halo_light: StandardMaterial3D
 var _body: Node3D
-## Its bubble in the hub's menu (Megan, Nov 18): a frosted backing, a clear shell, a pale rim and one still
-## highlight round the piece. Null until [method add_bubble].
+## Its bubble in the hub's menu: a solid pale disc behind the piece with a dark rim. Null until [method add_bubble].
 var bubble: Node3D
-var _shell_light: StandardMaterial3D
-var _frost_light: StandardMaterial3D
 var _difficulty_bar: MeshInstance3D
 ## The hover cue (Megan, Nov 18 5:29, option B): a warm glow round the outside of the bubble, its rim turning gold,
 ## and the bubble swelling a little ([member swell], applied by the ring). The old halo sat behind the frost, unseen.
@@ -86,12 +75,10 @@ static func make(of_kind: StringName) -> Impression:
 			impression._house()
 		&"butterflies":
 			impression._butterfly()
-		&"stop", &"finish":
+		&"stop":
 			impression._cross()
-		&"help":
-			impression._question()
-		&"eye":
-			impression._eye()
+		&"resume":
+			impression._arrow()
 	impression._make_halo()
 	impression.target = Target.sphere(StringName("impression_%s" % of_kind), 0.1)
 	impression.target.position.y = 0.075
@@ -127,7 +114,7 @@ static func footprint(of_kind: StringName) -> Vector2:
 			return Vector2(0.16, 0.12)
 		&"house":
 			return Vector2(0.12, 0.06)
-		&"stop", &"finish", &"help", &"eye", &"look":
+		&"stop", &"resume":
 			return Vector2(0.12, 0.03)
 		&"butterflies":
 			return Vector2(0.15, 0.04)
@@ -164,87 +151,11 @@ func touched() -> void:
 	PlaceSignal.play(self, global_position, Vector3.UP, 0.1, false)
 
 
-## Sealed (story chat, Nov 17: shown but not selectable yet): it sits smaller inside a brass band and
-## gets no glow. The difference is size, a solid band and no light, never a faint or greyed look (that
-## would make "can I pick it?" a contrast test). [method unseal] opens it with a sound and a pulse.
-func set_sealed(on: bool) -> void:
-	sealed = on
-	_body.scale = Vector3.ONE * (SEALED_SCALE if on else 1.0)
-	if bubble != null:   # in the bubble menu: a closed bubble, frostier, with a padlock badge (Megan, Nov 18)
-		_shell_light.albedo_color.a = 0.45 if on else 0.12
-		_frost_light.albedo_color.a = 0.85 if on else 0.6
-		if on and _lock == null:
-			_make_lock()
-		if _lock != null:
-			_lock.visible = on
-		_update_halo()
-		return
-	if on and _band == null:
-		_band = MeshInstance3D.new()
-		var torus := TorusMesh.new()
-		var radius := maxf(footprint(kind).x, footprint(kind).y) * 0.5 + 0.02
-		torus.inner_radius = radius
-		torus.outer_radius = radius + 0.014
-		_band.mesh = torus
-		_band.material_override = _lit(Color(0.72, 0.55, 0.25), true)
-		_band.position.y = 0.007
-		add_child(_band)
-	if _band:
-		_band.visible = on
-	_update_halo()
-
-
-## Opens a sealed impression: the band drops away, it grows to full size, its sound and a pulse.
-func unseal(seconds := 0.8) -> void:
-	if not sealed:
-		return
-	sealed = false
-	if _sounds == null:
-		_sounds = Sounds.new()
-		add_child(_sounds)
-	if _lock != null and _lock.visible:
-		# The unlock, made explicit (Megan, Nov 18): the shackle clicks open, the lock drops away and fades;
-		# then the frost clears and the piece grows to full size with its sparkle (below).
-		_sounds.play(&"lock_click", global_position)   # the shackle springs open
-		var click := create_tween()
-		click.tween_property(_shackle, "position:y", _shackle.position.y + 0.012, 0.25).set_trans(Tween.TRANS_SINE)
-		click.parallel().tween_property(_shackle, "rotation:y", 0.9, 0.25)
-		click.tween_interval(0.15)
-		var start := _lock.position
-		click.tween_method(func(m: float) -> void:
-			_lock.position = start + Vector3.DOWN * 0.09 * m * m
-			for mesh: GeometryInstance3D in _lock.find_children("*", "GeometryInstance3D", true, false):
-				mesh.transparency = m, 0.0, 1.0, 0.7)
-		click.tween_callback(func() -> void:
-			_lock.visible = false
-			_lock.position = start
-			_shackle.position.y -= 0.012
-			_shackle.rotation.y = 0.0
-			for mesh: GeometryInstance3D in _lock.find_children("*", "GeometryInstance3D", true, false):
-				mesh.transparency = 0.0)
-		await get_tree().create_timer(0.4).timeout
-	_sounds.play(&"unlock", global_position)   # a sparkly "it opened"
-	var open := create_tween().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	open.tween_property(_body, "scale", Vector3.ONE, seconds)
-	if bubble != null:   # the bubble clears
-		open.tween_property(_shell_light, "albedo_color:a", 0.12, seconds)
-		open.tween_property(_frost_light, "albedo_color:a", 0.6, seconds)
-	if _band:
-		open.tween_property(_band, "scale", Vector3(1.3, 0.2, 1.3), seconds * 0.6)
-		open.chain().tween_callback(func() -> void: _band.visible = false; _band.scale = Vector3.ONE)
-	touched()
-	_update_halo()
-
-
 func _update_halo() -> void:
 	if bubble != null and _rim_light != null:
-		var hover := 0.0 if sealed else _near
-		_outer_glow.visible = hover > 0.01
-		_outer_glow_light.set_shader_parameter(&"strength", hover)
-		_rim_light.albedo_color = _rim_colour.lerp(HOVER_BRASS if kind == &"house" else HOVER_GOLD, hover)
-	if sealed:
-		_halo.visible = false
-		return
+		_outer_glow.visible = _near > 0.01
+		_outer_glow_light.set_shader_parameter(&"strength", _near)
+		_rim_light.albedo_color = _rim_colour.lerp(HOVER_BRASS if kind == &"house" else HOVER_GOLD, _near)
 	var alpha := 0.5 * _waiting + 0.3 * _near
 	_halo.visible = alpha > 0.0
 	_halo_light.albedo_color.a = alpha
@@ -256,23 +167,19 @@ const BUBBLE_RADIUS := 0.125        # round the piece's middle (pieces 12-16 cm 
 const MIDDLE := Vector3(0.0, 0.075, 0.0)
 const DIFFICULTY_ARC := preload("res://entry/fx/bubble_difficulty.gdshader")
 const FROST := Color(0.96, 0.97, 0.96)
-const RIM := Color(0.36, 0.36, 0.35)
 const BRASS := Color(0.74, 0.56, 0.24)   # the house's porthole rim: a place, not a game
 const POP_DROPS := 7
 ## What the chosen bubble's title says (and the sound label).
 const TITLES := {&"shelf": "Find Objects", &"dots": "The Dots", &"turn_to_fit": "Turn to Fit", &"house": "Virtual Workshop", &"butterflies": "Butterflies",
 		&"real_life": "Everyday Objects", &"odd_color": "Odd Color",
-		&"stop": "Stop", &"finish": "Finish", &"help": "Help", &"eye": "Looks"}
-## The looks the eye offers (design chat, Nov 18, DESIGN_STONES_AND_LEVELS §6): their names, said and shown.
-const LOOK_TITLES := {&"normal": "Normal", &"high_contrast": "High contrast", &"edges": "Edges", &"black_white": "Black and white",
-		&"greyscale": "Greyscale", &"dim": "Dim room", &"spotlight": "Spotlight"}
+		&"stop": "Stop", &"resume": "Keep playing"}
 const INK := Color(0.114, 0.114, 0.133)   # #1D1D22 (design chat, Nov 18)
 const TILE := Color(0.953, 0.918, 0.824)  # #F3EAD2
 
 
-## Its name, shown and said: its own [member title], else its kind's.
+## Its name, shown and said.
 func label() -> String:
-	return title if title != "" else title_for(kind)
+	return title_for(kind)
 
 
 ## The name shown and said for [param of_kind].
@@ -280,9 +187,8 @@ static func title_for(of_kind: StringName) -> String:
 	return TITLES.get(of_kind, String(of_kind).capitalize())
 
 
-## Puts the piece in its menu bubble: a milky frosted backing behind it (figure-ground on any wall; the piece's
-## own dark outline does the rest), a nearly clear shell, a thin darker rim and one still highlight. No colour
-## of its own, no shimmer, no wobble.
+## Puts the piece in its menu bubble: a solid pale disc behind it and a dark rim, so it stands out from any wall
+## (nothing see-through: telling overlapping things apart is what these children find hard).
 func add_bubble() -> void:
 	if bubble != null:
 		return
@@ -290,49 +196,26 @@ func add_bubble() -> void:
 	bubble.name = "bubble"
 	add_child(bubble)
 	bubble.position = MIDDLE
-	_frost_light = _flat(FROST, 0.6)
-	var frost := _disc(BUBBLE_RADIUS * 0.94, _frost_light)
-	frost.position.z = -0.045
-	bubble.add_child(frost)
-	_shell_light = StandardMaterial3D.new()
-	_shell_light.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_shell_light.albedo_color = Color(0.92, 0.97, 0.96, 0.12)
-	_shell_light.roughness = 0.1
-	_shell_light.metallic_specular = 1.0
-	_shell_light.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
-	var shell := MeshInstance3D.new()
-	shell.name = "shell"
-	var ball := SphereMesh.new()
-	ball.radius = BUBBLE_RADIUS
-	ball.height = BUBBLE_RADIUS * 2.0
-	ball.radial_segments = 40
-	ball.rings = 20
-	shell.mesh = ball
-	shell.material_override = _shell_light
-	shell.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	shell.scale.z = 0.72   # a lens more than a ball, deep enough that the piece never pokes out
-	bubble.add_child(shell)
+	var disc := _disc(BUBBLE_RADIUS, _flat(FROST, 1.0))
+	disc.position.z = -0.045
+	bubble.add_child(disc)
 	var rim := MeshInstance3D.new()
 	rim.name = "rim"
 	var torus := TorusMesh.new()
-	torus.inner_radius = BUBBLE_RADIUS * 0.97
+	torus.inner_radius = BUBBLE_RADIUS * 0.93
 	torus.outer_radius = BUBBLE_RADIUS * 1.02
 	rim.mesh = torus
 	if kind == &"house":
-		torus.inner_radius = BUBBLE_RADIUS * 0.95
 		torus.outer_radius = BUBBLE_RADIUS * 1.06   # a thicker brass porthole
-	_rim_light = _lit(BRASS, true) if kind == &"house" else _flat(RIM, 1.0)
+	_rim_light = _lit(BRASS, true) if kind == &"house" else _flat(INK, 1.0)
 	_rim_colour = _rim_light.albedo_color
 	rim.material_override = _rim_light
-	rim.rotation.x = PI * 0.5   # in the bubble's face
+	rim.rotation.x = PI * 0.5   # round the disc's edge
+	rim.position.z = -0.045
 	bubble.add_child(rim)
 	_outer_glow = _make_outer_glow()
 	bubble.add_child(_outer_glow)
-	var shine := _disc(BUBBLE_RADIUS * 0.12, _flat(Color.WHITE, 0.85))
-	shine.position = Vector3(-0.45, 0.45, 0.6) * BUBBLE_RADIUS
-	bubble.add_child(shine)
 	(target.get_child(0) as CollisionShape3D).shape.set(&"radius", BUBBLE_RADIUS)   # the whole bubble answers
-	_halo.position = MIDDLE + Vector3(0.0, 0.0, -0.05)
 	if level != null and level.ladder():
 		_refresh_difficulty_bar()
 		Events.reported.connect(_on_difficulty_changed)
@@ -392,12 +275,12 @@ void fragment() {
 	_outer_glow_light.set_shader_parameter(&"inner", BUBBLE_RADIUS * 0.99 / reach)
 	glow.material_override = _outer_glow_light
 	glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	glow.position.z = -0.02
+	glow.position.z = -0.05
 	glow.visible = false
 	return glow
 
 
-## The chosen bubble pops (Megan, Nov 18): the shell swells a little and bursts into a ring of small droplets
+## The chosen bubble pops (Megan, Nov 18): it swells a little and bursts into a ring of small droplets
 ## that fly out a few centimetres and vanish (~0.3 s), with a bright pop. The piece stays still in place.
 func pop() -> void:
 	if bubble == null:
@@ -429,15 +312,11 @@ func pop() -> void:
 			drop.position = Vector3(cos(angle), sin(angle), 0.0) * BUBBLE_RADIUS * lerpf(0.95, 1.45, k)
 			drop.scale = Vector3.ONE * (1.0 - k), 0.0, 1.0, 0.32).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	burst.tween_callback(drops.queue_free)
-	var tween := create_tween().set_parallel()
-	tween.tween_property(bubble, "scale", Vector3.ONE * 1.12, 0.1).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	tween.tween_property(_shell_light, "albedo_color:a", 0.0, 0.12)
-	tween.tween_property(_frost_light, "albedo_color:a", 0.0, 0.12)
-	tween.chain().tween_callback(func() -> void:
+	var tween := create_tween()
+	tween.tween_property(bubble, "scale", Vector3.ONE * 1.12, 0.12).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tween.tween_callback(func() -> void:
 		bubble.visible = false
-		bubble.scale = Vector3.ONE
-		_shell_light.albedo_color.a = 0.12
-		_frost_light.albedo_color.a = 0.6)
+		bubble.scale = Vector3.ONE)
 
 
 ## The bubble back (after a pop), for the next time the menu opens.
@@ -582,72 +461,23 @@ func _butterfly() -> void:
 		feeler.rotation.z = side * -0.4
 
 
-## The ✕ (design chat, Nov 18, `DESIGN_EXIT_AND_HELP.md`): a cream square tile with a near-black edge and a
-## near-black ✕ of two thick strokes, facing the child. Square on purpose (every other piece is round). In a
-## game it stops the game ("Stop"); in the places row it finishes the visit after Onion asks ("Finish").
+## The ✕ (design chat, Nov 18): a cream square tile with a near-black edge and a near-black ✕ of two thick strokes,
+## facing the child. Square on purpose (every game's piece is round). It stops the paused game.
 func _cross() -> void:
-	_box(Vector3(0.12, 0.12, 0.02), Vector3(0, 0.075, 0), TILE)
+	_box(Vector3(0.15, 0.15, 0.02), MIDDLE, TILE)
 	for turn: float in [PI * 0.25, -PI * 0.25]:
-		var stroke := _box(Vector3(0.088, 0.022, 0.008), Vector3(0, 0.075, 0.012), INK, false)
+		var stroke := _box(Vector3(0.115, 0.03, 0.008), MIDDLE + Vector3(0, 0, 0.012), INK, false)
 		stroke.rotation.z = turn
 
 
-var _lock: Node3D
-var _shackle: MeshInstance3D
-
-
-## The padlock badge on a locked bubble's lower right edge (Megan, Nov 18: "make it explicit they're not yet
-## accessible"): a cream disc with a near-black rim, a brass lock body with a keyhole and its shackle.
-func _make_lock() -> void:
-	_lock = Node3D.new()
-	_lock.name = "lock"
-	bubble.add_child(_lock)
-	_lock.position = Vector3(0.62, -0.62, 0.8) * BUBBLE_RADIUS
-	var disc := _disc(0.045, _lit(TILE, false))
-	_lock.add_child(disc)
-	var rim := MeshInstance3D.new()
-	var ring_mesh := TorusMesh.new()
-	ring_mesh.inner_radius = 0.042
-	ring_mesh.outer_radius = 0.049
-	rim.mesh = ring_mesh
-	rim.material_override = _flat(INK, 1.0)
-	rim.rotation.x = PI * 0.5
-	_lock.add_child(rim)
-	var body := MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = Vector3(0.044, 0.034, 0.012)
-	body.mesh = box
-	body.material_override = _lit(BRASS, true)
-	body.position = Vector3(0, -0.006, 0.008)
-	_lock.add_child(body)
-	var hole := _disc(0.005, _flat(INK, 1.0))
-	hole.position = Vector3(0, -0.004, 0.0145)
-	_lock.add_child(hole)
-	_shackle = MeshInstance3D.new()
-	var loop := TorusMesh.new()
-	loop.inner_radius = 0.011
-	loop.outer_radius = 0.0175
-	_shackle.mesh = loop
-	_shackle.material_override = _lit(INK, false)
-	_shackle.rotation.x = PI * 0.5
-	_shackle.position = Vector3(0, 0.014, 0.008)
-	_lock.add_child(_shackle)
-
-
-## The ? (design chat, Nov 18): a bold near-black "?" in the bubble; a press plays the controls tour ("Help").
-func _question() -> void:
-	var mark := Label3D.new()
-	mark.text = "?"
-	mark.font = load("res://entry/assets/fonts/luckiest_guy.woff2")
-	mark.font_size = 160
-	mark.pixel_size = 0.00075
-	mark.modulate = INK
-	mark.outline_modulate = TILE
-	mark.outline_size = 18
-	mark.shaded = false
-	mark.double_sided = false
-	mark.position = Vector3(0, 0.075, 0.01)
-	_body.add_child(mark)
+## The ▶ beside the ✕: a near-black arrow on the same tile. The paused game goes on.
+func _arrow() -> void:
+	_box(Vector3(0.15, 0.15, 0.02), MIDDLE, TILE)
+	var prism := PrismMesh.new()
+	prism.size = Vector3(0.105, 0.09, 0.008)
+	var arrow := _mesh(prism, INK, false)
+	arrow.position = MIDDLE + Vector3(0.006, 0, 0.012)
+	arrow.rotation.z = -PI * 0.5   # points to the child's right
 
 
 ## How faded the piece and its bubble are (the help tour dims what it isn't showing: 0 = full, 0.5 = half).
@@ -658,7 +488,7 @@ func set_dim(amount: float) -> void:
 
 
 ## The Virtual Workshop (Wei's room; Megan, Nov 18: "a house not a door"): a little cream house with a
-## terracotta roof and a navy door, in the menu's lower "places" row. Dark outline like the others.
+## terracotta roof and a navy door, below the games. Dark outline like the others.
 func _house() -> void:
 	_box(Vector3(0.1, 0.075, 0.06), Vector3(0, 0.0375, 0), CREAM)
 	var roof := PrismMesh.new()
@@ -675,7 +505,6 @@ func _make_halo() -> void:
 	var quad := QuadMesh.new()
 	quad.size = Vector2.ONE * 0.3
 	_halo_light = StandardMaterial3D.new()
-	_halo_light.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 	_halo_light.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_halo_light.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_halo_light.albedo_color = Color(GLOW, 0.0)
@@ -728,76 +557,3 @@ static func _lit(colour: Color, outlined: bool) -> StandardMaterial3D:
 		outline.grow_amount = 0.005
 		material.next_pass = outline
 	return material
-
-
-## The eye (design chat, Nov 18): an almond outline with a round pupil, near-black on a cream tile like the ✕'s.
-## "Looks": a row of visual looks for the real room.
-func _eye() -> void:
-	_box(Vector3(0.12, 0.12, 0.02), Vector3(0, 0.075, 0), TILE)
-	var lid := MeshInstance3D.new()
-	var almond := TorusMesh.new()
-	almond.inner_radius = 0.036
-	almond.outer_radius = 0.045
-	lid.mesh = almond
-	lid.material_override = _flat(INK, 1.0)
-	lid.rotation.x = PI * 0.5
-	lid.scale = Vector3(1.0, 1.0, 0.55)   # flattened top to bottom: an almond
-	lid.position = Vector3(0, 0.075, 0.012)
-	_body.add_child(lid)
-	var pupil := _mesh(_cylinder(0.015, 0.015, 0.006), INK, false)
-	pupil.rotation.x = PI * 0.5
-	pupil.position = Vector3(0, 0.075, 0.012)
-	var shine := _disc(0.005, _flat(TILE, 1.0))
-	shine.position = Vector3(0.006, 0.081, 0.0155)
-	_body.add_child(shine)
-
-
-## A look bubble: [param id]'s little picture (the same wall, window, table and cup in that look), framed.
-static func make_look(id: StringName) -> Impression:
-	var piece := Impression.new()
-	piece.kind = &"look"
-	piece.look = id
-	piece.title = LOOK_TITLES.get(id, String(id).capitalize())
-	piece.name = "impression_look_%s" % id
-	piece._body = Node3D.new()
-	piece.add_child(piece._body)
-	piece._box(Vector3(0.16, 0.124, 0.012), Vector3(0, 0.075, -0.004), INK, false)
-	var picture := MeshInstance3D.new()
-	var quad := QuadMesh.new()
-	quad.size = Vector2(0.15, 0.1125)
-	var paint := StandardMaterial3D.new()
-	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	paint.albedo_texture = load("res://entry/assets/looks/%s.png" % id)
-	quad.material = paint
-	picture.mesh = quad
-	picture.position = Vector3(0, 0.075, 0.003)
-	piece._body.add_child(picture)
-	piece._make_halo()
-	piece.target = Target.sphere(StringName("impression_look_%s" % id), 0.1)
-	piece.target.position.y = 0.075
-	piece.add_child(piece.target)
-	return piece
-
-
-var _picked_ring: MeshInstance3D
-
-
-## The current look's thick near-black ring (~0.6 cm) round its bubble.
-func set_picked(on: bool) -> void:
-	if on and _picked_ring == null and bubble != null:
-		_picked_ring = MeshInstance3D.new()
-		_picked_ring.name = "picked"
-		var torus := TorusMesh.new()
-		torus.inner_radius = BUBBLE_RADIUS * 1.02
-		torus.outer_radius = BUBBLE_RADIUS * 1.02 + 0.016   # ~0.6 cm at the row's scale
-		_picked_ring.mesh = torus
-		_picked_ring.material_override = _flat(INK, 1.0)
-		_picked_ring.rotation.x = PI * 0.5
-		bubble.add_child(_picked_ring)
-	if _picked_ring != null:
-		_picked_ring.visible = on
-
-
-## True while it shows the current look's ring.
-func is_picked() -> bool:
-	return _picked_ring != null and _picked_ring.visible
