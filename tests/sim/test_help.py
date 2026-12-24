@@ -22,9 +22,11 @@ class Help(SimCase):
             starts.append(sim.run_until("trial_started"))
             child.play_round(starts[-1], ["freeze"])
         trial = sim.observe()["session"]["trial"]
-        hint_after, fade, limit = trial["hint_after"], trial["hint_fade"], trial["time_limit"]
+        limit = trial["time_limit"]
+        waits = [started["condition"]["help_after"] for started in starts]
+        self.assertTrue(waits[0] < waits[1] < waits[2], f"help fades: {waits}")
         for index, started in enumerate(starts):
-            first = hint_after + fade * index
+            first = waits[index]
             times = self.hint_times(sim, started)
             self.assertEqual(len(times), 2, f"round {index}: two levels, then no more ({times})")
             self.assert_close(times[0], first, 2 * FRAME, f"round {index} first hint")

@@ -28,7 +28,7 @@ const TRAY_SPOTS := {
 }
 
 var _cubbies: Dictionary[String, AABB] = {}
-## This round's things (axis objects, 3 to 5); the other cubbies stay empty.
+## This round's things (axis objects); the other cubbies stay empty.
 var _chosen: Array = []
 
 
@@ -45,9 +45,12 @@ func _setup(round_condition: TrialCondition) -> void:
 	var mirror_tray := randf() < 0.5
 	round_condition.set_value(&"shelf_mirrored", mirror_shelf)
 	round_condition.set_value(&"tray_mirrored", mirror_tray)
+	var count := roundi(round_condition.value(&"objects"))
 	_chosen = TRAY_SPOTS.keys()
+	if count < 3: # the thin pencil is the hardest to see
+		_chosen.erase("pencil")
 	_chosen.shuffle()
-	_chosen = _chosen.slice(0, clampi(roundi(round_condition.value(&"objects", 5.0)), 3, 5))
+	_chosen = _chosen.slice(0, count)
 	round_condition.set_value(&"chosen", ",".join(_chosen))
 	_build_shelf(mirror_shelf, (drop - below) / scale_to_reach)
 	for key: String in _chosen:
@@ -132,7 +135,13 @@ func _slot_at(point: Vector3) -> String:
 	return ""
 
 
-func _hint(_level: int) -> void:
+## The back of the cubby.
+func _backdrop(key: String) -> AABB:
+	var cubby := _cubbies[key]
+	return AABB(cubby.position, Vector3(cubby.size.x, cubby.size.y, 0.003))
+
+
+func _tip() -> void:
 	say("Look at the whole glass shape. You can turn what you're holding to compare it.")
 
 

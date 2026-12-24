@@ -6,6 +6,7 @@ render_mode disable_velocity;
 
 uniform vec3 flow_direction = vec3(1.0, 0.0, 0.0); // the answer, in cloud space; keep nonzero
 uniform float speed : hint_range(0.01, 2.0) = 0.3;
+uniform float dot_scale = 1.0; // times the dot mesh
 uniform bool competing_flow = false; // noise dots all go the opposite way instead of every which way
 uniform vec3 half_size = vec3(0.8, 0.5, 0.8); // where every dot is fully lit
 uniform float margin = 0.12; // a shell outside half_size where dots fade in and out, each at its own depth
@@ -50,9 +51,9 @@ vec3 safe_direction(vec3 value) {
 void orient_streak(inout mat4 pose, vec3 target, float stretch) {
 	vec3 up = abs(target.y) > 0.95 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0);
 	vec3 side = normalize(cross(up, target));
-	pose[0].xyz = side;
-	pose[1].xyz = cross(target, side);
-	pose[2].xyz = target * mix(1.0, 4.0, stretch);
+	pose[0].xyz = side * dot_scale;
+	pose[1].xyz = cross(target, side) * dot_scale;
+	pose[2].xyz = target * dot_scale * mix(1.0, 4.0, stretch);
 }
 void start() {
 	uint seed = hash_value(NUMBER + trial_seed * 1013u);

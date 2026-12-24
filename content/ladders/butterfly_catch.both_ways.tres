@@ -1,0 +1,73 @@
+[gd_resource type="Resource" script_class="Ladder" format=3]
+
+[ext_resource type="Script" path="res://trials/ladder.gd" id="1"]
+[ext_resource type="Script" path="res://trials/ladder_step.gd" id="2"]
+
+[sub_resource type="Resource" id="step_1"]
+script = ExtResource("2")
+label = "4 butterflies, 10 cm/s"
+values = Dictionary[StringName, float]({
+&"butterflies": 4.0,
+&"speed": 0.1
+})
+help_after = 15.0
+
+[sub_resource type="Resource" id="step_2"]
+script = ExtResource("2")
+label = "8 butterflies, 10 cm/s"
+values = Dictionary[StringName, float]({
+&"butterflies": 8.0,
+&"speed": 0.1
+})
+help_after = 15.0
+
+[sub_resource type="Resource" id="step_3"]
+script = ExtResource("2")
+label = "8 butterflies, 15 cm/s"
+values = Dictionary[StringName, float]({
+&"butterflies": 8.0,
+&"speed": 0.15
+})
+help_after = 20.0
+
+[sub_resource type="Resource" id="step_4"]
+script = ExtResource("2")
+label = "12 butterflies, 15 cm/s"
+values = Dictionary[StringName, float]({
+&"butterflies": 12.0,
+&"speed": 0.15
+})
+help_after = 20.0
+
+[sub_resource type="Resource" id="step_5"]
+script = ExtResource("2")
+label = "12 butterflies, 22 cm/s"
+values = Dictionary[StringName, float]({
+&"butterflies": 12.0,
+&"speed": 0.22
+})
+help_after = 25.0
+
+[sub_resource type="Resource" id="step_6"]
+script = ExtResource("2")
+label = "12 butterflies, 30 cm/s"
+values = Dictionary[StringName, float]({
+&"butterflies": 12.0,
+&"speed": 0.3
+})
+help_after = 25.0
+
+[sub_resource type="Resource" id="step_7"]
+script = ExtResource("2")
+label = "12 butterflies, 40 cm/s"
+values = Dictionary[StringName, float]({
+&"butterflies": 12.0,
+&"speed": 0.4
+})
+help_after = 25.0
+
+[resource]
+script = ExtResource("1")
+label = "Both Ways"
+group = &"catching"
+steps = Array[ExtResource("2")]([SubResource("step_1"), SubResource("step_2"), SubResource("step_3"), SubResource("step_4"), SubResource("step_5"), SubResource("step_6"), SubResource("step_7")])

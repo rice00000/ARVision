@@ -1,5 +1,5 @@
 """The bookshelf is playable from its level card at three seated heights, and adapts: a new child
-starts with three objects, and each right round brings more (up to all five)."""
+starts with one object, and right rounds bring more (up to all five)."""
 
 from support import Child, ConstraintError, SimCase
 
@@ -24,7 +24,7 @@ class BookshelfMatch(SimCase):
                     self.assertEqual(started["trial"], "bookshelf")
                     layout = sim.observe()["stimuli"]["layout"]
                     cells = {c["key"]: c["position"] for c in layout["cells"] if not c["filled"]}
-                    self.assertTrue(set(cells) <= KEYS and 3 <= len(cells) <= 5, cells)
+                    self.assertTrue(set(cells) <= KEYS and 1 <= len(cells) <= 5, cells)
                     counts.append(len(cells))
                     for point in list(cells.values()) + [t["centre"] for t in layout["things"]]:
                         for hand in ("left", "right"):
@@ -35,7 +35,7 @@ class BookshelfMatch(SimCase):
                                 pass
                         else:
                             self.fail(f"{body}: no comfortable reach to {point}")
-                    wrong = ["wrong"] if body == "medium" and index == 0 else []
+                    wrong = ["wrong"] if body == "medium" and index == 1 else []
                     end = child.play_round(started, wrong + ["right"] * len(cells))
                     self.assertTrue(end["success"])
                     self.assertEqual(end["data"]["tries"], len(wrong))
@@ -45,7 +45,7 @@ class BookshelfMatch(SimCase):
                     self.assertTrue(all(c["filled"] for c in final_layout["cells"]))
                     for thing in final_layout["things"]:
                         self.assertEqual(thing["centre"], cells[thing["key"]])
-                self.assertEqual(counts[0], 3, "a new child starts with three")
+                self.assertEqual(counts[0], 1, "a new child starts with one")
                 if body != "medium":  # all right first time: the quick start brings more
                     self.assertGreater(counts[-1], counts[0])
                 self.assertTrue(sim.run_until(("reported", "task_done")))

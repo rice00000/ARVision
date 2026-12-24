@@ -34,6 +34,7 @@ func show_flow(condition: TrialCondition, flow: Vector3, signal_dots: int, seed:
 	_material.set_shader_parameter(&"flow_direction", flow)
 	_material.set_shader_parameter(&"competing_flow", condition.value(&"competing") > 0.5)
 	_material.set_shader_parameter(&"speed", condition.value(&"speed"))
+	_material.set_shader_parameter(&"dot_scale", condition.value(&"dot_radius") / (draw_pass_1 as SphereMesh).radius)
 	_material.set_shader_parameter(&"half_size", half)
 	_material.set_shader_parameter(&"margin", MARGIN)
 	_material.set_shader_parameter(&"dot_count", amount)

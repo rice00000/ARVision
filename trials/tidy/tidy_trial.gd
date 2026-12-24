@@ -7,7 +7,7 @@ extends Trial
 ## wrong one does not fit and goes back to the bench. The round is
 ## done when everything is back. Trains matching shape, size and colour, and
 ## placing by sight (vision for action).
-## In fixed odd-colour rounds the different piece goes in the blank cubby.
+## In odd-colour rounds the different piece goes in the blank cubby.
 ## Adaptive colour practice ends each round at the first colour choice.
 ##
 ## No table needed: a small virtual bench with the shelf on its back edge stands
@@ -16,15 +16,17 @@ extends Trial
 ## never go through a real table. It stays put for the whole block; the things
 ## lie on its front half.
 ##
-## Axes: things (how many fell, driven; six shapes bring look-alikes: an egg
-## beside the ball, a drum beside the block), size (metres), match (0 shape,
+## Axes: things (how many fell, driven), alike (pairs of look-alikes among them: an egg
+## beside the ball, a drum beside the block; six shapes bring both), size (metres), match (0 shape,
 ## 1 size: one shape in different sizes, 2 colour: one shape in different colours,
-## coloured stickers), outline (1: the stickers show only the edge), clutter
+## coloured stickers, 3 odd colour, 4 odd-colour practice), log2_colour_gap (how far apart the odd
+## colour's hue is, as a power of two of the colour wheel), outline (1: the stickers show only the edge), clutter
 ## (how many junk bits lie jumbled among the things: sticks, coins, scraps that
 ## fit no sticker and cannot be picked; any clutter also scatters the things at
 ## random over the bench, so the child must pick them out of the mess).
 ## Hints: 1 the thing hops and its sticker wiggles, 2 its cubby shines and the
-## guide says so. Help stays on for the things after it, until the round is done.
+## guide says so. Help stays on for the things after it, until the round is done; it follows the
+## thing in the child's hand.
 
 const SHAPE := 0
 const SIZE := 1
@@ -34,15 +36,11 @@ const COLOUR_PRACTICE := 4
 const ODD_KEY := "odd"
 const ODD_CELL := 1 # bottom centre
 
-## Approximately equal sRGB luminance, with successively smaller hue gaps.
-const ODD_BLUE := Color("#4c9cd9")
-const ODD_COLOURS: Array[Color] = [Color("#cb8740"), Color("#12a3c8"), Color("#429ed6")]
-
 const SHAPES: Array[StringName] = [&"ball", &"block", &"cone", &"ring", &"gem"]
 ## Check-in things (axis [code]novel[/code]): shapes the child never trains on, so a
 ## check-in shows seeing, not remembering. Five, so no look-alikes.
 const NOVEL_SHAPES: Array[StringName] = [&"pyramid", &"prism", &"capsule", &"disc", &"bar"]
-const LOOK_ALIKES: Array[StringName] = [&"egg", &"drum"]
+const LOOK_ALIKES: Array[Array] = [[&"ball", &"egg"], [&"block", &"drum"]]
 const COLOURS: Array[Color] = [Color(0.95, 0.3, 0.25), Color(0.25, 0.55, 0.95), Color(0.98, 0.8, 0.2),
 	Color(0.35, 0.8, 0.4), Color(0.75, 0.4, 0.9), Color(0.95, 0.55, 0.2)]
 const COLOUR_NAMES: Array[String] = ["red", "blue", "yellow", "green", "purple", "orange"]
@@ -63,11 +61,8 @@ static var seed_next := 0
 ## itself after one round. True: they drop in with a bounce, as always.
 static var things_arrive := true
 
-## The bench, metres from the eyes: the shelf's front; the bench top below the
-## eyes, the work surface's height kept within this range.
+## The bench, metres from the eyes: the shelf's front, the bench's near edge. Its top lies on the work surface.
 const SHELF_AHEAD := 0.31
-const BENCH_HIGHEST := 0.28
-const BENCH_LOWEST := 0.42
 const BENCH_NEAR := 0.11
 const PREFERRED_SETBACK := 0.08
 ## A cubby: width, height (taller, so the board above hides no sticker from eyes
@@ -116,6 +111,7 @@ var _shelf: Node3D
 var _below := 0.0
 var _match := SHAPE
 var _novel := false
+var _alike := 0
 var _outline := false
 ## Per cubby (COLUMNS x ROWS, bottom row first): the middle of its floor in the
 ## bench's frame, its card's material, what its sticker shows ("" = no sticker),
@@ -146,8 +142,7 @@ var _release_at: Dictionary[StringName, float] = {}
 var _free_at: Dictionary[StringName, float] = {}
 var _puts: Array[Dictionary] = []
 var _moves: Dictionary[Target, Tween] = {}
-var _hop: Tween
-var _hopping: Target
+var _hop := Hop.new()
 var _wiggle: Tween
 var _junk: Array[Node3D] = []
 
@@ -165,6 +160,7 @@ func _setup(round_condition: TrialCondition) -> void:
 	things_arrive = true
 	_match = int(round_condition.value(&"match", SHAPE))
 	_novel = round_condition.value(&"novel", 0.0) > 0.5
+	_alike = roundi(round_condition.value(&"alike"))
 	if _shelf == null:
 		_build_shelf()
 	_outline = round_condition.value(&"outline", 0.0) > 0.5
@@ -300,25 +296,24 @@ func _looks(count: int, size: float) -> Array[Dictionary]:
 			shapes.shuffle()
 			if _novel:
 				count = mini(count, pool.size())
-			elif count > SHAPES.size(): # the look-alikes and what they look like, then any others
-				shapes.assign([&"ball", &"block"] + LOOK_ALIKES + shapes.filter(func(other: StringName) -> bool:
-					return not other in [&"ball", &"block"]))
+			else: # the look-alikes first, then any others
+				var pairs := LOOK_ALIKES.duplicate()
+				pairs.shuffle()
+				var alike: Array = pairs.slice(0, 2 if count > SHAPES.size() else _alike).reduce(
+					func(both: Array, pair: Array) -> Array: return both + pair, [])
+				shapes.assign(alike + shapes.filter(func(other: StringName) -> bool: return not other in alike))
 			for i in mini(count, COLUMNS * ROWS):
 				looks.append({key = String(shapes[i]), shape = shapes[i], size = size, colour = COLOURS[colours[i % colours.size()]]})
 	return looks
 
 
 func _odd_colour_looks(size: float) -> Array[Dictionary]:
-	var blue := ODD_BLUE
-	var other: Color
-	if _match == COLOUR_PRACTICE:
-		var hue := _rng.randf_range(0.65, 0.72)
-		var gap := pow(2.0, condition.value(&"log2_colour_gap"))
-		blue = Color.from_ok_hsl(hue, 0.8, 0.65)
-		other = Color.from_ok_hsl(hue - gap, 0.8, 0.65)
-		condition.set_value(&"colour_gap", gap)
-	else:
-		other = ODD_COLOURS[roundi(condition.value(&"colour_step"))]
+	# A blue and a hue this far from it, equally light and strong.
+	var hue := _rng.randf_range(0.65, 0.72)
+	var gap := pow(2.0, condition.value(&"log2_colour_gap"))
+	var blue := Color.from_ok_hsl(hue, 0.8, 0.65)
+	var other := Color.from_ok_hsl(hue - gap, 0.8, 0.65)
+	condition.set_value(&"colour_gap", gap)
 	var blue_is_odd := _rng.randf() < 0.5
 	var odd := blue if blue_is_odd else other
 	var pair := other if blue_is_odd else blue
@@ -345,13 +340,14 @@ func _on_button(hand: StringName, action: StringName, pressed: bool) -> void:
 		return
 	var pinch := pointer.grip().origin
 	var nearest: Target
+	var distance := INF
 	for thing in _things:
 		if _placed.has(thing) or thing in _carried.values():
 			continue
-		if pinch.distance_to(thing.global_position) > _size[thing] * 0.7 + 0.02:
-			continue
-		if nearest == null or pinch.distance_to(thing.global_position) < pinch.distance_to(nearest.global_position):
+		var gap := _hop.reach(thing, pinch).distance_to(thing.global_position)
+		if gap <= _size[thing] * 0.7 + 0.02 and gap < distance:
 			nearest = thing
+			distance = gap
 	if nearest:
 		_take(hand, nearest)
 
@@ -384,13 +380,13 @@ func _take(hand: StringName, thing: Target) -> void:
 	if _moves.has(thing):
 		_moves[thing].kill()
 		_moves.erase(thing)
-	if _hopping == thing:
-		_hop.kill()
-		_hopping = null
+	var grip := App.rig.pointer(hand).grip()
+	_hop.caught(thing, grip.origin)
 	_carried[hand] = thing
-	_grip_offset[hand] = App.rig.pointer(hand).grip().affine_inverse() * thing.global_transform
+	_grip_offset[hand] = grip.affine_inverse() * thing.global_transform
 	Events.play(&"grab", thing.global_position)
 	Events.report(&"taken", {thing = _key[thing], hand = hand})
+	_refresh_hint()
 
 
 func _physics_process(_delta: float) -> void:
@@ -429,6 +425,7 @@ func _return(hand: StringName) -> void:
 	var thing := _carried[hand]
 	_let_go(hand)
 	_move(thing, _home[thing], 0.25)
+	_refresh_hint()
 
 
 func _let_go(hand: StringName) -> void:
@@ -473,6 +470,7 @@ func _put(hand: StringName, cell: int) -> void:
 		judge(&"bad", thing.global_position)
 		Events.play(&"slide", thing.global_position)
 		_move(thing, _home[thing], 0.35)
+		_refresh_hint()
 		count_try()
 		match _match:
 			SIZE:
@@ -499,8 +497,7 @@ func _put(hand: StringName, cell: int) -> void:
 	if not onion_voice:
 		say("It fits!")
 	_arm_hint() # a thing put back is progress
-	if hint_level > 0:
-		_show_hint(hint_level)
+	_refresh_hint()
 
 
 func _hint(level: int) -> void:
@@ -508,12 +505,13 @@ func _hint(level: int) -> void:
 		if _odd_found:
 			say("Put it in the marked cubby.")
 		else:
-			say("Two colours are the same. Which one is different?")
+			if not condition.help_shown():
+				say("Two colours are the same. Which one is different?")
 			if level >= 2:
-				_hop_thing(_things[0])
+				_hop.start(_things[0], _home[_things[0]])
 		return
 	_show_hint(level)
-	if level >= 2:
+	if level >= 2 and not condition.help_shown():
 		say("Look! Its spot is shining.")
 	judge(&"hint", _cell_point[_cell_of(_focus())])
 
@@ -536,6 +534,12 @@ func _cell_of(thing: Target) -> int:
 	return -1
 
 
+## Help that is on follows what the child does: the thing in the hand, else the next one.
+func _refresh_hint() -> void:
+	if hint_level > 0 and _match < ODD_COLOUR and is_running():
+		_show_hint(hint_level)
+
+
 func _show_hint(level: int) -> void:
 	_unhint()
 	var thing := _focus()
@@ -545,20 +549,13 @@ func _show_hint(level: int) -> void:
 	_wiggle.tween_property(_stickers[cell], ^"rotation:z", -0.2, 0.4).set_trans(Tween.TRANS_SINE)
 	_wiggle.tween_property(_stickers[cell], ^"rotation:z", 0.0, 0.2).set_trans(Tween.TRANS_SINE)
 	if not thing in _carried.values():
-		_hop_thing(thing)
+		_hop.start(thing, _home[thing])
 	if level >= 2:
 		_cards[cell].albedo_color = SHINE
 		var material: StandardMaterial3D = thing.get_meta(&"material")
 		material.emission_enabled = true
 		material.emission = material.albedo_color
 		material.emission_energy_multiplier = 1.5
-
-
-func _hop_thing(thing: Target) -> void:
-	_hopping = thing
-	_hop = create_tween().set_loops()
-	_hop.tween_property(thing, ^"global_position", _home[thing] + _frame.basis.y * 0.04, 0.25)
-	_hop.tween_property(thing, ^"global_position", _home[thing], 0.25)
 
 
 ## Stops every hint: stickers still, cubbies and things unlit, a hopping thing back down.
@@ -568,12 +565,7 @@ func _unhint() -> void:
 	if _wiggle:
 		_wiggle.kill()
 		_wiggle = null
-	if _hop:
-		_hop.kill()
-		_hop = null
-	if _hopping:
-		_hopping.global_position = _home[_hopping]
-		_hopping = null
+	_hop.stop()
 	for sticker in _stickers:
 		if sticker:
 			sticker.rotation.z = 0.0
@@ -664,7 +656,7 @@ func _build_shelf() -> void:
 		var reach_setback := clampf(0.52 * (eye_height - 1.0), 0.01, 0.14)
 		var setback := minf(maxf(PREFERRED_SETBACK, table_setback), reach_setback)
 		_frame = seat.translated_local(Vector3.FORWARD * setback)
-		_below = clampf(eye.y - table.transform.origin.y - 0.01, BENCH_HIGHEST, BENCH_LOWEST)
+		_below = eye.y - table.transform.origin.y - 0.01
 	_shelf = Node3D.new()
 	_shelf.name = "Shelf"
 	add_child(_shelf)

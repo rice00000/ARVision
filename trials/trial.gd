@@ -10,23 +10,28 @@ extends Node3D
 ## tries, help used and the whole condition.
 ##
 ## Input hooks run only while a round is running and the world is not paused,
-## so a trial never sees a press meant for the facilitator panel. A press and
+## so a trial never sees a press meant for a menu. A press and
 ## its release can therefore straddle a pause: drop half-done gestures in
 ## [code]_notification(NOTIFICATION_PAUSED)[/code].
 ##
-## Help: [member TrialDef.hint_after] seconds without progress raise the hint
-## level by one (later each round, so help fades; times [member Vision.help_scale]);
-## a raised hand asks for the next level
+## Help: [member TrialCondition.help_after] seconds without progress raise the hint
+## level by one (times [member Vision.help_scale]); a raised hand asks for the next level
 ## at once; probe rounds get none. What each level shows is up to [method _hint].
+## On a [Ladder], help fades as the child climbs: its first step shows all of it from the start. A child who keeps
+## guessing there gets help soon, after every [constant WRONG_TRIES_FOR_HELP] wrong tries.
 
 ## The round is over. [param scored] is false for an abandoned round, which
 ## sends no [signal Events.trial_ended].
 signal ended(success: bool, scored: bool)
 
 const GROUP := &"trial"
-## Seconds without any try before a child in a game whose help comes only when
-## asked (TrialDef.hint_after 0) is reminded, once a block, how to ask.
+## Seconds without any try before a child whose help comes only when asked is reminded, once a block, how to ask.
 const REMIND_AFTER := 8.0
+## Help that shows from the start waits for the things to land.
+const SHOW_HELP_AFTER := 1.0
+const WRONG_TRIES_FOR_HELP := 2
+## Seconds from a wrong try to the help it brings, so the guide's "look again" is heard first.
+const HELP_AFTER_WRONG := 3.0
 const REMINDER := "Stuck? Raise your hand up high, and I'll help."
 
 ## Set by the Session before the scene enters the tree.
@@ -139,20 +144,40 @@ func abandon() -> void:
 	ended.emit(false, false)
 
 
-## Call on every wrong attempt. Restarts the hint clock: a child who tries is not stuck.
+## Call on every wrong attempt. Restarts the hint clock: a child who tries is not stuck. On a ladder, one who keeps
+## missing gets help soon.
 func count_try() -> void:
 	tries += 1
+	if condition.step > 0 and tries % WRONG_TRIES_FOR_HELP == 0 and _has_help():
+		_hint_at = _elapsed + HELP_AFTER_WRONG
+	else:
+		_arm_hint()
+
+
+## From now help waits this long ([member TrialCondition.help_after]), counted from here.
+func wait_for_help(help_after: float) -> void:
+	condition.help_after = help_after
 	_arm_hint()
+
+
+## Hint levels the child needed, over what the step shows everyone.
+func needed_hints() -> int:
+	return 0 if condition.help_shown() else hint_level
 
 
 ## The next hint level, now.
 func escalate() -> void:
-	if condition.probe or hint_level >= def.max_hint:
+	if not _has_help():
 		return
-	hint_level += 1
+	hint_level = def.max_hint if condition.help_shown() else hint_level + 1
 	_hint(hint_level)
 	Events.report(&"hint", {trial = condition.trial, level = hint_level})
 	_arm_hint()
+
+
+## There is a next hint level to give now.
+func can_hint() -> bool:
+	return _running and _has_help()
 
 
 func is_running() -> bool:
@@ -249,7 +274,7 @@ func _process(delta: float) -> void:
 	if not _running or _tutorial_active:
 		return
 	_elapsed += delta
-	if not _reminded and not condition.probe and def.hint_after <= 0.0 and def.max_hint > 0 \
+	if not _reminded and not condition.probe and condition.help_after < 0.0 and def.max_hint > 0 \
 			and _elapsed >= REMIND_AFTER and tries == 0 and hint_level == 0:
 		_reminded = true # once a block: a reminder, not nagging
 		Events.report(&"help_reminded", {trial = condition.trial})
@@ -271,8 +296,14 @@ func _hide_tutorial() -> void:
 		_tutorial_button.target.collision_layer = 0
 
 
+func _has_help() -> bool:
+	return not condition.probe and hint_level < def.max_hint
+
+
 func _arm_hint() -> void:
-	if condition.probe or hint_level >= def.max_hint or def.hint_after <= 0.0:
+	if not _has_help() or condition.help_after < 0.0:
 		_hint_at = 0.0
-		return
-	_hint_at = _elapsed + (def.hint_after + def.hint_fade * condition.round_index) * Vision.help_scale
+	elif condition.help_shown():
+		_hint_at = _elapsed + SHOW_HELP_AFTER
+	else:
+		_hint_at = _elapsed + condition.help_after * Vision.help_scale

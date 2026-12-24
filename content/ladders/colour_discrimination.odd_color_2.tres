@@ -1,0 +1,67 @@
+[gd_resource type="Resource" script_class="Ladder" format=3]
+
+[ext_resource type="Script" path="res://trials/ladder.gd" id="1"]
+[ext_resource type="Script" path="res://trials/ladder_step.gd" id="2"]
+
+[sub_resource type="Resource" id="step_1"]
+script = ExtResource("2")
+label = "Different colors"
+values = Dictionary[StringName, float]({
+&"log2_colour_gap": -3.0
+})
+help_after = 8.0
+
+[sub_resource type="Resource" id="step_2"]
+script = ExtResource("2")
+label = "Near colors"
+values = Dictionary[StringName, float]({
+&"log2_colour_gap": -3.5
+})
+
+[sub_resource type="Resource" id="step_3"]
+script = ExtResource("2")
+label = "Nearer colors"
+values = Dictionary[StringName, float]({
+&"log2_colour_gap": -4.0
+})
+
+[sub_resource type="Resource" id="step_4"]
+script = ExtResource("2")
+label = "Close colors"
+values = Dictionary[StringName, float]({
+&"log2_colour_gap": -4.5
+})
+
+[sub_resource type="Resource" id="step_5"]
+script = ExtResource("2")
+label = "Closer colors"
+values = Dictionary[StringName, float]({
+&"log2_colour_gap": -5.0
+})
+
+[sub_resource type="Resource" id="step_6"]
+script = ExtResource("2")
+label = "Very close colors"
+values = Dictionary[StringName, float]({
+&"log2_colour_gap": -5.5
+})
+
+[sub_resource type="Resource" id="step_7"]
+script = ExtResource("2")
+label = "Almost the same"
+values = Dictionary[StringName, float]({
+&"log2_colour_gap": -6.0
+})
+
+[sub_resource type="Resource" id="step_8"]
+script = ExtResource("2")
+label = "Almost the same"
+values = Dictionary[StringName, float]({
+&"log2_colour_gap": -6.5
+})
+
+[resource]
+script = ExtResource("1")
+label = "Odd Color 2"
+group = &"odd colour"
+steps = Array[ExtResource("2")]([SubResource("step_1"), SubResource("step_2"), SubResource("step_3"), SubResource("step_4"), SubResource("step_5"), SubResource("step_6"), SubResource("step_7"), SubResource("step_8")])

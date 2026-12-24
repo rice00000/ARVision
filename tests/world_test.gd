@@ -24,26 +24,17 @@ func test_the_current_level_follows_the_child() -> void:
 	var world := App.world
 	expect_eq([world.current(TIDY).id, world.current(WALL).id], [&"shadow", &"steady_flow"], "level 1 of each")
 	await world._complete(TIDY, TIDY.levels[0])
-	expect_eq(world.current(TIDY).id, &"shadow", "finished, but low in its range: practise it more")
-	Profile.set_level(TIDY.levels[0].staircase(), TaskProgress.READY_AT)
+	expect_eq(world.current(TIDY).id, &"shadow", "finished, but low on its ladder: practise it more")
+	Ladders.move(TIDY.levels[0].ladder(), 99)
 	expect_eq([world.current(TIDY).id, world.current(WALL).id], [&"similar_shadows", &"steady_flow"], "climbed: the shelf moves on, the wall does not")
 	await world._complete(TIDY, TIDY.levels[2])
-	Profile.set_level(TIDY.levels[2].staircase(), 1.0)
+	Ladders.move(TIDY.levels[2].ladder(), 99)
 	expect_eq(world.current(TIDY).id, &"similar_shadows", "a skipped level stays current")
-	Vision.set_adaptive(false)
 	await world._complete(TIDY, TIDY.levels[1])
-	expect_eq(world.current(TIDY).id, &"bookshelf", "on fixed levels, finishing is enough")
-
-
-func test_every_menu_level_adapts_on_its_own_staircase() -> void:
-	var staircases := {}
-	for task in [TIDY, WALL, preload("res://content/tasks/catch_butterflies.tres")]:
-		for level: TaskLevel in task.levels:
-			if level.plan.is_endless():
-				continue
-			expect(not level.staircase().is_empty(), "%s adapts" % level.title)
-			expect(not staircases.has(level.staircase()), "%s has its own staircase" % level.title)
-			staircases[level.staircase()] = true
+	expect_eq(world.current(TIDY).id, &"similar_shadows", "finished once, still low")
+	for i in Ladders.FOUND_AFTER:
+		Ladders.climb(TIDY.levels[1].ladder(), &"wrong")
+	expect_eq(world.current(TIDY).id, &"bookshelf", "low, but that is this child's step: no waiting for ever")
 
 
 func test_the_room_stays_in_normal_colour_before_and_after_tasks() -> void:
@@ -158,7 +149,7 @@ func test_any_level_plays_at_its_level() -> void:
 	var level := TIDY.level_by_id(&"clutter")
 	expect(await until(func() -> bool: return started.size() == 1, 15.0), "Clutter Search plays with nothing done")
 	expect_eq(App.session.plan, level.plan, "Clutter Search's plan")
-	expect(is_equal_approx(App.session.level(), level.plan.blocks[0].difficulty), "at the card's difficulty")
+	expect_eq([started[0][1].ladder, started[0][1].step], [level.ladder().id, 1], "on the first step of its ladder")
 	expect(App.world.menu == null, "the menu folded away")
 	expect_eq(started[0][1].view.title, "Normal", "played in normal colour")
 

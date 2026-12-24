@@ -8,28 +8,36 @@ extends Resource
 ## Unscored check-in: no help, the staircase does not move. Run the same probe
 ## before and after training for a pre / post comparison.
 @export var probe := false
-## Level for every round, 0-1. Negative = the child's staircase level.
+## A game: every round plays on the child's own step of this ladder, and moves them on it.
+## Empty = a session plan's block, at [member difficulty] or on the skill's staircase.
+@export var ladder: Ladder
+## Without a ladder: the level for every round, 0-1. Negative = the child's staircase level.
 @export_range(-1.0, 1.0) var difficulty := -1.0
-## Axes fixed for this block, by name (e.g. &"direction": 1.0), over the TrialDef's values.
+## Axes fixed for this block, by name (e.g. &"match": 1.0), over the TrialDef's and the ladder's values.
 @export var pins: Dictionary[StringName, float] = {}
-## An adaptive level: these axes follow the child's level for this block, from
-## the first value (level 0, easiest) to the second (level 1, hardest), e.g.
-## &"clutter": Vector2(2, 12). The block then has its own staircase per child
-## ([member staircase]) and [member difficulty] is where a new child starts.
-## Empty = the trial's own driven axis at [member difficulty], fixed.
-@export var drive: Dictionary[StringName, Vector2] = {}
-## The staircase this block moves; empty = its trial's skill. Give each adaptive
-## level its own, so each keeps its purpose: &"visual_matching.shadow".
-@export var staircase: StringName = &""
 ## How the real world is shown. Empty = normal.
 @export var view: View
 ## Replay tutorial for training, read before the first round in a probe.
 @export var intro := ""
 ## Point and pinch from afar with the hand ray. Off: the child reaches out and
 ## grabs (touch, pinch on it, or close the hand on it); the ray then shows only
-## for the facilitator panel.
+## for menus.
 @export var ray := true
 ## Seconds between rounds.
 @export var pause_between := 1.5
 ## Seconds after the last round. A negative value uses [member pause_between].
 @export var pause_after := -1.0
+
+
+## The 0-1 level this child plays the block at now.
+func level() -> float:
+	if ladder:
+		return Ladders.climbed(ladder)
+	return difficulty if difficulty >= 0.0 else Profile.level(trial.skill)
+
+
+## The settings of round [param round_index] for this child; [param pinned] is a level staff fixed (NAN = none).
+func condition(round_index := 0, pinned := NAN) -> TrialCondition:
+	if ladder and is_nan(pinned):
+		return trial.step_condition(ladder, Ladders.step(ladder), round_index, probe, pins)
+	return trial.condition(level() if is_nan(pinned) else pinned, round_index, probe, pins)

@@ -36,10 +36,13 @@ var _target: Target
 var _target_material: StandardMaterial3D
 var _picks: Array[String] = []
 var _hop: Tween
+const TOUCH_COOLDOWN := 0.2
+var _touch_at := {&"left": {}, &"right": {}}
 
 
 func _setup(round_condition: TrialCondition) -> void:
 	_clear()
+	_touch_at = {&"left": {}, &"right": {}}
 	_rng.randomize()
 	round_condition.set_value(&"seed", _rng.seed)
 	var size: float = round_condition.value(&"size", 0.07)
@@ -100,8 +103,13 @@ func _on_selected(_hand: StringName, target: Target, _origin: Vector3, _directio
 	_pick(target)
 
 
-func _on_touched(_hand: StringName, target: Target) -> void:
-	_pick(target)
+func _on_touched(hand: StringName, target: Target) -> void:
+	var last: Dictionary = _touch_at[hand]
+	var now := seconds()
+	var repeated := now - float(last.get(target, -INF)) < TOUCH_COOLDOWN
+	last[target] = now
+	if not repeated:
+		_pick(target)
 
 
 func _pick(toy: Target) -> void:

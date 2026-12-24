@@ -1,0 +1,58 @@
+[gd_resource type="Resource" script_class="Ladder" format=3]
+
+[ext_resource type="Script" path="res://trials/ladder.gd" id="1"]
+[ext_resource type="Script" path="res://trials/ladder_step.gd" id="2"]
+
+[sub_resource type="Resource" id="step_1"]
+script = ExtResource("2")
+label = "70% together"
+values = Dictionary[StringName, float]({
+&"coherence": 0.7
+})
+help_after = 12.0
+
+[sub_resource type="Resource" id="step_2"]
+script = ExtResource("2")
+label = "60% together"
+values = Dictionary[StringName, float]({
+&"coherence": 0.6
+})
+help_after = 12.0
+
+[sub_resource type="Resource" id="step_3"]
+script = ExtResource("2")
+label = "50% together"
+values = Dictionary[StringName, float]({
+&"coherence": 0.5
+})
+help_after = 12.0
+
+[sub_resource type="Resource" id="step_4"]
+script = ExtResource("2")
+label = "40% together"
+values = Dictionary[StringName, float]({
+&"coherence": 0.4
+})
+help_after = -1.0
+
+[sub_resource type="Resource" id="step_5"]
+script = ExtResource("2")
+label = "30% together"
+values = Dictionary[StringName, float]({
+&"coherence": 0.3
+})
+help_after = -1.0
+
+[sub_resource type="Resource" id="step_6"]
+script = ExtResource("2")
+label = "20% together"
+values = Dictionary[StringName, float]({
+&"coherence": 0.2
+})
+help_after = -1.0
+
+[resource]
+script = ExtResource("1")
+label = "Busy Swarm"
+group = &"catching"
+steps = Array[ExtResource("2")]([SubResource("step_1"), SubResource("step_2"), SubResource("step_3"), SubResource("step_4"), SubResource("step_5"), SubResource("step_6")])

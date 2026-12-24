@@ -10,16 +10,16 @@
 [ext_resource type="Texture2D" path="res://content/tasks/pictures/both_ways.svg" id="pic_both_ways"]
 [ext_resource type="Texture2D" path="res://content/tasks/pictures/swarm.svg" id="pic_swarm"]
 [ext_resource type="Texture2D" path="res://content/tasks/pictures/busy_swarm.svg" id="pic_busy_swarm"]
+[ext_resource type="Resource" path="res://content/ladders/butterfly_catch.one_way.tres" id="ladder_one_way"]
+[ext_resource type="Resource" path="res://content/ladders/butterfly_catch.both_ways.tres" id="ladder_both_ways"]
+[ext_resource type="Resource" path="res://content/ladders/butterfly_swarm.swarm.tres" id="ladder_swarm"]
+[ext_resource type="Resource" path="res://content/ladders/butterfly_swarm.busy_swarm.tres" id="ladder_busy_swarm"]
 
 [sub_resource type="Resource" id="circle_1"]
 script = ExtResource("3_block")
 trial = ExtResource("4_catch")
 rounds = 2
-difficulty = 0.0
-drive = Dictionary[StringName, Vector2]({
-&"speed": Vector2(0.12, 0.3)
-})
-staircase = &"butterfly_catch.one_way"
+ladder = ExtResource("ladder_one_way")
 intro = "Butterflies are flying all around you! Catch them with your net. Swing to meet them, not after them."
 ray = false
 pause_between = 3.0
@@ -43,13 +43,8 @@ plan = SubResource("level_1")
 script = ExtResource("3_block")
 trial = ExtResource("4_catch")
 rounds = 2
-difficulty = 0.0
-drive = Dictionary[StringName, Vector2]({
-&"speed": Vector2(0.15, 0.4)
-})
-staircase = &"butterfly_catch.both_ways"
+ladder = ExtResource("ladder_both_ways")
 pins = Dictionary[StringName, float]({
-&"butterflies": 12.0,
 &"rings": 2.0
 })
 intro = "Now they fly both ways! Watch which way each one goes, then swing to meet it."
@@ -75,11 +70,7 @@ plan = SubResource("level_2")
 script = ExtResource("3_block")
 trial = ExtResource("6_swarm")
 rounds = 6
-difficulty = 0.0
-drive = Dictionary[StringName, Vector2]({
-&"coherence": Vector2(0.9, 0.55)
-})
-staircase = &"butterfly_swarm.swarm"
+ladder = ExtResource("ladder_swarm")
 intro = "A whole swarm! Most of them fly the same way round you. Swing your net to meet them."
 ray = false
 pause_between = 0.0
@@ -104,11 +95,7 @@ plan = SubResource("level_3")
 script = ExtResource("3_block")
 trial = ExtResource("6_swarm")
 rounds = 6
-difficulty = 0.0
-drive = Dictionary[StringName, Vector2]({
-&"coherence": Vector2(0.6, 0.2)
-})
-staircase = &"butterfly_swarm.busy_swarm"
+ladder = ExtResource("ladder_busy_swarm")
 intro = "A whole swarm! Most of them fly the same way round you. Swing your net to meet them."
 ray = false
 pause_between = 0.0

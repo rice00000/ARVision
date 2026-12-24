@@ -74,8 +74,6 @@ func test_each_save_keeps_its_own_progress_and_switching_starts_a_fresh_game() -
 	Profile.switch(first)
 	await frames(2)
 	expect_eq([App.main.progress.done, Profile.level(SKILL)], [{&"tidy_shelf": [&"shadow"]}, 0.2], "the first save as it was left")
-	var copied := Profile.copy("Checkpoint")
-	expect(FileAccess.file_exists("%s%s/save.json" % [Profile.ROOT, copied]), "a copy of what is on disk")
 	Profile.switch(second)
 	await frames(2)
 	expect_eq(App.main.progress.done, {&"break_wall": [&"mixed_flow"]}, "the second save was written when it was left")

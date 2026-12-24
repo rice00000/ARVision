@@ -13,28 +13,6 @@ extends Resource
 @export var plan: SessionPlan
 
 
-## The staircase of this level's adaptive block (Block.drive), or &"" when it plays fixed.
-func staircase() -> StringName:
-	if plan == null: # Turn to Fit runs its own activity.
-		return &""
-	for block in plan.blocks:
-		if not block.drive.is_empty():
-			return block.staircase if not block.staircase.is_empty() else block.trial.skill
-	return &""
-
-
-## How far up its range the child has climbed this level, 0 to 1; -1 when the
-## level plays fixed (not adaptive, or the child is on fixed levels).
-func climbed() -> float:
-	var key := staircase()
-	if key.is_empty() or not Vision.adaptive:
-		return -1.0
-	for block in plan.blocks:
-		if not block.drive.is_empty():
-			return Profile.level(key, maxf(block.difficulty, 0.0))
-	return -1.0
-
-
-## Whether the child has played this level's staircase at all.
-func played() -> bool:
-	return not staircase().is_empty() and staircase() in Profile.skills()
+## The ladder this level is played on, or null (Turn to Fit runs its own activity).
+func ladder() -> Ladder:
+	return plan.blocks[0].ladder if plan else null

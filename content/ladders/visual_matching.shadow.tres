@@ -1,0 +1,77 @@
+[gd_resource type="Resource" script_class="Ladder" format=3]
+
+[ext_resource type="Script" path="res://trials/ladder.gd" id="1"]
+[ext_resource type="Script" path="res://trials/ladder_step.gd" id="2"]
+
+[sub_resource type="Resource" id="step_1"]
+script = ExtResource("2")
+label = "1 thing, big"
+values = Dictionary[StringName, float]({
+&"things": 1.0,
+&"size": 0.075
+})
+help_after = 0.0
+
+[sub_resource type="Resource" id="step_2"]
+script = ExtResource("2")
+label = "2 things, big"
+values = Dictionary[StringName, float]({
+&"things": 2.0,
+&"size": 0.075
+})
+help_after = 0.0
+
+[sub_resource type="Resource" id="step_3"]
+script = ExtResource("2")
+label = "2 things, big"
+values = Dictionary[StringName, float]({
+&"things": 2.0,
+&"size": 0.075
+})
+help_after = 6.0
+
+[sub_resource type="Resource" id="step_4"]
+script = ExtResource("2")
+label = "3 things, big"
+values = Dictionary[StringName, float]({
+&"things": 3.0,
+&"size": 0.075
+})
+help_after = 6.0
+
+[sub_resource type="Resource" id="step_5"]
+script = ExtResource("2")
+label = "3 things"
+values = Dictionary[StringName, float]({
+&"things": 3.0
+})
+help_after = 8.0
+
+[sub_resource type="Resource" id="step_6"]
+script = ExtResource("2")
+label = "4 things"
+values = Dictionary[StringName, float]({
+&"things": 4.0
+})
+
+[sub_resource type="Resource" id="step_7"]
+script = ExtResource("2")
+label = "5 things"
+values = Dictionary[StringName, float]({
+&"things": 5.0
+})
+help_after = 12.0
+
+[sub_resource type="Resource" id="step_8"]
+script = ExtResource("2")
+label = "5 things"
+values = Dictionary[StringName, float]({
+&"things": 5.0
+})
+help_after = -1.0
+
+[resource]
+script = ExtResource("1")
+label = "Shadow Match"
+group = &"matching"
+steps = Array[ExtResource("2")]([SubResource("step_1"), SubResource("step_2"), SubResource("step_3"), SubResource("step_4"), SubResource("step_5"), SubResource("step_6"), SubResource("step_7"), SubResource("step_8")])

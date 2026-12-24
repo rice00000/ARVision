@@ -301,8 +301,8 @@ func _button(task: Task, level: TaskLevel, next: bool) -> Target:
 		for text in [label, reward]:
 			text.modulate = INK_COLOR
 			text.outline_size = 0
-	if level.played() and level.climbed() >= 0.0:
-		_climb_bar(look, level.climbed())
+	if level.ladder() and Ladders.rounds(level.ladder()) > 0:
+		_climb_bar(look, Ladders.climbed(level.ladder()))
 	if done:
 		var medal := MeshInstance3D.new()
 		medal.mesh = SphereMesh.new()
@@ -314,7 +314,7 @@ func _button(task: Task, level: TaskLevel, next: bool) -> Target:
 	return button
 
 
-## A thin bar along the card's foot: how far up this level's range the child has
+## A thin bar along the card's foot: how far up this level's ladder the child has
 ## climbed (gold), so staff and children see where they are.
 static func _climb_bar(look: Node3D, climbed: float) -> void:
 	var left := -CARD.x * 0.5 + PICTURE_INSET + PICTURE + 0.01 # beside the picture, under the title

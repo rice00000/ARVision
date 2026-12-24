@@ -29,6 +29,14 @@ name = &"dots"
 easy = 200.0
 fixed = nan
 
+[sub_resource type="Resource" id="dot_radius"]
+script = ExtResource("2_axis")
+name = &"dot_radius"
+easy = 0.02
+fixed = nan
+scaled_by = &"size"
+scaled_max = 0.04
+
 [sub_resource type="Resource" id="speed"]
 script = ExtResource("2_axis")
 name = &"speed"
@@ -76,7 +84,7 @@ script = ExtResource("1_def")
 title = "Read the flow (competing)"
 scene = ExtResource("3_scene")
 skill = &"global_motion_competing"
-axes = Array[ExtResource("2_axis")]([SubResource("coherence"), SubResource("competing"), SubResource("direction"), SubResource("dots"), SubResource("speed"), SubResource("dot_lifetime"), SubResource("half_width"), SubResource("half_height"), SubResource("half_depth"), SubResource("distance"), SubResource("tolerance")])
+axes = Array[ExtResource("2_axis")]([SubResource("coherence"), SubResource("competing"), SubResource("direction"), SubResource("dots"), SubResource("dot_radius"), SubResource("speed"), SubResource("dot_lifetime"), SubResource("half_width"), SubResource("half_height"), SubResource("half_depth"), SubResource("distance"), SubResource("tolerance")])
 notes = "Same scene as motion.tres, but the noise is one flow opposite to the answer. Coherence stays a strict majority (0.55 at the hard end of 200 dots), otherwise the answer would be the minority flow."
-hint_after = 0.0
+hint_after = -1.0
 max_hint = 1

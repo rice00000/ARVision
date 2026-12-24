@@ -197,9 +197,9 @@ func test_release_elsewhere_tracking_loss_and_pause_return_it_unscored() -> void
 				input.press(&"right", &"trigger_click", false)
 				input.track(&"right", true)
 			"pause":
-				input.menu()
+				App.hold_pause(&"menu", true)
 				input.press(&"right", &"trigger_click", false)
-				input.menu()
+				App.hold_pause(&"menu", false)
 		await wait(TRIAL.TAKE_PAUSE + 0.3)
 		expect(trial.get("_carried").is_empty(), "%s frees the hand" % reason)
 		expect(thing.global_position.is_equal_approx(trial.get("_home")[thing]), "%s returns it to the bench" % reason)
@@ -262,6 +262,25 @@ func test_clutter_scatters_junk_that_fits_no_sticker_among_the_things() -> void:
 	expect(trial.get("_placed").has(thing), "a thing in the mess still goes home")
 
 
+func test_help_on_the_shelf_follows_the_thing_in_the_hand() -> void:
+	var trial := await _start()
+	trial.escalate()
+	var stickers: Array = trial.get("_stickers")
+	var moving := func(sticker: Node3D) -> bool: return sticker != null and absf(sticker.rotation.z) > 0.001
+	var things: Array = trial.get("_things")
+	for thing: Target in [things[2], things[1]]:
+		var own: Node3D = stickers[_cell(trial, trial.get("_key")[thing])]
+		await _tip_to(App.head().global_position + Vector3(0.0, -0.25, -0.15))
+		await _tip_to(thing.global_position)
+		input.press(&"right", &"trigger_click", true)
+		await wait(0.1)
+		expect_eq(stickers.filter(moving), [own], "its own cubby shows")
+		await _tip_to(App.head().global_position + Vector3(0.0, -0.25, -0.15))
+		input.press(&"right", &"trigger_click", false)
+		await wait(TRIAL.RELEASE_DELAY + 0.6)
+		expect(trial.get("_carried").is_empty() and stickers.filter(moving).size() == 1, "let go: help goes back to the next thing")
+
+
 func test_odd_colour_levels_narrow_the_gap_with_three_blocks_and_one_blank_cubby() -> void:
 	var previous_gap := INF
 	for level_id in [&"odd_color_1", &"odd_color_2"]:
@@ -286,7 +305,7 @@ func test_odd_colour_levels_narrow_the_gap_with_three_blocks_and_one_blank_cubby
 
 
 func test_odd_colour_scores_the_choice_before_placement_and_only_once_after_success() -> void:
-	var trial := await _start(2, 0.0, {&"match": 3.0, &"colour_step": 2.0})
+	var trial := await _start(2, 0.0, {&"match": 3.0, &"log2_colour_gap": -3.0})
 	var picked := record(Events.picked)
 	var ended := record(Events.trial_ended)
 	var cue: MeshInstance3D = trial.get("_placement_outline")
@@ -312,20 +331,20 @@ func test_odd_colour_scores_the_choice_before_placement_and_only_once_after_succ
 	expect(not cue.visible, "the next round starts with the outline hidden")
 
 
-func test_adaptive_colour_adjusts_from_the_first_unaided_choice() -> void:
+func test_adaptive_colour_climbs_its_ladder_from_the_first_unaided_choice() -> void:
 	var plan := SHELF_TASK.level_by_id(&"odd_color_adaptive").plan
 	await boot(plan)
 	var ended := record(Events.trial_ended)
 	App.session.play(plan)
-	var levels := [0.3, 0.3, 0.45, 0.3, 0.3, 0.45, 0.3, 0.15]
-	for i in levels.size():
+	var steps := [1, 2, 3, 2, 2, 3, 2, 1]
+	for i in steps.size():
 		var active := func() -> bool:
 			var trial := App.session.trial
 			return trial != null and trial.is_running() and trial.condition.round_index == i
 		expect(await until(active), "round %d starts" % i)
 		var trial := App.session.trial
-		expect(is_equal_approx(trial.condition.level, levels[i]), "round %d uses the adapted difficulty" % i)
-		if i == levels.size() - 1:
+		expect_eq(trial.condition.step, steps[i], "round %d is on the child's step" % i)
+		if i == steps.size() - 1:
 			break
 		if i == 5:
 			await raise_hand(&"left")
@@ -338,9 +357,8 @@ func test_adaptive_colour_adjusts_from_the_first_unaided_choice() -> void:
 		[true, true, false, true, true, false, false], "wrong and assisted picks both step down")
 	expect(ended[2][2].values.colour_gap < ended[1][2].values.colour_gap, "higher difficulty narrows the hue gap")
 	expect(is_equal_approx(ended[3][2].values.colour_gap, ended[1][2].values.colour_gap), "a miss widens it again")
-	var skill: StringName = plan.blocks[0].trial.skill
 	App.session.skip_block()
 	expect_eq(ended.size(), 7, "abandoning the live round is unscored")
 	Save.write()
 	Save.reload()
-	expect(is_equal_approx(Profile.level(skill), 0.15), "the child's difficulty persists")
+	expect_eq([Ladders.step(plan.blocks[0].ladder), Ladders.rounds(plan.blocks[0].ladder)], [1, 7], "the child's step persists")

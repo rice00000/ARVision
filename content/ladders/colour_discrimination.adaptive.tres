@@ -1,0 +1,108 @@
+[gd_resource type="Resource" script_class="Ladder" format=3]
+
+[ext_resource type="Script" path="res://trials/ladder.gd" id="1"]
+[ext_resource type="Script" path="res://trials/ladder_step.gd" id="2"]
+
+[sub_resource type="Resource" id="step_1"]
+script = ExtResource("2")
+label = "Hue 1/3 of the wheel apart"
+values = Dictionary[StringName, float]({
+&"log2_colour_gap": -1.5
+})
+
+[sub_resource type="Resource" id="step_2"]
+script = ExtResource("2")
+label = "Hue 1/4 of the wheel apart"
+values = Dictionary[StringName, float]({
+&"log2_colour_gap": -2.0
+})
+
+[sub_resource type="Resource" id="step_3"]
+script = ExtResource("2")
+label = "Hue 1/6 of the wheel apart"
+values = Dictionary[StringName, float]({
+&"log2_colour_gap": -2.5
+})
+
+[sub_resource type="Resource" id="step_4"]
+script = ExtResource("2")
+label = "Hue 1/8 of the wheel apart"
+values = Dictionary[StringName, float]({
+&"log2_colour_gap": -3.0
+})
+
+[sub_resource type="Resource" id="step_5"]
+script = ExtResource("2")
+label = "Hue 1/11 of the wheel apart"
+values = Dictionary[StringName, float]({
+&"log2_colour_gap": -3.5
+})
+
+[sub_resource type="Resource" id="step_6"]
+script = ExtResource("2")
+label = "Hue 1/16 of the wheel apart"
+values = Dictionary[StringName, float]({
+&"log2_colour_gap": -4.0
+})
+
+[sub_resource type="Resource" id="step_7"]
+script = ExtResource("2")
+label = "Hue 1/23 of the wheel apart"
+values = Dictionary[StringName, float]({
+&"log2_colour_gap": -4.5
+})
+
+[sub_resource type="Resource" id="step_8"]
+script = ExtResource("2")
+label = "Hue 1/32 of the wheel apart"
+values = Dictionary[StringName, float]({
+&"log2_colour_gap": -5.0
+})
+
+[sub_resource type="Resource" id="step_9"]
+script = ExtResource("2")
+label = "Hue 1/45 of the wheel apart"
+values = Dictionary[StringName, float]({
+&"log2_colour_gap": -5.5
+})
+
+[sub_resource type="Resource" id="step_10"]
+script = ExtResource("2")
+label = "Hue 1/64 of the wheel apart"
+values = Dictionary[StringName, float]({
+&"log2_colour_gap": -6.0
+})
+
+[sub_resource type="Resource" id="step_11"]
+script = ExtResource("2")
+label = "Hue 1/91 of the wheel apart"
+values = Dictionary[StringName, float]({
+&"log2_colour_gap": -6.5
+})
+
+[sub_resource type="Resource" id="step_12"]
+script = ExtResource("2")
+label = "Hue 1/128 of the wheel apart"
+values = Dictionary[StringName, float]({
+&"log2_colour_gap": -7.0
+})
+
+[sub_resource type="Resource" id="step_13"]
+script = ExtResource("2")
+label = "Hue 1/181 of the wheel apart"
+values = Dictionary[StringName, float]({
+&"log2_colour_gap": -7.5
+})
+
+[sub_resource type="Resource" id="step_14"]
+script = ExtResource("2")
+label = "Hue 1/256 of the wheel apart"
+values = Dictionary[StringName, float]({
+&"log2_colour_gap": -8.0
+})
+
+[resource]
+script = ExtResource("1")
+label = "Odd Color Adaptive"
+group = &"odd colour"
+steps = Array[ExtResource("2")]([SubResource("step_1"), SubResource("step_2"), SubResource("step_3"), SubResource("step_4"), SubResource("step_5"), SubResource("step_6"), SubResource("step_7"), SubResource("step_8"), SubResource("step_9"), SubResource("step_10"), SubResource("step_11"), SubResource("step_12"), SubResource("step_13"), SubResource("step_14")])

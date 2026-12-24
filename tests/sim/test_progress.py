@@ -40,6 +40,8 @@ class Report(unittest.TestCase):
                    for i, right in enumerate([1, 3])]
         history.append({"place": "table", "title": "Alchemy table", "time": 1.79e9 + 3 * week, "done": False, "scores": {}})
         save = {"version": 1, "nodes": {"levels": {"levels": {"visual_matching": 0.4}, "streaks": {}},
+                                        "ladders": {"places": {"visual_matching.shadow": {
+                                            "step": 3, "streak": 0, "settled": True, "held": True, "rounds": 3, "stalls": 1}}},
                                         "check_ins": {"history": history, "asked": []},
                                         "vision": {"view": {"title": "High contrast"}, "size_scale": 1.5, "revision": 2}}}
         (folder / "save.json").write_text(json.dumps(typed(save)))
@@ -51,6 +53,14 @@ class Report(unittest.TestCase):
                  {"type": "event", "what": "level", "time": 1.79e9 + 60,
                   "data": {"skill": "visual_matching", "before": 0.3, "after": 0.4}},
                  {"type": "event", "what": "task_done", "time": 1.79e9 + 130, "data": {}}]
+        for number, (first_try, after) in enumerate([(True, 2), (True, 3), (False, 2)]):
+            time = 1.79e9 + 200 + number
+            lines += [{"type": "trial_end", "skill": "visual_matching", "success": True, "time": time,
+                       "data": {"ladder": "visual_matching.shadow", "first_try": first_try, "hint": 0, "probe": False, "seconds": 9.0}},
+                      {"type": "event", "what": "step", "time": time,
+                       "data": {"ladder": "visual_matching.shadow", "before": 1, "after": after, "steps": 9}}]
+        lines.append({"type": "event", "what": "step_set", "time": 1.79e9 + 300,
+                      "data": {"ladder": "visual_matching.shadow", "before": 2, "after": 3, "steps": 9, "held": True}})
         (folder / "logs" / "a.jsonl").write_text("\n".join(json.dumps(line) for line in lines) + "\n{cut off")
         (self.root / "profiles" / "test_s1").mkdir()
 
@@ -65,6 +75,8 @@ class Report(unittest.TestCase):
         self.assertEqual(len(kid["check_ins"]), 3)
         self.assertEqual(kid["practice"]["visual_matching"]["rounds"], 1, "check-in rounds are not practice")
         self.assertEqual([level for _, level in kid["levels"]["visual_matching"]], [0.4], "the level at the end of the day")
+        self.assertEqual([climbed for _, climbed in kid["climbs"]["visual_matching.shadow"]], [0.25], "where staff left them that day")
+        self.assertEqual((kid["games"]["visual_matching.shadow"]["rounds"], kid["games"]["visual_matching.shadow"]["first_try"]), (3, 2))
         self.assertEqual(kid["finished"], 1)
         self.assertEqual(kid["vision"]["size_scale"], 1.5)
 
@@ -73,7 +85,9 @@ class Report(unittest.TestCase):
         self.assertIn("Asha", page)
         self.assertIn("Shapes on the shelf", page)
         self.assertIn("1 check-in was started but not finished", page)
-        self.assertEqual(page.count("<tr><td>"), 3, "two finished check-ins and one practice row")
+        self.assertEqual(page.count("<tr><td>"), 4, "two finished check-ins, one game and one session-plan skill")
+        self.assertIn("Shadow Match", page)
+        self.assertRegex(page, r"step 3 of \d+, kept there")
         self.assertIn("High contrast", page)
 
 

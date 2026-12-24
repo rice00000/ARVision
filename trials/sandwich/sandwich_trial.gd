@@ -1,4 +1,6 @@
 extends Trial
+## Copy a sandwich, layer by layer, from a sample.
+## Hints: 1 a spoken tip on where to look, 2 the piece that comes next hops, until the round is done.
 
 const Visuals := preload("res://trials/sandwich/sandwich_visuals.gd")
 const Serving := preload("res://trials/sandwich/sandwich_serving.gd")
@@ -28,6 +30,7 @@ var _offset := Vector3.ZERO
 var _release_at := -1.0
 var _take_at := 0.0
 var _celebrating := false
+var _hop := Hop.new()
 
 
 func _setup(round_condition: TrialCondition) -> void:
@@ -36,7 +39,7 @@ func _setup(round_condition: TrialCondition) -> void:
 	var seat := App.reality.facing_surface(table)
 	var eye_height := seat.origin.y - App.rig.global_position.y
 	var reach_scale := clampf(eye_height / 1.22, 0.83, 1.0)
-	var below := clampf(seat.origin.y - table.transform.origin.y - 0.02, 0.26, 0.37)
+	var below := seat.origin.y - table.transform.origin.y - 0.02
 	var setback := clampf(0.4 * (eye_height - 1.0), 0.02, 0.07)
 	_counter = Node3D.new()
 	_counter.name = "Counter"
@@ -45,7 +48,7 @@ func _setup(round_condition: TrialCondition) -> void:
 	Visuals.counter(_counter, WELL_POSITIONS, PLATE)
 	_recipe = ["lettuce", "tomato", "cheese"]
 	_recipe.shuffle() # fewer fillings are easier
-	_recipe = _recipe.slice(0, clampi(roundi(round_condition.value(&"fillings", 3.0)), 1, 3))
+	_recipe = _recipe.slice(0, roundi(round_condition.value(&"fillings")))
 	_recipe.append("bread")
 	var tray := _recipe.duplicate()
 	tray.shuffle()
@@ -113,7 +116,7 @@ func _on_button(hand: StringName, action: StringName, pressed: bool) -> void:
 		var thing := _things[key]
 		if thing.get_parent() == _stack or _moves.has(key):
 			continue
-		var local := thing.to_local(grip)
+		var local := thing.to_local(_hop.reach(thing, grip))
 		var half: Vector3 = Visuals.SIZES[key] * 0.5 + Vector3(0.020, 0.029, 0.020)
 		var gap := local.length_squared()
 		if absf(local.x) <= half.x and absf(local.y) <= half.y and absf(local.z) <= half.z and gap < best:
@@ -122,6 +125,8 @@ func _on_button(hand: StringName, action: StringName, pressed: bool) -> void:
 	if not _held.is_empty():
 		_hand = hand
 		var thing := _things[_held]
+		_hop.caught(thing, grip)
+		_hop.stop()
 		_offset = thing.global_position - grip
 		Events.play(&"grab", thing.global_position)
 		Events.report(&"sandwich_taken", {ingredient = _held, hand = hand})
@@ -148,6 +153,7 @@ func _drop() -> void:
 	if Vector2(offset.x, offset.z).length() > DROP_RADIUS or offset.y < -0.062 or offset.y > 0.155:
 		Events.play(&"slide", at)
 		_move(key, _homes[key])
+		_refresh_hint()
 		return
 	var expected := _recipe[_placed]
 	var correct := key == expected
@@ -158,6 +164,7 @@ func _drop() -> void:
 		judge(&"bad", _stack.to_global(Vector3.UP * _stack_height))
 		say("Look at the sample again. Which layer comes next?")
 		_move(key, _homes[key])
+		_refresh_hint()
 		return
 	thing.reparent(_stack)
 	thing.collision_layer = 0
@@ -178,6 +185,7 @@ func _drop() -> void:
 		_serving.start(_stack, _layers, _sample)
 	else:
 		_arm_hint()
+		_refresh_hint()
 
 
 func _move(key: String, to: Transform3D) -> void:
@@ -191,8 +199,18 @@ func _served() -> void:
 	finish(true, {assembly_seconds = _assembly_seconds, ending = "served"})
 
 
-func _hint(_level: int) -> void:
-	say("Look at the sample from the bottom up. Which layer goes just above the ones on your plate?")
+func _hint(level: int) -> void:
+	if level == 1:
+		say("Look at the sample from the bottom up. Which layer goes just above the ones on your plate?")
+	_refresh_hint()
+
+
+## The next piece hops in the tray, unless a hand holds something.
+func _refresh_hint() -> void:
+	_hop.stop()
+	if hint_level >= 2 and _held.is_empty():
+		var next := _recipe[_placed]
+		_hop.start(_things[next], _counter.to_global(_homes[next].origin))
 
 
 func escalate() -> void:
@@ -210,6 +228,7 @@ func _release() -> void:
 func _return_held() -> void:
 	_things[_held].transform = _homes[_held]
 	_release()
+	_refresh_hint()
 
 
 func _on_tracking(hand: StringName, tracked: bool) -> void:
@@ -226,6 +245,7 @@ func _notification(what: int) -> void:
 func _teardown() -> void:
 	if not _held.is_empty():
 		_return_held()
+	_hop.stop()
 	_serving.stop()
 	_celebrating = false
 

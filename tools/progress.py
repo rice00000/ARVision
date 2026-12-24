@@ -10,7 +10,8 @@ build/progress/progress.csv (every check-in, one row per skill, for a spreadshee
 What it shows per child:
   check-ins     no-help rounds on things the child never trains on (modules/check_ins):
                 the score per skill over time, the clearest sign of change
-  training      each skill's level (0 easiest .. 1 hardest) as the staircase moved it
+  games         the step of its ladder the child stands on in each game, day by day, and how rounds went
+  training      session plans: each skill's level (0 easiest .. 1 hardest) as the staircase moved it
   practice      rounds played, right first time, help used, per skill
   vision        the child's current vision profile (core/vision.gd)
 Test saves (names starting "test") are left out unless --tests.
@@ -22,6 +23,7 @@ import html
 import io
 import json
 import os
+import re
 import subprocess
 import sys
 import tarfile
@@ -52,10 +54,31 @@ COLOURS = ["#2a6fdb", "#d9822b", "#2f9e6a", "#b54aa8", "#c43d3d", "#5c6bc0", "#8
 
 
 def skill_name(skill):
-    """A level's own staircase ("visual_matching.similar_shadows") reads "Shapes on the shelf (similar shadows)"."""
-    base, _, level = skill.partition(".")
-    name = SKILL_NAMES.get(base, base.replace("_", " ").capitalize())
-    return f"{name} ({level.replace('_', ' ')})" if level else name
+    return SKILL_NAMES.get(skill, skill.replace("_", " ").capitalize())
+
+
+def ladders():
+    """Ladder id -> (the game's name, its number of steps), from content/ladders/."""
+    found = {}
+    for path in (godot.ROOT / "content" / "ladders").glob("*.tres"):
+        steps, _, ladder = path.read_text(encoding="utf-8").partition("[resource]")
+        found[path.stem] = (re.search(r'(?m)^label = "(.+)"$', ladder)[1], steps.count("[sub_resource "))
+    return found
+
+
+LADDERS = ladders()
+
+
+def summary():
+    return {"rounds": 0, "first_try": 0, "help": 0, "seconds": 0.0}
+
+
+def ends_of_days(values):
+    """[(time, value)] with one point a day: where it ended that day."""
+    last = {}
+    for time, value in sorted(values):
+        last[datetime.fromtimestamp(time).date()] = (time, value)
+    return sorted(last.values())
 
 
 def user_data():
@@ -140,7 +163,8 @@ def child(folder, label):
     save = read_save(folder)
     sessions = read_logs(folder)
     levels = defaultdict(list)          # skill -> [(time, level)]
-    practice = defaultdict(lambda: {"rounds": 0, "first_try": 0, "help": 0, "seconds": 0.0})
+    climbs = defaultdict(list)          # ladder -> [(time, how far up it, 0..1)]
+    practice, games = defaultdict(summary), defaultdict(summary)
     finished, minutes, days = 0, 0.0, set()
     for session in sessions:
         times = [line["time"] for line in session if "time" in line]
@@ -153,26 +177,24 @@ def child(folder, label):
                 if not levels[data["skill"]]:
                     levels[data["skill"]].append((line["time"], data["before"]))
                 levels[data["skill"]].append((line["time"], data["after"]))
-            elif line.get("type") == "event" and line.get("what") in ("level_set",):
-                levels[line["data"]["skill"]].append((line["time"], line["data"]["after"]))
+            elif line.get("type") == "event" and line.get("what") in ("step", "step_set"):
+                data = line["data"]
+                climbs[data["ladder"]].append((line["time"], (data["after"] - 1) / (data["steps"] - 1)))
             elif line.get("type") == "event" and line.get("what") == "task_done":
                 finished += 1
             elif line.get("type") == "trial_end" and not line["data"].get("probe"):
-                p = practice[line["skill"]]
+                ladder = line["data"].get("ladder")
+                p = games[ladder] if ladder else practice[line["skill"]]
                 p["rounds"] += 1
                 p["first_try"] += int(bool(line["data"].get("first_try")))
                 p["help"] += int(line["data"].get("hint", 0) > 0)
                 p["seconds"] += float(line["data"].get("seconds", 0.0))
-    daily = {}  # one point a day: where the level ended that day
-    for skill, values in levels.items():
-        last = {}
-        for time, level in sorted(values):
-            last[datetime.fromtimestamp(time).date()] = (time, level)
-        daily[skill] = sorted(last.values())
     history = save.get("check_ins", {}).get("history", [])
     current = save.get("levels", {}).get("levels", {})
     return {"id": folder.name, "name": label, "sessions": len(sessions), "days": len(days), "minutes": minutes,
-            "finished": finished, "levels": daily, "current": current, "practice": dict(practice),
+            "finished": finished, "levels": {s: ends_of_days(v) for s, v in levels.items()}, "current": current,
+            "climbs": {ladder: ends_of_days(v) for ladder, v in climbs.items()},
+            "places": save.get("ladders", {}).get("places", {}), "practice": dict(practice), "games": dict(games),
             "check_ins": history, "vision": save.get("vision", {}),
             "last": max((line["time"] for s in sessions for line in s if "time" in line), default=0)}
 
@@ -232,6 +254,16 @@ def colour_of(skills):
     return {skill: COLOURS[i % len(COLOURS)] for i, skill in enumerate(skills)}
 
 
+def practice_table(first, rows):
+    """How rounds went: rows = [(name, summary, where the child is now)]."""
+    cells = "".join(f'<tr><td>{esc(name)}</td><td class="num">{esc(now)}</td><td class="num">{p["rounds"]}</td>'
+                    f'<td class="num">{p["first_try"] / p["rounds"] * 100:.0f}%</td>'
+                    f'<td class="num">{p["help"] / p["rounds"] * 100:.0f}%</td>'
+                    f'<td class="num">{p["seconds"] / p["rounds"]:.0f} s</td></tr>' for name, p, now in rows)
+    return (f"<table><tr><th>{first}</th><th>Now</th><th>Rounds</th><th>Right first time, no help</th>"
+            f"<th>Had help</th><th>Time a round</th></tr>{cells}</table>")
+
+
 def section(kid):
     finished_checks = [c for c in kid["check_ins"] if c.get("done")]
     check_skills = []
@@ -239,7 +271,7 @@ def section(kid):
         for skill in entry.get("scores", {}):
             if skill not in check_skills:
                 check_skills.append(skill)
-    colours = colour_of(sorted(set(check_skills) | set(kid["levels"]) | set(kid["practice"])))
+    colours = colour_of(sorted(set(check_skills) | set(kid["levels"])))
     parts = [f'<section><h2>{esc(kid["name"])}</h2>',
              f'<p class="meta">{kid["days"]} day{"s" if kid["days"] != 1 else ""} played, {kid["sessions"]} sessions, '
              f'{kid["minutes"]:.0f} minutes, {kid["finished"]} levels finished'
@@ -252,7 +284,7 @@ def section(kid):
         values = [(c["time"], c["scores"][skill]["right"] / c["scores"][skill]["rounds"])
                   for c in finished_checks if skill in c.get("scores", {}) and c["scores"][skill]["rounds"]]
         series.append((skill_name(skill), colours[skill], values))
-    parts.append(chart(series, percent=True, empty="No check-in finished yet. The first one comes before the first menu."))
+    parts.append(chart(series, percent=True, empty="No check-in finished."))
     if finished_checks:
         rows = []
         for entry in reversed(finished_checks):
@@ -267,31 +299,32 @@ def section(kid):
     if unfinished:
         parts.append(f'<p class="small">{unfinished} check-in{"s were" if unfinished > 1 else " was"} started but not finished (left out above).</p>')
 
-    parts.append("<h3>Training level</h3><p class=\"why\">Where each skill's difficulty stood at the end of each day "
-                 "(0 easiest, 1 hardest). It moves up after two rounds right first time without help, down after a miss.</p>")
-    parts.append(chart([(skill_name(s), colours[s], v) for s, v in sorted(kid["levels"].items())],
-                       empty="No level has moved yet (menu levels at a fixed difficulty do not move it)."))
+    parts.append("<h3>Games</h3><p class=\"why\">How far up each game's ladder the child was at the end of each day. "
+                 "They go up a step after rounds right first time, down after a miss. The first steps show the help "
+                 "from the start, so \"had help\" is high there for everyone.</p>")
+    climbed = colour_of(sorted(kid["climbs"]))
+    parts.append(chart([(LADDERS[ladder][0], climbed[ladder], v) for ladder, v in sorted(kid["climbs"].items())],
+                       percent=True, empty="No game played yet."))
+    if kid["games"]:
+        parts.append(practice_table("Game", [
+            (LADDERS[ladder][0], p, "step %d of %d%s" % (kid["places"][ladder]["step"], LADDERS[ladder][1],
+                                                         ", kept there" if kid["places"][ladder]["held"] else ""))
+            for ladder, p in sorted(kid["games"].items())]))
 
     if kid["practice"]:
-        rows = []
-        for skill, p in sorted(kid["practice"].items()):
-            if not p["rounds"]:
-                continue
-            now = f'{kid["current"][skill]:.2f}' if skill in kid["current"] else "-"
-            rows.append(f'<tr><td>{esc(skill_name(skill))}</td><td class="num">{p["rounds"]}</td>'
-                        f'<td class="num">{p["first_try"] / p["rounds"] * 100:.0f}%</td>'
-                        f'<td class="num">{p["help"] / p["rounds"] * 100:.0f}%</td>'
-                        f'<td class="num">{p["seconds"] / p["rounds"]:.0f} s</td><td class="num">{now}</td></tr>')
-        parts.append("<h3>Practice</h3><p class=\"why\">Every training round (check-ins left out).</p>"
-                     "<table><tr><th>Skill</th><th>Rounds</th><th>Right first time</th><th>Needed help</th>"
-                     "<th>Time a round</th><th>Level now</th></tr>" + "".join(rows) + "</table>")
+        parts.append("<h3>Session plans</h3><p class=\"why\">Where each skill's level stood at the end of each day "
+                     "(0 easiest, 1 hardest). It moves up after two rounds right first time without help, down after a miss.</p>")
+        parts.append(chart([(skill_name(s), colours[s], v) for s, v in sorted(kid["levels"].items())],
+                           empty="No level has moved yet (blocks at a fixed difficulty do not move it)."))
+        parts.append(practice_table("Skill", [
+            (skill_name(skill), p, f'{kid["current"][skill]:.2f}' if skill in kid["current"] else "-")
+            for skill, p in sorted(kid["practice"].items())]))
 
     vision = kid["vision"]
     if vision:
         view = vision.get("view", {})
         settings = [f'Filter: {esc(view.get("title", "Normal"))}', f'size ×{vision.get("size_scale", 1):.2f}',
-                    f'help wait ×{vision.get("help_scale", 1):.2f}', f'time ×{vision.get("time_scale", 1):.1f}',
-                    "adaptive levels" if vision.get("adaptive_levels", vision.get("adaptive", True)) else "fixed levels"]
+                    f'help wait ×{vision.get("help_scale", 1):.2f}', f'time ×{vision.get("time_scale", 1):.1f}']
         if vision.get("preset"):
             settings.insert(0, f'started from {esc(vision["preset"])}')
         parts.append(f'<h3>Vision settings now</h3><p>{", ".join(settings)} '

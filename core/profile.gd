@@ -5,7 +5,7 @@ extends Node
 ## user://profiles/<id>/save.json   progress and training levels (Save)
 ## user://profiles/<id>/logs/       the research log (Log)
 ## [/codeblock]
-## The team names saves and picks them on the facilitator panel; a child never
+## The team names saves and picks them on the staff page; a child never
 ## sees this. user://profiles.cfg lists them and remembers the one in use.
 ##
 ## [b]Opening a save is the one way state is replaced[/b]: switching and Start
@@ -31,9 +31,6 @@ var save_key := "levels"
 var _pin: StringName = &""
 var _levels: Dictionary[StringName, float] = {}
 var _streaks: Dictionary[StringName, int] = {}
-## Staircases past their first miss. Before it, each right round steps up twice
-## as far, so a child reaches their level in a few rounds.
-var _settled: Dictionary[StringName, bool] = {}
 
 
 func _ready() -> void:
@@ -52,15 +49,12 @@ func _ready() -> void:
 
 
 func save_state() -> Dictionary:
-	return {levels = _levels, streaks = _streaks, settled = _settled.keys()}
+	return {levels = _levels, streaks = _streaks}
 
 
 func load_state(data: Dictionary) -> void:
 	_levels.assign(data.get("levels", {}))
 	_streaks.assign(data.get("streaks", {}))
-	_settled.clear()
-	for skill: Variant in data.get("settled", []):
-		_settled[StringName(skill)] = true
 
 
 ## Absolute path of [param file] inside this save's folder.
@@ -108,17 +102,6 @@ func new_save(title := "") -> StringName:
 	return save
 
 
-## Adds a save called [param title] holding this save's progress as it is on
-## disk, and returns its id. Not the research log: that records what this child
-## did, once. Does not switch to it.
-func copy(title := "") -> StringName:
-	var save := new_save(title)
-	DirAccess.make_dir_recursive_absolute(ROOT + String(save))
-	if FileAccess.file_exists(path(SAVE_FILE)):
-		DirAccess.copy_absolute(path(SAVE_FILE), "%s%s/%s" % [ROOT, save, SAVE_FILE])
-	return save
-
-
 ## Plays [param save] from where it left off: the game in play ends and starts again.
 func switch(save: StringName) -> void:
 	Events.report(&"save_switched", {from = String(id), to = String(save)})
@@ -131,38 +114,20 @@ func switch(save: StringName) -> void:
 		Save.reload())
 
 
-## Every skill whose staircase has moved or been set.
+## Every skill whose staircase has moved.
 func skills() -> Array[StringName]:
 	return _levels.keys()
 
 
-## [param start] while [param skill] has never moved.
-func level(skill: StringName, start := START_LEVEL) -> float:
-	return _levels.get(skill, start)
+func level(skill: StringName) -> float:
+	return _levels.get(skill, START_LEVEL)
 
 
-## Puts [param skill] at [param value]: the facilitator's Vision page.
-func set_level(skill: StringName, value: float, start := START_LEVEL) -> void:
-	var before := level(skill, start)
-	_levels[skill] = clampf(value, 0.0, 1.0)
-	_streaks.erase(skill)
-	_settled[skill] = true # staff placed it: no quick start past it
-	Events.report(&"level_set", {skill = skill, before = before, after = _levels[skill]})
-	Save.request()
-
-
-## Moves [param skill] after a scored round: [param up_after] successes in a row
+## Moves [param skill] after a scored round of a session plan: [param up_after] successes in a row
 ## make it harder by [param step], one failure makes it easier. 2-up / 1-down
-## settles near 71% correct. With [param fast], until the first failure every
-## success steps up by twice [param step] (a quick start). Returns the new level.
-func adapt(skill: StringName, success: bool, up_after: int, step: float, start := START_LEVEL, fast := false) -> float:
-	var next := level(skill, start)
-	if fast and not _settled.has(skill):
-		if success:
-			_levels[skill] = clampf(next + step * 2.0, 0.0, 1.0)
-			Save.request()
-			return _levels[skill]
-		_settled[skill] = true
+## settles near 71% correct. Returns the new level. (Games climb [code]Ladders[/code] instead.)
+func adapt(skill: StringName, success: bool, up_after: int, step: float) -> float:
+	var next := level(skill)
 	if success:
 		_streaks[skill] = _streaks.get(skill, 0) + 1
 		if _streaks[skill] >= up_after:

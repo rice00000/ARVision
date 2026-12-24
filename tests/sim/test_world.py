@@ -67,9 +67,12 @@ class Adventure(SimCase):
         ends = self.round_ends(sim)
         self.assertEqual(len(ends), 5, "five rounds: room to adapt")
         self.assertTrue(all(e["data"]["view"]["title"] == "Normal" for e in ends), "played in normal colour")
-        self.assertEqual((ends[0]["data"]["level"], ends[0]["data"]["values"]["things"]), (0.0, 3), "a new child starts with three things")
-        self.assertTrue(all(3 <= e["data"]["values"]["things"] <= 5 for e in ends), "Shadow Match stays within three to five")
-        climbed = [e["data"]["after"] for e in sim.events("reported", "level") if e["data"]["skill"] == "visual_matching.shadow"][-1]
+        self.assertEqual((ends[0]["data"]["step"], ends[0]["data"]["values"]["things"]), (1, 1), "a new child starts with one thing")
+        steps = self.reports(sim, "step")
+        self.assertEqual([s["ladder"] for s in steps], ["visual_matching.shadow"] * 5, "every round moves its own ladder")
+        self.assertEqual([e["data"]["step"] for e in ends], [s["before"] for s in steps], "each round plays the child's step")
+        climbed = (steps[-1]["after"] - 1) / (steps[-1]["steps"] - 1)
+        missed = sum(s["outcome"] != "right" for s in steps)
         with open(Path(sim.observe()["profile_dir"]) / "picks.csv", encoding="utf-8") as file:
             picks = list(csv.DictReader(file))
         self.assertEqual({row["game"] for row in picks}, {"Tidy the shelf, level 1"}, "every put in the CSV")
@@ -83,7 +86,7 @@ class Adventure(SimCase):
         self.assertEqual(sim.observe()["view"]["title"], "Normal", "completing the shelf keeps normal colour")
         self.assertFalse(world["guide"]["visible"], "motion lives in another scene")
         self.assertEqual(world["menu"]["buttons"][0]["reward"], 2, "the completed card shows the replay reward")
-        ready = climbed >= 0.7
+        ready = climbed >= 0.7 or missed >= 4  # Ladders.ready
         self.assertEqual([b["current"] for b in world["menu"]["buttons"]], [not ready, ready] + [False] * 4,
                          "level 2 lights up once level 1 is climbed, else level 1 again")
 

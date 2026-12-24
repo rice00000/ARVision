@@ -147,9 +147,9 @@ func test_time_limit_ends_the_round_as_a_failure_and_pauses_do_not_count() -> vo
 	expect(touched.is_empty(), "nothing touched by accident")
 
 
-func test_no_help_by_itself_when_hint_after_is_zero() -> void:
+func test_no_help_by_itself_when_it_is_only_on_request() -> void:
 	var def: TrialDef = FIND.duplicate()
-	def.hint_after = 0.0
+	def.hint_after = -1.0
 	def.time_limit = 0.0
 	await boot(plan_of(def, 1))
 	var hints := _hint_clock()

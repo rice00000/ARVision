@@ -20,16 +20,23 @@
 [ext_resource type="Texture2D" path="res://content/tasks/pictures/odd_color_1.svg" id="pic_odd_color_1"]
 [ext_resource type="Texture2D" path="res://content/tasks/pictures/odd_color_2.svg" id="pic_odd_color_2"]
 [ext_resource type="Texture2D" path="res://content/tasks/pictures/odd_color_adaptive.svg" id="pic_odd_color_adaptive"]
+[ext_resource type="Resource" path="res://content/ladders/visual_matching.shadow.tres" id="ladder_shadow"]
+[ext_resource type="Resource" path="res://content/ladders/visual_matching.similar_shadows.tres" id="ladder_similar_shadows"]
+[ext_resource type="Resource" path="res://content/ladders/desk_outline_matching.outline.tres" id="ladder_outline"]
+[ext_resource type="Resource" path="res://content/ladders/bookshelf_shape_matching.bookshelf.tres" id="ladder_bookshelf"]
+[ext_resource type="Resource" path="res://content/ladders/sandwich_spatial_order.sandwich.tres" id="ladder_sandwich"]
+[ext_resource type="Resource" path="res://content/ladders/visual_matching.size.tres" id="ladder_size"]
+[ext_resource type="Resource" path="res://content/ladders/visual_matching.color.tres" id="ladder_color"]
+[ext_resource type="Resource" path="res://content/ladders/visual_matching.clutter.tres" id="ladder_clutter"]
+[ext_resource type="Resource" path="res://content/ladders/colour_discrimination.odd_color_1.tres" id="ladder_odd_color_1"]
+[ext_resource type="Resource" path="res://content/ladders/colour_discrimination.odd_color_2.tres" id="ladder_odd_color_2"]
+[ext_resource type="Resource" path="res://content/ladders/colour_discrimination.adaptive.tres" id="ladder_adaptive"]
 
 [sub_resource type="Resource" id="tidy_1"]
 script = ExtResource("3_block")
 trial = ExtResource("4_tidy")
 rounds = 5
-difficulty = 0.0
-drive = Dictionary[StringName, Vector2]({
-&"things": Vector2(3.0, 5.0)
-})
-staircase = &"visual_matching.shadow"
+ladder = ExtResource("ladder_shadow")
 ray = false
 pause_between = 1.0
 
@@ -52,11 +59,7 @@ plan = SubResource("level_1")
 script = ExtResource("3_block")
 trial = ExtResource("4_tidy")
 rounds = 5
-difficulty = 0.0
-drive = Dictionary[StringName, Vector2]({
-&"things": Vector2(5.0, 6.0)
-})
-staircase = &"visual_matching.similar_shadows"
+ladder = ExtResource("ladder_similar_shadows")
 ray = false
 pause_between = 1.0
 
@@ -79,11 +82,7 @@ plan = SubResource("level_2")
 script = ExtResource("3_block")
 trial = ExtResource("7_desk")
 rounds = 2
-difficulty = 0.0
-drive = Dictionary[StringName, Vector2]({
-&"props": Vector2(3.0, 5.0)
-})
-staircase = &"desk_outline_matching.outline"
+ladder = ExtResource("ladder_outline")
 ray = false
 pause_between = 1.0
 
@@ -106,11 +105,7 @@ plan = SubResource("level_3")
 script = ExtResource("3_block")
 trial = ExtResource("9_bookshelf")
 rounds = 3
-difficulty = 0.0
-drive = Dictionary[StringName, Vector2]({
-&"objects": Vector2(3.0, 5.0)
-})
-staircase = &"bookshelf_shape_matching.bookshelf"
+ladder = ExtResource("ladder_bookshelf")
 ray = false
 pause_between = 1.5
 
@@ -133,11 +128,7 @@ plan = SubResource("bookshelf_plan")
 script = ExtResource("3_block")
 trial = ExtResource("8_sandwich")
 rounds = 2
-difficulty = 0.0
-drive = Dictionary[StringName, Vector2]({
-&"fillings": Vector2(1.0, 3.0)
-})
-staircase = &"sandwich_spatial_order.sandwich"
+ladder = ExtResource("ladder_sandwich")
 ray = false
 
 [sub_resource type="Resource" id="sandwich_plan"]
@@ -159,14 +150,10 @@ plan = SubResource("sandwich_plan")
 script = ExtResource("3_block")
 trial = ExtResource("4_tidy")
 rounds = 5
-difficulty = 0.0
 pins = Dictionary[StringName, float]({
 &"match": 1.0
 })
-drive = Dictionary[StringName, Vector2]({
-&"things": Vector2(3.0, 5.0)
-})
-staircase = &"visual_matching.size"
+ladder = ExtResource("ladder_size")
 ray = false
 pause_between = 1.0
 
@@ -189,14 +176,10 @@ plan = SubResource("level_4")
 script = ExtResource("3_block")
 trial = ExtResource("4_tidy")
 rounds = 5
-difficulty = 0.0
 pins = Dictionary[StringName, float]({
 &"match": 2.0
 })
-drive = Dictionary[StringName, Vector2]({
-&"things": Vector2(3.0, 6.0)
-})
-staircase = &"visual_matching.color"
+ladder = ExtResource("ladder_color")
 ray = false
 pause_between = 1.0
 
@@ -219,14 +202,7 @@ plan = SubResource("level_5")
 script = ExtResource("3_block")
 trial = ExtResource("4_tidy")
 rounds = 5
-difficulty = 0.0
-pins = Dictionary[StringName, float]({
-&"things": 4.0
-})
-drive = Dictionary[StringName, Vector2]({
-&"clutter": Vector2(2.0, 12.0)
-})
-staircase = &"visual_matching.clutter"
+ladder = ExtResource("ladder_clutter")
 ray = false
 pause_between = 1.0
 
@@ -249,14 +225,10 @@ plan = SubResource("level_6")
 script = ExtResource("3_block")
 trial = ExtResource("4_tidy")
 rounds = 6
-difficulty = 0.0
 pins = Dictionary[StringName, float]({
 &"match": 3.0
 })
-drive = Dictionary[StringName, Vector2]({
-&"colour_step": Vector2(0.0, 1.0)
-})
-staircase = &"colour_discrimination.odd_color_1"
+ladder = ExtResource("ladder_odd_color_1")
 ray = false
 pause_between = 1.0
 
@@ -279,14 +251,10 @@ plan = SubResource("odd_colour_plan_1")
 script = ExtResource("3_block")
 trial = ExtResource("4_tidy")
 rounds = 6
-difficulty = 0.0
 pins = Dictionary[StringName, float]({
 &"match": 3.0
 })
-drive = Dictionary[StringName, Vector2]({
-&"colour_step": Vector2(1.0, 2.0)
-})
-staircase = &"colour_discrimination.odd_color_2"
+ladder = ExtResource("ladder_odd_color_2")
 ray = false
 pause_between = 1.0
 
@@ -309,6 +277,7 @@ plan = SubResource("odd_colour_plan_2")
 script = ExtResource("3_block")
 trial = ExtResource("6_colour_adaptive")
 rounds = -1
+ladder = ExtResource("ladder_adaptive")
 ray = false
 pause_between = 1.0
 

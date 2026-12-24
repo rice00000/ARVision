@@ -40,9 +40,15 @@ script = ExtResource("2_axis")
 name = &"novel"
 fixed = nan
 
-[sub_resource type="Resource" id="colour_step"]
+[sub_resource type="Resource" id="alike"]
 script = ExtResource("2_axis")
-name = &"colour_step"
+name = &"alike"
+fixed = nan
+
+[sub_resource type="Resource" id="log2_colour_gap"]
+script = ExtResource("2_axis")
+name = &"log2_colour_gap"
+easy = -1.0
 fixed = nan
 
 [resource]
@@ -50,7 +56,7 @@ script = ExtResource("1_def")
 title = "Tidy up"
 scene = ExtResource("3_scene")
 skill = &"visual_matching"
-axes = Array[ExtResource("2_axis")]([SubResource("things"), SubResource("size"), SubResource("match"), SubResource("outline"), SubResource("clutter"), SubResource("colour_step"), SubResource("novel")])
-notes = "Things drives matching difficulty. Match: 0 shape, 1 size, 2 colour, 3 odd colour. Odd colour pins colour_step (0 to 2) and logs picks on pinch instead of placement."
+axes = Array[ExtResource("2_axis")]([SubResource("things"), SubResource("size"), SubResource("match"), SubResource("outline"), SubResource("clutter"), SubResource("alike"), SubResource("log2_colour_gap"), SubResource("novel")])
+notes = "Things drives matching difficulty. Match: 0 shape, 1 size, 2 colour, 3 odd colour. Odd colour takes its hue gap from log2_colour_gap (-1 = opposite colours) and logs picks on pinch instead of placement."
 hint_after = 10.0
 time_limit = 120.0

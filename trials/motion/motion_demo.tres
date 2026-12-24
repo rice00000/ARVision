@@ -29,6 +29,14 @@ name = &"dots"
 easy = 200.0
 fixed = nan
 
+[sub_resource type="Resource" id="dot_radius"]
+script = ExtResource("2_axis")
+name = &"dot_radius"
+easy = 0.02
+fixed = nan
+scaled_by = &"size"
+scaled_max = 0.04
+
 [sub_resource type="Resource" id="speed"]
 script = ExtResource("2_axis")
 name = &"speed"
@@ -76,8 +84,8 @@ script = ExtResource("1_def")
 title = "Break the wall"
 scene = ExtResource("3_scene")
 skill = &"global_motion"
-axes = Array[ExtResource("2_axis")]([SubResource("coherence"), SubResource("competing"), SubResource("direction"), SubResource("dots"), SubResource("speed"), SubResource("dot_lifetime"), SubResource("half_width"), SubResource("half_height"), SubResource("half_depth"), SubResource("distance"), SubResource("tolerance")])
-notes = "Tech demo: a right or left sweep breaks the wall ahead (lateral only: toward and away are hard to read over passthrough, and the pieces fly best sideways). Coherence is the driven axis; everything else is fixed so a failure points at coherence. Noise dots move in random directions. Retries are unlimited; the staircase moves on first-try, unaided sweeps, and the log carries every attempt. Help only when asked. A round with no right sweep ends after 30 s, so a child who does not respond never stalls the session."
-hint_after = 0.0
+axes = Array[ExtResource("2_axis")]([SubResource("coherence"), SubResource("competing"), SubResource("direction"), SubResource("dots"), SubResource("dot_radius"), SubResource("speed"), SubResource("dot_lifetime"), SubResource("half_width"), SubResource("half_height"), SubResource("half_depth"), SubResource("distance"), SubResource("tolerance")])
+notes = "Tech demo: a right or left sweep breaks the wall ahead (lateral only: toward and away are hard to read over passthrough, and the pieces fly best sideways). Coherence is the driven axis; everything else is fixed so a failure points at coherence. Noise dots move in random directions. Retries are unlimited; the staircase moves on first-try, unaided sweeps, and the log carries every attempt. In session plans help comes only when asked. A round with no right sweep ends after 30 s, so a child who does not respond never stalls the session."
+hint_after = -1.0
 max_hint = 1
 time_limit = 30.0

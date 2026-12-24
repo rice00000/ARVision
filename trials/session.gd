@@ -2,9 +2,9 @@ class_name Session
 extends Node
 ## Runs a [SessionPlan] block by block, round by round.
 ##
-## For each round it picks the level (the facilitator's pin, the block's fixed
-## difficulty, or the child's staircase), and after each scored, non-probe round
-## it moves the staircase. A round counts as right for the staircase only when
+## A game plays each round on the child's step of its [Ladder]. A session plan's block has no ladder: its level
+## is the facilitator's pin, the block's fixed difficulty or the child's staircase. After each scored, non-probe
+## round the child moves on that ladder or staircase. A round counts as right only when
 ## it was solved on the first try without help: trials allow retries, so a
 ## solved round alone says little. Each block shows the real world through its
 ## [View]. The facilitator steers it through the public methods.
@@ -30,13 +30,15 @@ var block_index := -1
 var block: Block
 ## Its trial scene, or null between blocks.
 var trial: Trial
-## Level pinned for the rest of this play by the facilitator; NAN = not pinned.
+## Level pinned for the rest of this play (session plans, dev controls); NAN = not pinned.
 var pinned := NAN
 var running := false
 ## False after any skipped, failed, abandoned or probe round.
 var won := false
 
 var _skip := false
+## The running round starts again, on the child's step as it is now.
+var _again := false
 ## The whole plan ends after this block (the child chose Stop).
 var _stop := false
 var _dots: RoundDots
@@ -62,6 +64,7 @@ func play(session_plan: SessionPlan, announce_plan := true, show_round_dots := t
 	won = not plan.blocks.is_empty() and not plan.is_endless()
 	block_index = -1
 	_skip = false
+	_again = false
 	_stop = false
 	if announce_plan:
 		await Events.say(plan.greeting, self)
@@ -93,50 +96,25 @@ func _offer_replay() -> void:
 	run()
 
 
-## The level the next round runs at: the facilitator's pin, else an adaptive
-## level's own staircase (Block.drive; fixed at its start for a child on
-## fixed levels), else the block's fixed difficulty, else the skill's staircase.
-## Fixed levels take the child's Vision offset.
+## The level the next round runs at: pinned, else the block's own.
 func level() -> float:
-	if not is_nan(pinned):
-		return pinned
-	if adaptive_block() and Vision.adaptive:
-		return Profile.level(staircase(), start_level())
-	if block.difficulty >= 0.0:
-		return clampf(block.difficulty + Vision.offset(staircase()), 0.0, 1.0)
-	return Profile.level(staircase(), start_level())
+	return block.level() if is_nan(pinned) else pinned
 
 
-## The staircase this block moves: [member Block.staircase], else its trial's skill.
-func staircase() -> StringName:
-	return block.staircase if not block.staircase.is_empty() else block.trial.skill
+## Whether this block plays on the child's ladder.
+func on_ladder() -> bool:
+	return block.ladder != null and is_nan(pinned)
 
 
-## A level that adapts on its own range ([member Block.drive]).
-func adaptive_block() -> bool:
-	return not block.drive.is_empty()
-
-
-## Where this block's staircase starts if it never moved: the block's
-## difficulty, else [constant Profile.START_LEVEL].
-func start_level() -> float:
-	return block.difficulty if block.difficulty >= 0.0 else Profile.START_LEVEL
-
-
-## Whether this block plays on the child's staircase: blocks without a fixed
-## difficulty, and adaptive levels unless the child plays fixed levels.
-func on_staircase() -> bool:
-	return block.difficulty < 0.0 or (adaptive_block() and Vision.adaptive)
-
-
-## Whether scored rounds move the staircase: on it, not a check-in, not pinned.
+## Whether scored rounds move the child: on a ladder or the staircase, not a check-in, not pinned.
 func adapts() -> bool:
-	return not block.probe and is_nan(pinned) and on_staircase()
+	return not block.probe and is_nan(pinned) and (block.ladder != null or block.difficulty < 0.0)
 
 
-## How a scored round moves the staircase: &"right" solved first time without
+## How a scored round moves the child: &"right" solved first time without
 ## help; &"neutral" solved first time with only the help that came by itself
 ## after a wait (a slow child is not pushed down for being slow); else &"wrong".
+## Help the step shows from the start is not in [param hints].
 func outcome(success: bool, tries: int, hints: int, asked: bool) -> StringName:
 	if not success or tries > 0 or asked:
 		return &"wrong"
@@ -166,6 +144,13 @@ func stop() -> void:
 	_stop = true
 	Events.report(&"stopped", {block = block_index})
 	skip_block()
+
+
+## Drops the running round unscored and plays it again on the child's step as it is now: staff just moved them.
+func restart_round() -> void:
+	if trial and trial.is_running():
+		_again = true
+		trial.abandon()
 
 
 ## Ends the current block now; its running round is dropped unscored.
@@ -201,24 +186,21 @@ func _run_block(announce_plan: bool, show_round_dots: bool) -> void:
 	var solved := 0
 	var scored := 0
 	while not _skip and (block.rounds < 0 or round_index < block.rounds):
-		var condition := def.condition(level(), round_index, block.probe, block.pins, block.drive)
+		var condition := block.condition(round_index, pinned)
 		condition.view = App.reality.view.to_log()
 		trial.begin(condition)
 		if _dots:
 			_dots.show_round(round_index)
 		var result: Array = await trial.ended
+		if _again:
+			_again = false
+			continue
 		scored += int(result[1])
 		solved += int(result[0] and result[1])
-		if not adaptive_block(): # an adaptive level is finished when half its rounds are solved (below)
+		if block.ladder == null: # a game is finished when half its rounds are solved (below)
 			won = won and result[0] and result[1] and not block.probe
 		if result[1] and adapts():
-			var first_try: bool = result[0] and trial.tries == 0 and trial.hint_level == 0
-			var how := outcome(result[0], trial.tries, trial.hint_level, trial.help_asked)
-			var key := staircase()
-			var before := Profile.level(key, start_level())
-			var after := before if how == &"neutral" else Profile.adapt(key, how == &"right", def.up_after, def.step, start_level(), adaptive_block())
-			Events.report(&"level", {skill = key, first_try = first_try, outcome = how, before = before, step = def.step,
-				fast = adaptive_block(), after = after})
+			_adapt(result[0])
 		if _dots:
 			_dots.finish_round(round_index, result[0] and result[1])
 		round_index += 1
@@ -230,7 +212,7 @@ func _run_block(announce_plan: bool, show_round_dots: bool) -> void:
 			await _say_last_round()
 		if not _skip and delay > 0.0:
 			await get_tree().create_timer(delay, false).timeout
-	if adaptive_block() and (block.probe or _skip or scored == 0 or solved * 2 < scored):
+	if block.ladder and (block.probe or _skip or scored == 0 or solved * 2 < scored):
 		won = false
 	if _dots:
 		_dots.queue_free()
@@ -238,6 +220,23 @@ func _run_block(announce_plan: bool, show_round_dots: bool) -> void:
 	trial.queue_free()
 	trial = null
 	_skip = false
+
+
+## Moves the child after the round just scored, on the block's ladder or the skill's staircase.
+func _adapt(success: bool) -> void:
+	var how := outcome(success, trial.tries, trial.needed_hints(), trial.help_asked)
+	var first_try := success and trial.tries == 0 and trial.hint_level == 0
+	if block.ladder:
+		var before := Ladders.step(block.ladder)
+		var after := Ladders.climb(block.ladder, how)
+		Events.report(&"step", {ladder = block.ladder.id, first_try = first_try, outcome = how, before = before,
+			after = after, steps = block.ladder.steps.size(), held = Ladders.held(block.ladder)})
+		return
+	var def := block.trial
+	var before := Profile.level(def.skill)
+	var after := before if how == &"neutral" else Profile.adapt(def.skill, how == &"right", def.up_after, def.step)
+	Events.report(&"level", {skill = def.skill, first_try = first_try, outcome = how, before = before, step = def.step,
+		after = after})
 
 
 ## "Last one!" between the last two rounds, once what the guide is saying ends

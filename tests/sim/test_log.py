@@ -58,10 +58,31 @@ class ResearchLog(SimCase):
             corrupt(lines)
             self.assertTrue(any(problem in found for found in research_log.problems(lines)), problem)
 
+    def test_the_checker_follows_a_ladder(self):
+        on = {**self.condition(), "ladder": "s.game", "step": 2, "steps": 4}
+        good = [{"type": "session", "profile": "test", "reality": "sim", "time": 1},
+                {"type": "trial_start", "trial": "find", "condition": on, "time": 2},
+                {"type": "trial_end", "skill": "s", "success": True, "time": 3,
+                 "data": {**on, "seconds": 1.0, "tries": 0, "hint": 0, "first_try": True}},
+                {"type": "event", "what": "step", "time": 3, "data": {"ladder": "s.game", "first_try": True,
+                 "outcome": "right", "before": 2, "after": 3, "steps": 4, "held": False}}]
+        self.assertEqual(research_log.problems(good), [])
+        cases = {
+            "disagrees with its round": {"ladder": "s.other"},
+            "is not on the ladder": {"before": 4, "after": 5},
+            "after a round that went": {"after": 1},
+            "2 -> 3": {"held": True},
+        }
+        for problem, change in cases.items():
+            lines = json.loads(json.dumps(good))
+            lines[3]["data"].update(change)
+            self.assertTrue(any(problem in found for found in research_log.problems(lines)), problem)
+
     @staticmethod
     def condition():
         view = dict.fromkeys(research_log.VIEW, 0)
-        return {"trial": "find", "skill": "s", "level": 0.3, "round": 0, "probe": False, "view": view, "values": {}}
+        return {"trial": "find", "skill": "s", "level": 0.3, "ladder": "", "step": 0, "steps": 0, "help_after": 7.0,
+                "round": 0, "probe": False, "view": view, "values": {}}
 
 
 class Profiles(SimCase):

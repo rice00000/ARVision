@@ -1,5 +1,5 @@
 extends "res://trials/prop_match_trial.gd"
-## Everyday outline matching. No target changes appearance before a release.
+## Everyday outline matching. No target changes appearance while a thing hovers over it.
 
 const Visuals := preload("res://trials/desk/desk_visuals.gd")
 const StudyEnding := preload("res://trials/desk/study_ending.gd")
@@ -29,7 +29,7 @@ func _setup(round_condition: TrialCondition) -> void:
 	var seat := App.reality.facing_surface(table)
 	var height := seat.origin.y - App.rig.global_position.y
 	var reach_scale := clampf(height / 1.22, 0.83, 1.0)
-	var below := clampf(seat.origin.y - table.transform.origin.y - 0.012, 0.28, 0.40)
+	var below := seat.origin.y - table.transform.origin.y - 0.012
 	var setback := clampf(0.4 * (height - 1.0), 0.01, 0.07)
 	_start_layout("Desk", seat.translated_local(Vector3(0, -below, -setback)).scaled_local(Vector3.ONE * reach_scale))
 	Visuals.build_table(_board)
@@ -38,7 +38,7 @@ func _setup(round_condition: TrialCondition) -> void:
 	# Fewer props are easier; the notebook and pencil always come, for the ending.
 	var extras := ["mug", "headphones", "plant"]
 	extras.shuffle()
-	var count := clampi(roundi(round_condition.value(&"props", 5.0)), 3, 5)
+	var count := roundi(round_condition.value(&"props"))
 	var order: Array = ["notebook", "pencil"] + extras.slice(0, count - 2)
 	order.shuffle()
 	var mirror := randf() < 0.5
@@ -97,7 +97,14 @@ func _study_finished() -> void:
 	finish(true, {puts = _puts.duplicate(), ending = "studying"})
 
 
-func _hint(_level: int) -> void:
+## The mat under the outline.
+func _backdrop(key: String) -> AABB:
+	var size := Props.size_of(key)
+	var patch := Vector3(size.x + 0.03, 0.003, size.z + 0.03)
+	return AABB(SPOTS[key] - Vector3(patch.x * 0.5, 0.006, patch.z * 0.5), patch)
+
+
+func _tip() -> void:
 	say("Compare the whole shape, including handles and openings. You can turn a thing in your hand before choosing an outline.")
 
 

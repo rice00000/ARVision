@@ -1,42 +1,46 @@
-# Adaptive levels
+# Difficulty ladders
 
-Every menu level adapts to the child, within its own range, so it keeps its purpose (Clutter Search is about clutter, Odd Color about close colours) but is never too easy or too hard for long.
+Every menu game has its own **ladder** (`content/ladders/*.tres`): a list of steps, easiest first. The first step is one a child who has just gained sight can do, usually one or two big things with the answer showing. Each next step changes one thing, and help fades along the way.
 
-## How
+A step holds what the round is made of (`values`: the trial's axes) and when help comes (`help_after`: 0 = showing from the start, seconds without progress, or -1 = only when the child asks).
 
-A level's block names what adapts and its easiest and hardest values (`Block.drive`), and its own staircase (`Block.staircase`, e.g. `visual_matching.clutter`). Each child has a level 0 to 1 on that staircase; 0 plays the easiest values, 1 the hardest. `Block.difficulty` is where a new child starts (0).
+## How a child climbs (`core/ladders.gd`, autoload `Ladders`)
 
-- **Moving:** 2 right in a row (first try, no help) → one step (0.1) harder; a miss → one step easier. Settles near 71% right.
-- **Quick start:** until the child's first miss on a level, every right round steps up twice as far, so a strong child reaches their level in a few rounds.
-- **Fair to slow children:** a round solved first time with only the help that came by itself after a wait does not move the level (`outcome` "neutral" in the log). Help the child asked for (raised hand), a wrong try or a fail moves it down. The research log keeps the strict `first_try` either way.
-- **Finished** (reward, medal) when at least half the level's rounds were solved; check-ins and skipped levels never finish.
-- **Menu follows the child:** a gold bar shows each played adaptive level's current difficulty. In the workshop it curves under the picture inside the bubble. The next recommendation is the first level unfinished or below 70% of its range (`TaskProgress.READY_AT`).
-- **Staff:** Vision page → Difficulty moves this level's staircase; **Adaptive off** plays every level fixed at its start plus the child's offset. Training → Easier / Harder pins the level for the session, as before.
+| The round | The child |
+|---|---|
+| Right first time | up a step at once until the first miss (quick start), then after two in a row |
+| Right first time, after help that came by itself | stays (slow is not wrong) |
+| A wrong try, help asked for, not solved | down a step |
 
-Research session plans (`content/sessions/`) keep the textbook staircase (by skill, no quick start); only blocks with `drive` are adaptive levels.
+- Help the step shows from the start counts as part of the step, so solving it with that help is right. The log's strict `first_try` still says there was help.
+- **Stuck:** every second wrong try in a round brings help within 3 s.
+- **Head start:** a child who has never played a game starts it part of the way up, by how far they got on the others in its `group`.
+- **Next game:** recommended once the child is 70% up the ladder, or after 4 rounds that were not right (the ladder has found their step).
+- **Finished** (reward, medal) when at least half the rounds were solved.
+- A gold bar on the menu card shows how far up the child is.
 
-## The levels
+## Staff
 
-| Level | Adapts | Easiest → hardest | Rounds |
-|---|---|---|---|
-| Shadow Match | things | 3 → 5 | 5 |
-| Similar Shadows | things | 5 → 6 (6 brings look-alikes) | 5 |
-| Size Match | sizes | 3 → 5 | 5 |
-| Color Match | colours | 3 → 6 | 5 |
-| Clutter Search | junk bits (4 things) | 2 → 12 | 5 |
-| Odd Color 1 / 2 | colour step | big → medium / medium → small | 6 |
-| Odd Color Adaptive | colour gap (its own skill staircase, endless) | | until ended |
-| Ready to Study | props (notebook and pencil always) | 3 → 5 | 2 |
-| Bookshelf Match | objects | 3 → 5 | 3 |
-| Make a Sandwich | fillings | 1 → 3 | 2 |
-| Steady Flow / Mixed Flow | dots moving together | 90% → 50% / 60% → 15% | 8 |
-| Butterfly Circle / Both Ways | speed, m/s | 0.12 → 0.3 / 0.15 → 0.4 | 2 |
-| Butterfly Swarm / Busy Swarm | butterflies flying together | 90% → 55% / 60% → 20% | 6 |
+On the [staff page](staff-page.md): **Easier** / **Harder** (one step) and **Stay on this step** during a game, and the same for any game under More → Difficulty and progress, before it is played too. In play, the round starts again on the new step a second after the last tap. `tools/progress.py` draws the games by day.
 
-**Inside a round:** catch-all butterflies also adapt as the child plays: each catch makes the flock 10% faster, each wrong swing 15% slower (0.08 to 0.45 m/s); attempts log the speed, the round its `end_speed`.
+## The games
 
-The first visit's shelf level (with Onion) stays at 2 rounds (`ShelfReminder.TUTORIAL_ROUNDS`).
+| Group | Ladder: first step → last step |
+|---|---|
+| matching | Shadow Match 1 big thing → 5 · Size Match 2 big → 5 · Color Match 2 big → 6 · Similar Shadows 2 big look-alikes → 6 things · Clutter Search 2 big things, 1 scrap → 4 things, 12 scraps · Ready to Study 2 → 5 · Bookshelf Match 1 → 5 · Make a Sandwich 1 → 3 fillings |
+| odd colour | Odd Color opposite → near colors · Odd Color 2 → almost the same · Odd Color Adaptive, endless |
+| flow | Steady Flow 100% big dots → 50% · Mixed Flow 70% → 15% |
+| catching | Butterfly Circle 3 slow → 8 fast · Both Ways 4 → 12 · Butterfly Swarm 100% → 55% · Busy Swarm 70% → 20% |
 
-## Changing a level
+**Inside a round:** catch-all butterflies also adapt: each catch makes the flock 10% faster, each wrong swing 15% slower.
 
-In Godot, open the task in `content/tasks/`, the level's plan, its block: edit **Drive** (axis → Vector2(easiest, hardest)), **Staircase** (keep it unique and keep the name once children have played, or their place on it is lost) and **Rounds**. Axes a level can drive are each trial's `TrialAxis` names (`trials/*/*.tres`). Tests: `tests/adaptive_test.gd`, `tests/vision_test.gd`, `tests/world_test.gd`.
+Session plans (`content/sessions/`) have no ladder: they keep a fixed level or the textbook 2-up / 1-down staircase per skill (`Profile.adapt`), so research data stays comparable.
+
+## Changing or adding one
+
+- **Edit steps:** open the ladder in Godot. Add, remove or reorder steps, change `values` and `help_after`, and write a `label` staff can read.
+- **New game:** make a `Ladder` in `content/ladders/` and set it as the block's **Ladder**. The panel, menu, save, log and report pick it up.
+- Keep the file name once children have played: it is their place in the save.
+- **New kind of difficulty:** add a `TrialAxis` to the trial and use it in `values`.
+
+Tests: `tests/ladder_test.gd` checks every ladder.

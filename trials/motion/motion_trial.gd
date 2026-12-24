@@ -7,7 +7,7 @@ extends Trial
 ## Axes: coherence (driven), competing (1 = the noise is one opposite flow, 0 =
 ## random directions), direction (0 random, 1-4 right, left, toward, away, 5
 ## random lateral),
-## dots, speed, dot_lifetime, half_width / half_height / half_depth (cloud, m),
+## dots, dot_radius (m), speed, dot_lifetime, half_width / half_height / half_depth (cloud, m),
 ## distance (m), tolerance (degrees).
 ## The cloud is fully lit inside its half size; a [constant MotionCloud.MARGIN] shell around
 ## it, where dots fade in and out, gets extra dots at the same density, so
@@ -21,10 +21,10 @@ extends Trial
 ## round, before the dots could be read: ignored. The flow stays the same until
 ## the child finds it. While a judged sweep goes on, a white streak and a whoosh
 ## show the hand was seen ([SweepTrail]), right or wrong alike.
-## Hint 1 (only when asked): every dot follows the flow.
+## Hint 1: every dot follows the flow.
 ## With [member break_wall] (the tech demo), a right sweep also breaks the wall ahead.
 ##
-## Log (for the Staff tools results, Nov 17; log only, stimuli and judging unchanged): every
+## Log (for the staff page's results, Nov 17; log only, stimuli and judging unchanged): every
 ## motion_attempt, motion_windup, motion_round_interrupted and the round's trial_end carry
 ## [method log_stamp]: the log version, the play mode, whether the level was pinned, and a
 ## per-run round number, so a round's lines join up and dev or pinned runs never mix with play.
@@ -152,7 +152,9 @@ func log_stamp() -> Dictionary:
 	if mine:
 		if not is_nan(session.pinned):
 			source = "pinned"
-		elif session.block != null and session.block.difficulty >= 0.0:
+		elif session.on_ladder():
+			source = "ladder"
+		elif session.block.difficulty >= 0.0:
 			source = "fixed"
 		else:
 			source = "staircase"
