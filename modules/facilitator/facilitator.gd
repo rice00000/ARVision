@@ -6,9 +6,9 @@ extends Module
 ## [method state] is what is happening now, [method more] what the page folds away, and [method act] the only
 ## things the page can do ([member _actions]). Everything done is reported as "facilitator".
 ##
-## In the headset there is only a card ([StaffCard]) with the page's address and code: until the child's seat is
-## found, on the left-hand menu pinch (desktop: M) and on Menu → Staff tools. While staff hold play paused it
-## says so and offers Continue, so a phone that dies never leaves a child stuck.
+## In the headset there is only a card ([StaffCard]) with the page's address and code: at the start while no phone
+## has connected at that address, on the left-hand menu pinch (desktop: M) and on Menu → Staff tools. While staff
+## hold play paused it says so and offers Continue, so a phone that dies never leaves a child stuck.
 
 ## The filters a child's look can start from.
 @export var views: Array[View] = []
@@ -83,8 +83,14 @@ func _ready() -> void:
 	Events.scene_changing.connect(func() -> void: _step_left = 0.0)
 	if not PlayMode.testing_now():
 		server.start()
-		if not server.paired:   # the first time: how else would anyone find the page
-			card.open(server.address(), server.code)
+		tell_staff()
+
+
+## Shows where the page is when staff cannot know: no phone has connected yet, or the address is a new one.
+func tell_staff() -> void:
+	var at := server.address()
+	if at and at != server.reached_at:
+		card.open(at, server.code)
 
 
 func _exit_tree() -> void:

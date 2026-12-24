@@ -17,6 +17,7 @@ func _boot(plan: SessionPlan = null, scene := &"find_object") -> void:
 func _serve() -> void:
 	await _boot()
 	server = page.server
+	server.save_path = "user://test_staff_page_%d.cfg" % OS.get_process_id()   # never this computer's own code
 	server.code = "1234"
 	expect_eq(server.start(0, "127.0.0.1"), OK, "the server starts")
 
@@ -81,6 +82,25 @@ func test_the_address_card_goes_when_the_page_connects() -> void:
 	await _ask("GET", "/state")
 	await frames(2)
 	expect(not page.card.visible, "it has done its job")
+
+
+func test_a_bookmark_works_until_the_address_changes_and_then_the_headset_shows_the_new_one() -> void:
+	await _serve()
+	page.tell_staff()
+	expect(page.card.visible, "no phone yet: the card comes by itself")
+	await _ask("GET", "/state")
+	await frames(2)
+	page.tell_staff()
+	expect(not page.card.visible, "a phone knows this address: nothing to show")
+	var later := StaffServer.new()
+	later.save_path = server.save_path
+	add_child(later)
+	expect_eq([later.code, later.reached_at], ["1234", server.address()], "the next start: the same code, and it knows the address")
+	later.free()
+	DirAccess.remove_absolute(server.save_path)
+	server.reached_at = "10.9.9.9:8080"
+	page.tell_staff()
+	expect(page.card.visible, "another address than last time: shown again")
 
 
 func test_the_state_follows_the_round() -> void:

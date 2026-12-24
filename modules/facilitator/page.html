@@ -58,6 +58,7 @@ h2 { font-size: 1rem; font-weight: 600; }
 .head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
 
 #call { background: var(--call); color: var(--on-call); padding: 12px; font-weight: 600; }
+#bookmark { border: 1px solid var(--ink); padding: 12px; }
 #rounds { display: flex; gap: 10px; min-height: 18px; }
 #rounds svg { width: 18px; height: 18px; fill: none; stroke-width: 2.5; }
 .right { stroke: var(--go); } .right circle { fill: var(--go); } .helped { stroke: var(--quiet); } .wrong { stroke: var(--wrong); }
@@ -110,7 +111,7 @@ img { display: block; width: 100%; height: auto; background: #2b303d; aspect-rat
 
 <form id="pair" hidden>
   <h1>Enter the code</h1>
-  <p id="pair_text" class="quiet">It is on the card in the headset. Pinch with the left palm up to show the card.</p>
+  <p id="pair_text" class="quiet">It is on the card in the headset, and never changes. To see the card, pinch with the left palm up.</p>
   <input id="code" inputmode="numeric" autocomplete="off" maxlength="4" aria-label="Code">
 </form>
 
@@ -126,6 +127,7 @@ img { display: block; width: 100%; height: auto; background: #2b303d; aspect-rat
     <p id="now" class="quiet"></p>
     <div id="rounds" role="img"></div>
     <p id="call" role="alert" hidden>Asked for help</p>
+    <p id="bookmark" hidden>Bookmark this page now. Next time the bookmark opens it, with no code.</p>
     <button id="pause" class="main" data-do="pause">Pause</button>
   </section>
 
@@ -218,7 +220,9 @@ img { display: block; width: 100%; height: auto; background: #2b303d; aspect-rat
 <script>
 const $ = id => document.getElementById(id);
 const CODE = "staff_code";
-let code = localStorage.getItem(CODE) || "";
+// The code is in the link (#1234, which a browser never sends), so a bookmark opens the page by itself.
+let code = /^#\d{4}$/.test(location.hash) ? location.hash.slice(1) : localStorage.getItem(CODE) || "";
+onhashchange = () => location.reload();
 let playing = false;
 let known = "";          // what the folded part was read for
 let results = null, chosen = {kind: "outcomes", group: "play", scope: "visit", task: 0};
@@ -246,7 +250,7 @@ $("code").oninput = async () => {
   if (!/^\d{4}$/.test($("code").value)) return;
   code = $("code").value;
   $("code").value = "";
-  try { show(await (await ask("/state")).json()); localStorage.setItem(CODE, code); } catch (e) { offline(e); }
+  try { show(await (await ask("/state")).json()); $("bookmark").hidden = false; } catch (e) { offline(e); }
 };
 $("pair").onsubmit = e => e.preventDefault();
 
@@ -275,6 +279,10 @@ const MARKS = {
 };
 
 function show(s) {
+  if (location.hash !== "#" + code) {
+    history.replaceState(null, "", "#" + code);
+    localStorage.setItem(CODE, code);
+  }
   $("pair").hidden = true;
   $("app").hidden = false;
   $("link").className = "";

@@ -15,8 +15,6 @@ extends Node
 
 const PORT := 8080
 const PAGE := "res://modules/facilitator/page.html"
-## Kept on the device: a phone that has been paired stays paired.
-const SAVE_PATH := "user://staff_page.cfg"
 const LARGEST := 16384
 const TIMEOUT_MS := 4000
 const MOST := 12
@@ -26,9 +24,11 @@ const LOCKED_MS := 60000
 
 ## Answers a request: (route, query or body as a Dictionary) -> Dictionary, PackedByteArray (a PNG) or null.
 var answer: Callable
+## Made once and kept on the device: a bookmark with it in opens the page for good.
 var code := ""
-## A page has connected to this headset before.
-var paired := false
+## The address a phone last connected to.
+var reached_at := ""
+var save_path := "user://staff_page.cfg"
 ## Ticks (ms) of the last request with the right code; 0 = never.
 var last_seen := 0
 
@@ -50,8 +50,8 @@ class Request:
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	var saved := ConfigFile.new()
-	saved.load(SAVE_PATH)
-	paired = saved.get_value("page", "paired", false)
+	saved.load(save_path)
+	reached_at = saved.get_value("page", "reached_at", "")
 	code = saved.get_value("page", "code", "")
 	if code.is_empty():
 		code = "%04d" % randi_range(0, 9999)
@@ -61,8 +61,8 @@ func _ready() -> void:
 func _keep() -> void:
 	var saved := ConfigFile.new()
 	saved.set_value("page", "code", code)
-	saved.set_value("page", "paired", paired)
-	saved.save(SAVE_PATH)
+	saved.set_value("page", "reached_at", reached_at)
+	saved.save(save_path)
 
 
 func start(port := PORT, on := "*") -> Error:
@@ -199,10 +199,10 @@ func _refuse(device: String, given: String) -> int:
 		return 429
 	if given == code:
 		_wrong.erase(device)
-		last_seen = now
-		if not paired:
-			paired = true
+		if last_seen == 0:   # the first time since the app started
+			reached_at = address()
 			_keep()
+		last_seen = now
 		return 0
 	if not given.is_empty():   # a page that has no code yet asks without one
 		_wrong[device] = [before[0] % TRIES + 1, now]
