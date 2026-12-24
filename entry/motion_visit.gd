@@ -162,7 +162,7 @@ func _subtitles_under_cloud(on: bool) -> void:
 ## cauldron (WorkshopController); Onion: "It's been lovely having you here." ("Thank you for trying that with me."
 ## is cut); the gears slow and stop; the gear goes home into the cauldron (with "found its place"); Onion
 ## promises to be ready next time, a rattle gives it away; a goodbye bob, Onion ducks inside and the empty
-## socket fades into the table. The workshop stays quietly; the grown-up ends the session in Staff tools
+## socket fades into the table. The workshop stays quietly; the grown-up ends the session on the staff page
 ## (no End-session button in the room).
 func closing() -> void:
 	_onion = App.main.get_node_or_null(^"Workshop") as Workshop
@@ -193,7 +193,6 @@ func closing() -> void:
 	Events.report(&"visit_closed")
 	await get_tree().create_timer(QUIET_END, false).timeout
 	SceneMarker.show_text("End of session")
-	App.results_after_closing = true   # Staff tools opens on Results; End session is there
 
 
 ## Scene 11: Home on the gear → Wei's room (his VR room, pets, stones, shop), through a slow, stationary fade
@@ -314,7 +313,6 @@ func _tutorial(arrived: MotionCloud = null) -> void:
 
 
 func _motion_condition() -> TrialCondition:
-	var block := _plan.blocks[0]
-	return block.trial.condition(block.difficulty, 0, block.probe, block.pins)
+	return _plan.blocks[0].condition()
 
 

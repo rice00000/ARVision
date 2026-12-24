@@ -1,7 +1,7 @@
 class_name ResultsGraph
 extends Control
-## One motion results graph, drawn flat for the Staff tools Results tab (Graphs chat, Nov 17).
-## The tab renders it in a SubViewport onto the panel ([ResultsView]); the picture scripts and tests
+## One motion results graph, drawn flat for the staff page (Graphs chat, Nov 17).
+## [ResultsView] renders it in a SubViewport as a picture for the page; the picture scripts and tests
 ## draw it the same way. Grown-up look (UI style B, core/ui_style.gd): slate and sage.
 ##   &"outcomes"  graph 1: each round's first try, in rows (right / wrong / helped / stopped)
 ##   &"timing"    graph 2: time to first sweep, the dots still showing; median of counted rounds

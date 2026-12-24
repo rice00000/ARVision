@@ -96,21 +96,8 @@ func test_player_menu_speech_follows_button_focus() -> void:
 	home.close()
 
 
-func test_every_staff_panel_name_is_baked() -> void:
-	await boot()
-	var facilitator := App.module(&"Facilitator")
-	facilitator.toggle()
-	await frames(2)
-	var names := {}
-	for page: Node3D in facilitator.get("_pages").values():
-		for target in page.find_children("*", "UITarget", true, false):
-			names[(target as UITarget).speech] = true
-	for target in facilitator.find_children("*", "UITarget", true, false):
-		names[(target as UITarget).speech] = true
-	names.erase("")
-	expect(names.size() > 40, "every page's buttons: %d names" % names.size())
-	expect(names.has("More contrast") and names.has("Previous page"), "signs and numbers get words")
-	for text: String in names:
+func test_what_the_staff_page_makes_the_headset_say_is_baked() -> void:
+	for text: String in ["Continue", FlatHands.ASK, FlatHands.FOUND]:
 		_baked(text)
 
 
@@ -124,5 +111,5 @@ func test_every_level_card_name_is_baked() -> void:
 
 
 func test_entry_and_play_buttons_are_baked() -> void:
-	for text in ["Replay tutorial", "Play again", "End session"]:
+	for text in ["Replay tutorial", "Play again"]:
 		_baked(text)

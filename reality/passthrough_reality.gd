@@ -1,14 +1,13 @@
 class_name PassthroughReality
 extends Reality
-## Reality on a Quest: the passthrough image behind the app, surfaces from the
-## Meta room scan or else the live depth ([DepthSensor]), Meta's passthrough
-## filters for the View, and passthrough camera frames for CV. Needs a headset;
-## desktop and tests use SimReality.
+## Reality on a Quest: the passthrough image behind the app, the seat of whoever
+## wears the headset, Meta's passthrough filters for the View, and passthrough
+## camera frames for CV. Needs a headset; desktop and tests use SimReality.
 ##
-## The room scan is read when the headset has one and Quest lets this app read
-## it (an unregistered build may not: ERROR_PACKAGE_UNTRUSTED). The app never
-## opens Space Setup itself. Each step is logged ("room_..." and "depth..."
-## events, also printed to logcat).
+## Reading real tables is OFF ([member Reality.reads_tables] says why). While it is
+## on, surfaces come from the Meta room scan or else the live depth ([DepthSensor]).
+## The app never opens Space Setup itself. Each step is logged ("room_..." and
+## "depth..." events, also printed to logcat).
 ##
 ## Meta's extensions are engine singletons: call them by name
 ## (OpenXRFbPassthroughExtension.set_...). A variable typed with that name
@@ -22,8 +21,13 @@ var _black_white := Gradient.new()
 var _dim := ShaderMaterial.new()
 var _sphere := MeshInstance3D.new()
 var _camera: QuestCamera
-var _scan := OpenXRFbSceneManager.new()
-var _hands_flat := 0.0
+## Someone has just put the headset on or recentred: once they hold still, they get their seat.
+var _seating := true
+var _stillness := Stillness.new()
+## They asked for the world to come to them, however little they moved.
+var _recentred := false
+var _scan: OpenXRFbSceneManager
+var _hands := FlatHands.new()
 var _hands_asked := false
 var _depth := DepthSensor.new()
 var _finder := TableFinder.new()
@@ -39,7 +43,6 @@ func kind() -> String:
 
 func _ready() -> void:
 	is_settled = false
-	set_process(false)
 	get_viewport().transparent_bg = true
 	var environment := get_world_3d().environment
 	environment.background_mode = Environment.BG_COLOR
@@ -57,19 +60,72 @@ func _ready() -> void:
 	_sphere.material_override = _dim
 	_sphere.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	App.rig.head.add_child(_sphere)
+	App.rig.add_child(_depth)
+	for side in [&"left", &"right"]:
+		App.rig.tracked_hand(side).reveal_real_hand()
+	_apply()
+	if reads_tables:
+		_read_tables()
+	else:
+		_start_camera()
+		App.xr.pose_recentered.connect(func() -> void:
+			_recentred = true
+			_seat_again())
+		App.xr.user_presence_changed.connect(func(worn: bool) -> void:
+			if worn:
+				_seat_again()
+				Events.headset_worn.emit())
+
+
+# -- the seat ------------------------------------------------------------------
+
+## Closer than this to the seat, the child still sits there: nothing moves.
+const SAME_SEAT := 0.12
+const SAME_HEADING := deg_to_rad(20.0)
+
+
+func find_seat() -> void:
+	is_settled = false
+	fixed_plane = false
+	_seat_again()
+	await settled
+
+
+func _seat_again() -> void:
+	_seating = true
+	_stillness.restart()
+
+
+## The first time the wearer holds still, that is the seat; later the world comes to where they sit now.
+func _watch_the_wearer(delta: float) -> void:
+	if App.xr.is_user_presence_supported() and not App.xr.is_user_present():
+		_stillness.restart()
+		return
+	var here := _live_frame()
+	if not _stillness.watch(delta, here):
+		return
+	_seating = false
+	if not fixed_plane:
+		take_seat()
+	elif _recentred or Stillness.apart(here, seat) > SAME_SEAT or Stillness.turned(here, seat) > SAME_HEADING:
+		sit_again()
+	_recentred = false
+
+
+# -- the real table (off: Reality.reads_tables) ----------------------------------
+
+func _read_tables() -> void:
+	set_process(false)
+	_scan = OpenXRFbSceneManager.new()
 	_scan.default_scene = SceneAnchor
 	_scan.scene_setup_method = &"setup_scene"
 	_scan.auto_create = not OS.has_feature("android") or OS.request_permission(SCENE_PERMISSION)
 	_scan.openxr_fb_scene_data_missing.connect(note.bind(&"room_missing", {}))
 	App.rig.add_child(_scan)
-	App.rig.add_child(_depth)
-	for side in [&"left", &"right"]:
-		App.rig.tracked_hand(side).reveal_real_hand()
 	if _scan.auto_create:
 		_start_camera()
 	else:
 		get_tree().on_request_permissions_result.connect(_on_scene_permission)
-	_apply()
 	_search_timer.one_shot = true
 	_search_timer.timeout.connect(_table_search_timeout)
 	add_child(_search_timer)
@@ -94,11 +150,9 @@ func _start_camera() -> void:
 ## Seconds after start at which the room is summed up ("room_ready").
 const ROOM_READY_AFTER := 4.0
 ## When neither the scan nor the depth gives a table, the child is asked to put
-## both hands flat on it; held there this long, they mark it. Only after asking,
-## and when the depth sees the place, only where it sees a surface at hand
-## height (around the hands, which the depth leaves out): hands held level in
-## the air are no table.
-const HAND_TABLE_SECONDS := 1.0
+## both hands flat on it ([FlatHands]). Only after asking, and when the depth sees
+## the place, only where it sees a surface at hand height (around the hands, which
+## the depth leaves out): hands held level in the air are no table.
 const HAND_TABLE_SIZE := Vector2(1.0, 0.6)
 ## Seconds after "room_ready" without a table before the child is asked for the hands.
 const ASK_HANDS_AFTER := 6.0
@@ -113,29 +167,12 @@ const HAND_TABLE_POINTS := 12
 const RECENTER_SETTLE_MS := 500
 
 
-## Logs a step of reading the room, and prints it as one JSON line (adb logcat, tools/xrsim.py).
-static func note(what: StringName, data: Dictionary = {}) -> void:
-	print("ARVision ", JSON.stringify(Log.plain({what = what, data = data})))
-	Events.report(what, data)
-
-
 func _physics_process(delta: float) -> void:
 	if not _hands_asked or _table or _pinned or is_measured(work_surface()):
 		return
-	var eye := App.head().global_position
-	var tips: Array[Vector3] = []
-	for side: StringName in [&"left", &"right"]:
-		var pointer := App.rig.pointer(side)
-		var tip := pointer.tip()
-		var ahead := Vector2(tip.x - eye.x, tip.z - eye.z).length()
-		if App.rig.hand(side).get_has_tracking_data() and pointer.resting() and ahead > 0.25 				and eye.y - tip.y > 0.25 and eye.y - tip.y < 0.8:
-			tips.append(tip)
-	var flat := tips.size() == 2 and absf(tips[0].y - tips[1].y) < 0.06
-	_hands_flat = _hands_flat + delta if flat else 0.0
-	if _hands_flat < HAND_TABLE_SECONDS:
+	if not _hands.watch(delta):
 		return
-	_hands_flat = 0.0
-	var top := (tips[0] + tips[1]) * 0.5 + Vector3.DOWN * 0.015
+	var top := _hands.top
 	if _depth.grid:
 		var seen := _depth.grid.around(top, HAND_TABLE_RADIUS)
 		if seen.y >= HAND_TABLE_POINTS and seen.x < HAND_TABLE_POINTS:
@@ -154,7 +191,7 @@ func _room_hit(from: Vector3, direction: Vector3) -> Dictionary:
 
 
 func _rescan_table() -> void:
-	if without_table:
+	if fixed_plane:
 		return
 	_rescan_after = Time.get_ticks_msec() + RECENTER_SETTLE_MS
 	_depth.invalidate()
@@ -163,7 +200,11 @@ func _rescan_table() -> void:
 	note(&"room_table_rescan")
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	if not reads_tables:
+		if _seating:
+			_watch_the_wearer(delta)
+		return
 	if not _rescan_ready():
 		return
 	var eye := App.head().global_position
@@ -194,7 +235,7 @@ func _finish_rescan(surface: Surface) -> void:
 
 ## Every depth look: finds the table, or checks the one found ([TableFinder]).
 func _look_for_table() -> void:
-	if without_table or (_rescan_after != 0 and not _rescan_ready()):
+	if fixed_plane or (_rescan_after != 0 and not _rescan_ready()):
 		return
 	if _rescan_after == 0 and work_surface().anchor:
 		return
@@ -227,7 +268,7 @@ func _room_ready() -> void:
 	var surface := work_surface()
 	App.xr.pose_recentered.connect(_rescan_table)
 	_depth.refreshed.connect(_look_for_table)
-	if not without_table:
+	if not fixed_plane:
 		_depth.start()
 	_wait_for_table()
 	note(&"room_ready", {head = App.head().global_position, surfaces = _surfaces.size(),
@@ -254,17 +295,18 @@ func _table_search_timeout() -> void:
 		_search_timer.start(GIVE_UP_AFTER)
 
 
-func play_without_table() -> void:
+func take_seat() -> void:
 	_search_timer.stop()
 	_depth.stop()
 	_hands_asked = false
 	_rescan_after = 0
-	set_process(false)
+	if reads_tables:
+		set_process(false)
 	super()
 
 
 func begin_table_setup() -> void:
-	var resuming := without_table
+	var resuming := fixed_plane
 	super()
 	if resuming:
 		for table in surfaces(&"table"):
@@ -272,7 +314,6 @@ func begin_table_setup() -> void:
 				remove_surface(table)
 		_table = null
 		_finder.reset()
-		_hands_flat = 0.0
 		is_settled = false
 		if _depth.refreshed.is_connected(_look_for_table):
 			_depth.start()

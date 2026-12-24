@@ -18,14 +18,13 @@ var reality: Reality
 var stage: Node3D
 var session: Session
 var world: World
+## The workshop's hub while the child is in it, else null.
+var hub: WorkshopController
 ## Synthetic hands when there is no headset (desktop and tests). Null in XR.
 var sim_input: SimInput
 
-## Who holds the world paused (&"facilitator", &"headset"). Paused while anyone does.
+## Who holds the world paused (&"facilitator": staff, from their page; &"headset"). Paused while anyone does.
 var _pause_holds: Dictionary[StringName, bool] = {}
-## Set by the workshop's closing (Scene 10): the next time Staff tools opens, it opens on Results (the grown-up
-## reviews, then ends the session there).
-var results_after_closing := false
 
 
 func _ready() -> void:

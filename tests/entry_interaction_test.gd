@@ -243,13 +243,13 @@ func test_a_short_tracking_blink_does_not_drop_it() -> void:
 func test_a_pause_lets_go_and_settles() -> void:
 	await _scene()
 	await _carry_to(Vector3(eye.x + 0.1, table_y + 0.1, eye.z - 0.3))
-	input.menu()
+	App.hold_pause(&"menu", true)
 	expect(not carry.held, "let go")
 	await _pinch_at(Carry.middle_of(gear))
 	input.press(&"right", &"trigger_click", false)
 	input.click(&"right", &"trigger_click")
 	expect(not carry.held, "a menu pinch cannot take the gear")
-	input.menu()
+	App.hold_pause(&"menu", false)
 	await wait(1.2)
 	expect(absf(gear.global_position.y - table_y) < 0.003, "on the table")
 
@@ -814,6 +814,7 @@ func test_the_real_opening_configures_carry_and_the_gear_docks_in_its_socket() -
 	app.autostart = true
 	var entry: Entry = app.get_node(^"Intro/Entry")
 	entry.plan_at_start = false   # these tests look at the room before pressing anything
+	Reality.reads_tables = true
 	entry.skip_setup = false
 	entry.touch_cauldron_in_sim = true
 	entry.run()
@@ -861,6 +862,7 @@ func test_the_real_opening_can_be_tried_with_the_mouse_hand_and_reminds_a_waitin
 	app.autostart = true
 	var entry: Entry = app.get_node(^"Intro/Entry")
 	entry.plan_at_start = false   # these tests look at the room before pressing anything
+	Reality.reads_tables = true
 	entry.skip_setup = false
 	entry.touch_cauldron_in_sim = true
 	entry.run()
@@ -911,6 +913,7 @@ func test_the_real_opening_does_not_wait_for_a_gear_the_child_already_set_in() -
 	app.autostart = true
 	var entry: Entry = app.get_node(^"Intro/Entry")
 	entry.plan_at_start = false   # these tests look at the room before pressing anything
+	Reality.reads_tables = true
 	entry.skip_setup = false
 	entry.touch_cauldron_in_sim = true
 	entry.run()
@@ -1078,7 +1081,7 @@ func test_a_jump_button_while_carrying_lets_go_cleanly() -> void:
 	await _take_real_gear(entry, rest + Vector3(0.05, 0.12, 0.0))
 	var carry_node: Carry = entry.get("_carry")
 	expect(carry_node.held, "carrying it")
-	await jump_to_intro_part(&"touch", &"left")   # a jump button, mid-carry (the pinch is still closed)
+	await jump_to_intro_part(&"touch")   # a jump button, mid-carry (the pinch is still closed)
 	await wait(0.5)
 	expect(not carry_node.held and not carry_node.enabled and not carry_node.has_been_picked_up(), "let go of and forgotten")
 	expect(not real_gear.visible and not _glowing(entry), "the gear is put away, with no glow")
@@ -1275,26 +1278,34 @@ const TIDY_DEF := preload("res://trials/tidy/tidy.tres")
 func _shelf_round(reminder: ShelfReminder = null) -> Trial:
 	var plan := plan_of(TIDY_DEF, 1, false, 0.0, null, {})
 	if reminder != null:
-		plan = reminder.prepare(plan)
+		plan = ShelfReminder.shorten(plan)
 	await boot(plan)
+	if reminder != null:
+		app.add_child(reminder)
 	App.session.run()
 	await until(func() -> bool: return App.session.trial != null and App.session.trial.is_running())
 	await wait(0.6)   # the things have landed
-	if reminder != null:
-		app.add_child(reminder)
 	return App.session.trial
 
 
-func test_the_reminder_plan_holds_wei_help_back_without_touching_his_resources() -> void:
-	var original := TIDY_DEF.hint_after
+func test_the_first_visit_is_short_and_help_waits_until_a_shape_is_taken() -> void:
+	var plan := plan_of(TIDY_DEF, 5)
+	plan.blocks[0].ladder = ladder_of("tidy_first", [[{&"things": 1.0}, 0.0], [{&"things": 2.0}, 0.0]])
+	expect_eq([ShelfReminder.shorten(plan).blocks[0].rounds, plan.blocks[0].rounds], [ShelfReminder.TUTORIAL_ROUNDS, 5], "two rounds, the plan itself untouched")
+	expect(ShelfReminder.HELP_AFTER > ShelfReminder.DELAY + 10.0, "the reminder comes well before help")
 	var reminder := ShelfReminder.new()
-	var plan := plan_of(TIDY_DEF, 2, false, 0.0, null, {})
-	var copy := reminder.prepare(plan)
-	expect(is_equal_approx(copy.blocks[0].trial.hint_after, ShelfReminder.HELP_AFTER), "the copy waits %s s for the first hint" % ShelfReminder.HELP_AFTER)
-	expect(ShelfReminder.HELP_AFTER > ShelfReminder.DELAY + 10.0, "and the reminder comes well before it")
-	expect(is_equal_approx(plan.blocks[0].trial.hint_after, original) and is_equal_approx(TIDY_DEF.hint_after, original), "Wei's definition is untouched (%s s)" % original)
-	expect(copy.blocks[0].trial != TIDY_DEF and copy.blocks[0].trial.scene == TIDY_DEF.scene, "a copy of it, same trial")
-	reminder.free()
+	await boot(ShelfReminder.shorten(plan))
+	app.add_child(reminder)
+	App.session.run()
+	await until(func() -> bool: return App.session.trial != null and App.session.trial.is_running())
+	var trial := App.session.trial
+	await wait(5.0)
+	expect_eq(trial.hint_level, 0, "the first step shows its help from the start, but not before the child knows how to pick up")
+	Events.report(&"taken", {thing = "x", hand = &"right"})
+	expect(await until(func() -> bool: return trial.hint_level == trial.def.max_hint, 2.0), "a shape in the hand: now its cubby shows")
+	App.session.trial.finish(true)
+	expect(await until(func() -> bool: return trial.is_running() and trial.condition.round_index == 1), "the second round")
+	expect(await until(func() -> bool: return trial.hint_level == trial.def.max_hint, 2.0), "shows it from the start")
 
 
 func test_a_waiting_child_gets_the_hand_on_one_thing_before_wei_help_and_it_never_leans_toward_a_cubby() -> void:
@@ -1364,7 +1375,7 @@ func test_the_reminder_is_skipped_for_a_child_who_already_holds_something_and_we
 	expect(not (trial.get("_carried") as Dictionary).is_empty(), "holding a thing")
 	expect(reminder._demo == null or not reminder._demo.visible, "no reminder for a child who already holds one")
 	expect(reminder._engaged, "the child has shown they can")
-	expect(is_equal_approx(trial.def.hint_after, TIDY_DEF.hint_after), "and Wei's help is on his own timing again (%s s)" % trial.def.hint_after)
+	expect(is_equal_approx(trial.condition.help_after, TIDY_DEF.hint_after), "and Wei's help is on his own timing again (%s s)" % trial.condition.help_after)
 	input.press(&"right", &"trigger_click", false)
 
 

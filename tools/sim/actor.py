@@ -1,8 +1,7 @@
 """Hands and heads acting on the engine through the child's real input path.
 
 Actor is the seated child: every action is checked against its Body first and
-refused with ConstraintError before anything is sent. Facilitator is the adult
-at the panel: the left-hand menu pinch, then point the left hand and pinch.
+refused with ConstraintError before anything is sent.
 """
 
 import math
@@ -206,35 +205,3 @@ class Actor:
 
     def regain_tracking(self, side):
         self.sim.track(side, True)
-
-
-class Facilitator:
-    """The adult steering the session from the in-headset panel, through the same controllers."""
-
-    def __init__(self, sim, side="left"):
-        self.sim = sim
-        self.side = side
-
-    def panel(self):
-        return self.sim.observe()["facilitator"]
-
-    def toggle(self):
-        self.sim.click("menu", "menu_pressed")
-
-    def open(self):
-        if not self.panel()["open"]:
-            self.toggle()
-        require(self.panel()["open"], "panel_closed")
-
-    def press(self, button):
-        """Points at a panel button and pulls the trigger, then puts the controller back."""
-        observation = self.sim.observe()
-        found = [b for b in observation["facilitator"]["buttons"] if b["id"] == button]
-        require(found, "no_button", button=button)
-        head = observation["head"]
-        before = observation["hands"][self.side]["position"]
-        x = -0.12 if self.side == "left" else 0.12
-        origin = add(add(add(head["position"], mul(head["x"], x)), mul(head["y"], -0.25)), mul(head["forward"], 0.1))
-        self.sim.hand(self.side, origin, at=found[0]["position"], seconds=0.3)
-        self.sim.click(self.side, "trigger_click")
-        self.sim.hand(self.side, before, seconds=0.3)

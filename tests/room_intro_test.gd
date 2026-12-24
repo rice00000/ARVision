@@ -115,15 +115,11 @@ func test_the_teaching_hand_points_at_the_button_when_the_child_waits() -> void:
 		expect(demo._key == app.find_child("home_shop", true, false), "at the Shop button")
 
 
-func test_staff_tools_play_it_again_from_any_scene() -> void:
+func test_the_staff_page_plays_it_again_from_any_scene() -> void:
 	await boot()
 	_intro().automatic = true
 	_intro().seen = true
-	input.menu()
-	await frames(2)
-	await press_facilitator("fac_tools")
-	await frames(2)
-	await press_facilitator("fac_room_intro")
+	await staff("room_intro")
 	expect(await until(func() -> bool: return App.module(&"Home").page == &"room"), "the room opens")
 	expect(_intro().running, "and the intro plays although it was seen")
 	expect(await until(func() -> bool: return _onion() != null), "with Onion")

@@ -8,7 +8,7 @@ extends Node
 ##   Left drag             sweep the hand across the view (wheel: nearer / farther)
 ##   WASD / Q / E          move the head; arrows turn and tilt; R resets it
 ##   H                     raise the left hand (help)
-##   M                     left-hand menu pinch (facilitator panel)
+##   M                     left-hand menu pinch (the staff page's address)
 
 const SPEED := 0.5
 const TURN := 1.2

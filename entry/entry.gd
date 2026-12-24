@@ -58,11 +58,10 @@ const FIRST_THINGS_RISE := 0.04
 const PARTS := {hello = "Hello", touch = "Tap", emerge = "Gear", pickup = "Pick up", place = "Set in", reveal = "Reveal", shelf = "Shelf", motion = "Motion", dots = "Dots"}
 ## The opening's parts in story order. A jump to one plays it and then the rest, into the hub (Megan, Nov 18).
 const OPENING: Array[StringName] = [&"hello", &"touch", &"emerge", &"pickup", &"place", &"reveal"]
-## Staff tools → Scenes (Megan, Nov 18): where a grown-up can send the child. Every place goes through this
-## opening's room, so the cauldron, Onion, the gear in its socket and the lanterns are always there.
-const PLACES := {&"opening": "Opening", &"hub": "Hub", &"shelf": "Shelf", &"dots": "Dots", &"butterflies": "Butterflies", &"turn_to_fit": "Turn to fit"}
-## The hub's games a jump can start in (&"motion" is the dots); &"hub" is the hub with nothing started.
-const HUB_JUMPS: Array[StringName] = [&"hub", &"shelf", &"motion", &"dots", &"butterflies", &"turn_to_fit"]
+## Where staff can send the child (Megan, Nov 18): the hub with nothing started, or one of its games (&"motion" is
+## the dots). Every one goes through this opening's room, so the cauldron, Onion, the gear in its socket and the
+## lanterns are always there.
+const HUB_JUMPS: Array[StringName] = [&"hub", &"shelf", &"motion", &"dots", &"butterflies", &"turn_to_fit", &"real_life", &"odd_color"]
 ## Set by [method go_to]: the place the next opening goes straight to, with no setup questions (single use).
 static var start_at: StringName = &""
 ## The setup panel's "New player save" toggle (Megan, Nov 18): on, Start or Skip makes a new save (every game
@@ -120,7 +119,7 @@ var _cauldron_distance := CAULDRON_DISTANCE   # metres from the eyes; the reach 
 var _reach_seen := 0.0              # the farthest the hand slid out along the table, metres
 ## Tests can bypass the setup steps and wait at the Start screen.
 var skip_setup := PlayMode.testing_now()
-## "Redo setup" (staff tools): the next opening runs all four steps, without offering the last setup.
+## The staff page's Opening: the next opening runs all four steps, without offering the last setup.
 static var redo_next := false
 var _table_scanned := false         # step 2 confirmed a table the room scan found (only those are kept)
 ## Plan the room when Start (or a jump) is pressed: the child is seated then. Tests that look at the room
@@ -200,7 +199,7 @@ func run() -> void:
 	SceneMarker.show_text("Opening")
 	# Visual pass (Megan, Nov 18): the floating ☰ Menu and the stones chip leave the child's view from the
 	# opening on (they showed top left through Scenes 1-6). The cauldron's fog offers every choice in the hub;
-	# the grown-up opens Staff tools with M or the left-palm pinch.
+	# staff have their page.
 	var home := App.module(&"Home")
 	if home != null and &"hide_entry" in home:
 		home.hide_entry = true
@@ -210,28 +209,34 @@ func run() -> void:
 	Events.selected.connect(func(_hand: StringName, target: Target, _o: Vector3, _direction: Vector3) -> void: _on_target(target))
 	Events.intro_jump_requested.connect(jump_to)
 	Events.intro_zones_requested.connect(toggle_zones)
-	if start_at != &"":   # Staff tools → Scenes, or Restart in the hub: straight to that place
+	if start_at != &"":   # the staff page, or Restart in the hub: straight to that place
 		_queued_part = start_at
 		start_at = &""
 	# Setup is quiet: Wei's "Got it. That's your table." is not for the child.
 	App.reality.announce_table = false
 	tools_ready = true
 	show_sim_props(false)
-	await _setup()
+	var with_setup := Reality.reads_tables or skip_setup   # tests wait at the Start screen
+	if with_setup:
+		await _setup()
+	else:
+		await _seat_child()
 	# The room is planned from where the child sits when Start (or a jump) is pressed, not from the
 	# headset's pose in the first seconds after launch (the adult putting it on): headset run, Oct 31.
 	if plan_at_start:
 		var first := _pending
 		_pending = &""
-		if first == &"":
+		if first == &"" and with_setup:
 			first = await _choose_part()
+		elif first == &"":   # nobody has to press Start: the opening begins, or the place asked for
+			first = _queued_part if _queued_part != &"" else &"all"
+			_queued_part = &""
 		await _plan_and_build()
 		_pending = first
 	else:   # (tests that inspect the room before Start)
 		await _plan_and_build()
 
-	# Nothing plays until the adult presses Start (or a part to jump to). A jump button also
-	# cuts in on a part that is still playing, and a jump skips the story's own pauses.
+	# A jump cuts in on a part that is still playing, and skips the story's own pauses.
 	while true:
 		var part := _pending
 		_pending = &""
@@ -639,7 +644,43 @@ func _to_workshop(fast := false) -> void:
 
 
 
-# --- Setup: four steps, for the grown-up -------------------------------------
+# --- The seat ------------------------------------------------------------------
+
+## A child alone has to get through this, so nothing here is asked twice, waits for a grown-up or can go wrong:
+## the headset holds still, and that is the seat; two hands flat on a table put the plane at its height; with no
+## table, or no answer, the plane stays at its usual height. Then the opening starts by itself.
+## Seconds after the question before play goes on without a table.
+const TABLE_WAIT := 8.0
+
+
+func _seat_child() -> void:
+	if _queued_part != &"" and App.reality.fixed_plane:
+		return   # sent to another place in the same visit: the child sits where they sat
+	_setting_up = true
+	_beat("setup: the seat")
+	await App.reality.find_seat()
+	if _queued_part == &"":
+		await _find_table()
+	_setting_up = false
+
+
+func _find_table() -> void:
+	_beat("setup: hands on the table")
+	var hands := FlatHands.new()
+	Events.say(FlatHands.ASK)
+	var waited := -FlatHands.QUESTION
+	while waited < TABLE_WAIT and _queued_part == &"":
+		await get_tree().process_frame
+		if get_tree().paused:
+			continue
+		waited += get_process_delta_time()
+		if hands.watch(get_process_delta_time()):
+			App.reality.align_plane(hands.top.y)
+			await say(FlatHands.FOUND)
+			return
+
+
+# --- Setup: four steps, for the grown-up (off: Reality.reads_tables) ------------
 
 ## The pre-game setup: hands, table, reach, sound and room, one after another on the setup
 ## panel. Each step returns true when a jump button was pressed (the rest is skipped).
@@ -656,7 +697,7 @@ func _setup() -> void:
 	_panel.show_mode(PlayMode.name(), PlayMode.is_dev())   # the adult's Mode toggle and "Skip setup"
 	var redo := redo_next
 	redo_next = false
-	if (_queued_part in PLACES or _queued_part == &"all") and not redo:   # a jump, or a new player save   # Staff tools → Scenes: no questions; the last table and reach if found
+	if (_queued_part in HUB_JUMPS or _queued_part == &"all") and not redo:   # a jump, or a new player save   # the staff page: no questions; the last table and reach if found
 		_panel.hide_all()
 		var table := SetupMemory.match_in(App.reality.surfaces(&"table"))
 		if table != null:
@@ -1008,7 +1049,7 @@ func _on_target(target: Target) -> void:
 	if target != null and target.id in [&"entry_skip_setup", &"entry_part_all", &"entry_without_table"]:
 		(target.get_parent() as EntryButton).flash()
 		if target.id == &"entry_without_table":
-			App.reality.play_without_table()
+			App.reality.take_seat()
 			_use_reach(0.0)
 		if target.id == &"entry_skip_setup":
 			print("ENTRY setup: skip pressed")
@@ -1164,8 +1205,8 @@ func _start_on_new_save() -> void:
 	Profile.switch(Profile.new_save())
 
 
-## Staff tools → Scenes and Restart in the hub (Megan, Nov 18): the opening again, going straight to [param place]
-## (one of [constant PLACES]; &"opening" is the opening from its setup). Saved progress carries on.
+## The staff page, and Restart in the hub (Megan, Nov 18): the opening again, going straight to [param place]
+## (one of [constant HUB_JUMPS], or &"opening": from the seat on). Saved progress carries on.
 static func go_to(place: StringName) -> void:
 	print("ENTRY go to: ", place)
 	start_at = &"" if place == &"opening" else place
@@ -1505,7 +1546,7 @@ func _preload_first_visit() -> void:
 ## So the ripple reveals the shelf and its things together and nothing is swapped when the shelf level starts.
 func _build_first_things() -> void:
 	var block := FirstVisit.SHELF_TASK.level_by_id(FirstVisit.TUTORIAL_LEVEL).plan.blocks[0]
-	var condition := block.trial.condition(block.difficulty, 0, block.probe, block.pins)
+	var condition := block.condition()
 	_first_seed = (randi() % 2147483646) + 1
 	ShelfCopy.seed_next = _first_seed
 	ShelfCopy.things_arrive = false

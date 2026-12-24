@@ -1,9 +1,9 @@
 class_name VisionPreset
 extends Resource
 ## A starting point for a child's vision profile (content/vision/): staff apply
-## one on the facilitator's Vision page, then adjust. See Vision.
+## one on the staff page, then adjust. See Vision.
 
-## Shown on the Vision page, never spoken (so not "title": content titles are baked as speech).
+## Shown on the staff page, never spoken (so not "title": content titles are baked as speech).
 @export var label := ""
 ## Empty = normal. Its title becomes [member label].
 @export var view: View

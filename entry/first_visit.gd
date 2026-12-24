@@ -11,6 +11,8 @@ const TUTORIAL_LEVEL := &"shadow"
 ## DEV jumps (single use): &"motion" starts straight at the dots, &"shelf" straight at the shelf (no hub
 ## first); both go on to the hub afterwards. &"" (the opening's own flow): the hub.
 static var start_with: StringName = &""
+## The level [member start_with] starts at (single use). &"": the one that comes next for this child.
+static var start_level: StringName = &""
 ## Set by the opening (entry.gd) for the first visit: Onion welcomes the child. Single use.
 static var invite := false
 
@@ -53,18 +55,26 @@ func run() -> void:
 	controller = WorkshopController.new()
 	controller.name = "WorkshopController"
 	add_child(controller)
-	var shelf := ShelfActivity.new(self)
-	var dots := DotsActivity.new(_motion)
+	var list := games(self, _motion)
 	var first := start_with
 	start_with = &""
+	for game in list:
+		if game.id() == first:
+			game.level = game.task().level_by_id(start_level)
+	start_level = &""
 	var welcome := invite
 	invite = false
+	await controller.run(_onion, list, first, welcome, _motion.closing, _go_home)
+
+
+## The workshop's games, in the order the cauldron and the staff page list them.
+static func games(visit: FirstVisit = null, motion: MotionVisit = null) -> Array[Summonable]:
 	# Everyday Objects does not use the shelf and odd-colour check-in.
 	var everyday := TaskActivity.new(&"real_life", SHELF_TASK, [&"outline", &"bookshelf", &"sandwich"], null)
 	var odd_color := TaskActivity.new(&"odd_color", SHELF_TASK, [&"odd_color_1", &"odd_color_2"],   # not the endless one
 			preload("res://content/places/table.tres"))
-	await controller.run(_onion, [everyday, shelf, dots, ButterflyActivity.new(), odd_color, TurnToFitActivity.new()],
-			first, welcome, _motion.closing, _go_home)
+	return [everyday, ShelfActivity.new(visit), DotsActivity.new(motion), ButterflyActivity.new(), odd_color,
+			TurnToFitActivity.new()]
 
 
 ## Scene 11: Home on the gear → Wei's room and back (MotionVisit has the fade).
@@ -114,7 +124,8 @@ func play_shelf(level: TaskLevel = null) -> StringName:
 		await say("The shapes on the shelf show where things go.")
 	if not _started:
 		await _breath()
-		await say("Pick whichever one you'd like to start with.")
+		await say("Go on. Pick this one up." if App.session.trial.layout().things.size() == 1
+				else "Pick whichever one you'd like to start with.")
 	if _onion != null:
 		_onion.attend(null)
 	if not done[0]:
@@ -132,7 +143,7 @@ func _invitation_open() -> bool:
 
 func _play() -> StringName:
 	var level := SHELF_TASK.level_by_id(TUTORIAL_LEVEL)
-	await App.session.play(_reminder.prepare(level.plan), false)
+	await App.session.play(ShelfReminder.shorten(level.plan), false)
 	_started = true   # done before Onion finished talking: no more of the invitation, and no waiting for it
 	var voice := App.module(&"Voice")
 	if voice != null and voice.has_method(&"skip"):
@@ -188,10 +199,10 @@ func _on_reported(what: StringName, data: Dictionary) -> void:
 	if what == &"taken" or what == &"put":
 		_started = true
 	if what == &"put" and data.get("correct", false) and not _fits_said and _shelf_plays == 1:
-		_fits_said = true
 		var ended := _rounds_ended
 		await get_tree().process_frame
 		if _rounds_ended == ended:   # not when that placement finished the round: there are no others
+			_fits_said = true
 			if _onion != null:
 				_onion.cheer()   # a satisfied little nod
 			await say("Aha! Right where it belongs. Now, who's next?")   # the first placement only (story chat, Nov 18)

@@ -202,7 +202,7 @@ func test_the_opening_keeps_the_first_things_hidden_and_the_shelf_level_makes_it
 	entry.run()
 	expect(await until(func() -> bool: return entry.find_child("entry_part_all", true, false) != null, 30.0), "the opening is set up")
 	var copy: Variant = entry.get("_shelf")
-	expect(copy != null and copy.things().size() >= 3, "the opening has made the first round's things (%s)" % [copy.things().size() if copy != null else 0])
+	expect(copy != null and copy.things().size() >= 1, "the opening has made the first round's things (%s)" % [copy.things().size() if copy != null else 0])
 	var things: Array = copy.things()
 	for thing: Node3D in things:
 		expect(not thing.visible, "%s is hidden until the ripple reaches it" % thing.name)
@@ -287,7 +287,7 @@ func test_the_motion_dev_controls_pin_the_same_coherence_axis_as_the_trial() -> 
 	expect_eq(dev._buttons.size(), 7, "five presets and -5 / +5")
 	var reported := record(Events.reported)
 	await select((dev.find_child("dev_coh_50", true, false) as UITarget).global_position)
-	var condition := block.trial.condition(App.session.level(), 0, block.probe, block.pins)
+	var condition := block.condition(0, App.session.pinned)
 	expect(absf(condition.value(&"coherence") - 0.5) < 0.001, "the next round runs at 50 percent")
 	expect(reported.any(func(args: Array) -> bool: return args[0] == &"level_pinned" and args[1].source == &"dev_coherence"), "the pin is logged")
 	await select((dev.find_child("dev_coh_up", true, false) as UITarget).global_position)

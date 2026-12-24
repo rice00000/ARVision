@@ -10,7 +10,7 @@ extends Node3D
 const SCENES := {
 	&"intro": {title = "Intro", path = "res://scenes/intro.tscn"},
 	&"find_object": {title = "Find the object", path = "res://scenes/find_object.tscn"},
-	# Not listed in Staff tools (Megan, Nov 18): on its own it has no cauldron; it is reached through the Intro.
+	# On its own it has no cauldron (Megan, Nov 18): it is reached through the Intro.
 	&"first_visit": {title = "First visit (Onion)", path = "res://scenes/first_visit.tscn"},
 	&"global_motion": {title = "Global motion", path = "res://scenes/global_motion.tscn"},
 	&"turn_to_fit": {title = "Turn to fit (real cup)", path = "res://scenes/turn_to_fit.tscn"},
@@ -100,7 +100,7 @@ func intro() -> Entry:
 
 
 func _restart_for_table() -> void:
-	if switching or App.reality.without_table:
+	if switching or App.reality.fixed_plane:
 		return # placement may have changed since the deferred measurement
 	if current_scene == &"first_visit":
 		change_scene(&"intro") # rebuild the workshop and Onion from the new tabletop

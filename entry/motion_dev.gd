@@ -37,8 +37,7 @@ func _ready() -> void:
 
 ## The coherence (percent) the next round runs at.
 func coherence() -> float:
-	var level := App.session.level() if App.session.block != null else _block.difficulty
-	return _axis.resolve(level) * 100.0
+	return _block.condition(0, App.session.pinned).value(&"coherence") * 100.0
 
 
 ## Pins a percentage using the same difficulty axis as the round.

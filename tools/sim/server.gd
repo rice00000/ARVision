@@ -188,7 +188,13 @@ func _execute(cmd: Dictionary) -> Dictionary:
 			if _replay != null:
 				_replay.clear()
 				_replay = null
+			else:
+				App.sim_input.clear_replay()
 			return {}
+		"staff":
+			return {state = App.module(&"Facilitator").act(cmd.asked)}
+		"xr_frames":
+			return await _xr_frames(cmd)
 		"probe":
 			return {probe = Observe.sweep(cmd.points, float(cmd.radius))}
 		"capture":
@@ -201,6 +207,61 @@ func _execute(cmd: Dictionary) -> Dictionary:
 		"quit":
 			return {}
 	return {ok = false, error = "unknown op %s" % cmd.get("op", "")}
+
+
+func _xr_frames(cmd: Dictionary) -> Dictionary:
+	var frames: Variant = cmd.get("frames")
+	if not frames is Array:
+		return {ok = false, error = "xr_frames requires a frames array"}
+	var stop_on: Array = cmd.get("stop_on", [])
+	var sides: Array[StringName] = [&"left", &"right"]
+	var applied := 0
+	var matched: Variant = null
+	for entry: Variant in frames:
+		if not entry is Dictionary:
+			return {ok = false, error = "invalid xr_frames entry at %d" % applied}
+		var from := _events.size()
+		if entry.has("head"):
+			if not _pose_row(entry.head):
+				return {ok = false, error = "invalid head pose at %d" % applied}
+			App.sim_input.set_head(TrajectoryReplay.pose(entry.head))
+		if entry.has("aim"):
+			if not _pair(entry.aim):
+				return {ok = false, error = "invalid aim pair at %d" % applied}
+			for i in 2:
+				var side := sides[i]
+				var aim: Variant = entry.aim[i]
+				if aim == null:
+					_lost[side] = true
+					App.sim_input.track(side, false)
+				elif _pose_row(aim):
+					_lost.erase(side)
+					App.sim_input.set_hand(side, TrajectoryReplay.pose(aim))
+				else:
+					return {ok = false, error = "invalid %s aim pose at %d" % [side, applied]}
+		if entry.has("hands"):
+			if not _pair(entry.hands):
+				return {ok = false, error = "invalid hands pair at %d" % applied}
+			for i in 2:
+				var side := sides[i]
+				if not _valid_joints(entry.hands[i]):
+					return {ok = false, error = "invalid %s joints at %d" % [side, applied]}
+				App.sim_input.set_hand_joints(side, entry.hands[i])
+		if entry.has("buttons"):
+			if not entry.buttons is Array:
+				return {ok = false, error = "invalid buttons array at %d" % applied}
+			for edge: Variant in entry.buttons:
+				if not edge is Array or edge.size() != 3 or edge[0] not in ["left", "right", "menu"] \
+						or StringName(edge[1]) not in ACTIONS or not edge[2] is bool:
+					return {ok = false, error = "invalid button edge at %d" % applied}
+				App.sim_input.press(StringName(edge[0]), StringName(edge[1]), edge[2])
+		await get_tree().process_frame
+		applied += 1
+		if not stop_on.is_empty():
+			matched = _match_event(from, stop_on)
+			if matched != null:
+				break
+	return {xr_frames = {frames = applied, matched = matched}}
 
 
 func _play_trajectory(cmd: Dictionary) -> Dictionary:
@@ -239,14 +300,19 @@ func _valid_replay_row(row: Dictionary) -> bool:
 			for i in 2:
 				if not _number(row.input[i]) or (int(row.input[i]) & TrajectoryReplay.AIM and not _pose_row(row.aim[i])):
 					return false
-				var joints: Variant = row.hands[i]
-				if not joints is Array or (not joints.is_empty() and joints.size() != XRHandTracker.HAND_JOINT_MAX):
+				if not _valid_joints(row.hands[i]):
 					return false
-				for joint in joints:
-					if not joint is Array or joint.size() != 8 or not _number(joint[0]):
-						return false
-					if int(joint[0]) != 0 and not _pose_row(joint, 1):
-						return false
+	return true
+
+
+func _valid_joints(joints: Variant) -> bool:
+	if not joints is Array or (not joints.is_empty() and joints.size() != XRHandTracker.HAND_JOINT_MAX):
+		return false
+	for joint in joints:
+		if not joint is Array or joint.size() != 8 or not _number(joint[0]):
+			return false
+		if int(joint[0]) != 0 and not _pose_row(joint, 1):
+			return false
 	return true
 
 
@@ -290,14 +356,21 @@ func _run_until(specs: Array, timeout: float) -> Variant:
 	var from := _events.size()
 	var end := _clock + timeout
 	while true:
-		for i in range(from, _events.size()):
-			for spec: Dictionary in specs:
-				if _events[i].event == spec.event and (not spec.has("what") or _events[i].get("what") == spec.what):
-					return _events[i]
+		var matched: Variant = _match_event(from, specs)
+		if matched != null:
+			return matched
 		from = _events.size()
 		if _clock >= end:
 			return null
 		await get_tree().process_frame
+	return null
+
+
+func _match_event(from: int, specs: Array) -> Variant:
+	for i in range(from, _events.size()):
+		for spec: Dictionary in specs:
+			if _events[i].event == spec.event and (not spec.has("what") or _events[i].get("what") == spec.what):
+				return _events[i]
 	return null
 
 
@@ -319,7 +392,7 @@ func _listen_to_events() -> void:
 		_record("block_started", {index = index, info = info}))
 	Events.session_finished.connect(func() -> void: _record("session_finished", {}))
 	Events.reported.connect(func(what: StringName, data: Dictionary) -> void: _record("reported", {what = what, data = data}))
-	Events.facilitator_toggled.connect(func(open: bool) -> void: _record("facilitator_toggled", {open = open}))
+	Events.pause_changed.connect(func(who: StringName, on: bool, _paused: bool) -> void: _record("pause_changed", {who = who, on = on}))
 	Events.selected.connect(func(hand: StringName, target: Target, _origin: Vector3, _direction: Vector3) -> void:
 		_record("selected", {hand = hand, target = target.id if target else ""}))
 	Events.touched.connect(func(hand: StringName, target: Target) -> void: _record("touched", {hand = hand, target = target.id}))

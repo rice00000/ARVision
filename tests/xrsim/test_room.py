@@ -21,9 +21,24 @@ def world(sim):
 
 
 @unittest.skipUnless(xrsim.available(), "Meta XR Simulator is not installed")
+class Seat(unittest.TestCase):
+    """The start as it is now: no room scan, a plane in front of the child."""
+
+    def test_the_child_only_has_to_hold_still(self):
+        notes, errors = xrsim.run(None, seconds=30, name="seat", profile="xrsim_seat")
+        self.assertEqual(errors, [], "no script errors")
+        planes = [n["data"] for n in notes if n["what"] == "work_plane"]
+        self.assertEqual(planes, [{"how": "seat", "below_eye": 0.4, "height_set": False}], "one plane, at the usual height")
+        self.assertFalse(any(n["what"].startswith("room_") for n in notes), "no room is read")
+        self.assertIn("ENTRY beat 1: hello", (xrsim.OUT / "seat" / "godot.txt").read_text(encoding="utf-8"), "the opening starts by itself")
+
+
+@unittest.skipUnless(xrsim.available(), "Meta XR Simulator is not installed")
 class Room(unittest.TestCase):
+    """Reading real tables, off for now (Reality.reads_tables)."""
+
     def play(self, *things, name):
-        notes, errors = xrsim.run(room(*things) if things else None, seconds=6, name=name)
+        notes, errors = xrsim.run(room(*things) if things else None, seconds=6, name=name, read_tables=True)
         self.assertEqual(errors, [], "no script errors")
         return notes
 
@@ -77,7 +92,7 @@ class Room(unittest.TestCase):
 
     def test_metas_furnished_room(self):
         meta_room = xrsim.SIMULATOR / "config" / "anchors" / "scene_anchors_room_with_furnitures.json"
-        notes, errors = xrsim.run(meta_room, seconds=6, name="meta_furnished")
+        notes, errors = xrsim.run(meta_room, seconds=6, name="meta_furnished", read_tables=True)
         self.assertEqual(errors, [])
         tables = [n["data"] for n in notes if n["what"] == "room_surface" and n["data"]["kind"] == "table"]
         self.assertEqual(len(tables), 1)

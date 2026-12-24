@@ -46,7 +46,7 @@ var _wallet := Node3D.new()   # the magic stones the child has, beside the Menu 
 
 
 ## The workshop hides the floating ☰ from the child (Megan, Nov 17: the table gear is the child's menu; the
-## grown-up uses Staff tools). Opening Wei's room from the gear's Home still works (open / room_requested).
+## grown-up uses the staff page). Opening Wei's room from the gear's Home still works (open / room_requested).
 var hide_entry := false
 ## Opened from the workshop's house (Megan, Nov 18, option A): no "Menu" (it led out of the workshop), Close is a
 ## little cauldron "Workshop" (✕ means stop/finish there), and the Shop's stone is teal with the count on it.
@@ -77,9 +77,6 @@ func _ready() -> void:
 	Events.room_requested.connect(func() -> void:
 		open(true)
 		if is_open: _show(&"room"))
-	Events.facilitator_toggled.connect(func(open: bool) -> void:
-		if open: close()
-		_update_entry())
 	Events.inventory_changed.connect(func() -> void:
 		if _in_room: _build.call_deferred())
 	_anchor_entry.call_deferred()
@@ -169,7 +166,9 @@ func _activate() -> void:
 			close()
 			App.session.stop()
 		&"menu_back": _show(&"menu")
-		&"menu_staff_tools": Events.staff_tools_requested.emit()
+		&"menu_staff_tools":
+			close()
+			Events.staff_tools_requested.emit()
 		&"menu_cheat":
 			# Testing: the hub opens its games and levels on this report (WorkshopController._cheat).
 			App.module(&"Inventory").add(&"magic_stone", CHEAT_STONES)
@@ -439,8 +438,8 @@ func _entry_goal(eye: Transform3D) -> Vector3:
 
 func _update_entry() -> void:
 	# Polish V1: hidden only while the grown-up's setup panel shows. In the story opening it stays, in
-	# play mode too (Megan, Nov 16: the Menu must be reachable in play). Staff tools also open with the
-	# left-palm pinch (M on the laptop).
+	# play mode too (Megan, Nov 16: the Menu must be reachable in play). The left-palm pinch (M on the
+	# laptop) shows the staff page's address too.
 	var available := not App.menu_active() and not App.main.switching and not hide_entry
 	if available:   # (never asks the scene mid-switch, when it may be gone)
 		var entry := App.main.intro()

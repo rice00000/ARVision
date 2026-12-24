@@ -36,6 +36,8 @@ signal trajectory_dynamic(key: StringName, source: Callable, metadata: Dictionar
 signal trajectory_remove(key: StringName)
 signal trajectory_marker(label: StringName, data: Dictionary)
 signal tracking_recentered
+## Someone has put the headset on.
+signal headset_worn
 signal raw_hand_button(hand: StringName, action: StringName, pressed: bool)
 signal pause_changed(reason: StringName, held: bool, paused: bool)
 signal round_preparing(condition: TrialCondition)
@@ -77,7 +79,7 @@ signal player_menu_toggled(open: bool)
 ## Open the menu straight at the child's room.
 signal room_requested
 signal home_toggled(open: bool)
-## Staff tools: play Onion's room intro again (it opens the room).
+## Staff page: play Onion's room intro again (it opens the room).
 signal room_intro_requested
 signal room_changed(id: StringName)
 signal room_repositioned
@@ -89,9 +91,8 @@ signal furniture_store_requested
 
 ## Real objects the CV module sees now (Array of Detection).
 signal detected(detections: Array)
+## Menu → Staff tools: show where the staff page is.
 signal staff_tools_requested
-## The facilitator panel opened or closed. Play pauses while it is open.
-signal facilitator_toggled(open: bool)
 signal intro_jump_requested(part: StringName)
 signal intro_zones_requested
 ## The active scene is leaving: persistent modules clear their transient output.

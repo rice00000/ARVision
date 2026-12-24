@@ -13,7 +13,7 @@ The opening ("scene one") is `entry/` in Wei's ARVision (Godot 4.7.2, Quest 3). 
 | `entry/part_runner.gd` | everything a part waits on lives on one runner; a jump button frees it to cancel the part |
 | `entry/workshop.gd` | what survives the scene switch: Onion, cauldron, panel, gear (it becomes the shelf scene's guide) |
 | `entry/onion.gd` (`Onion`) | Onion's body, glow, halo, float, facing, talking; `Onion.line()` speaks one line at a time. Used by the opening, the workshop and the room intro |
-| `entry/room_intro.gd` | Onion's room intro (buy one thing, place it), under Main; replay: Staff tools → Tools → Room intro |
+| `entry/room_intro.gd` | Onion's room intro (buy one thing, place it), under Main; replay: staff page → Developer → Room intro |
 | `entry/gear_spin.gd` | turns the gear's parts at steady speeds, for ever |
 | `entry/carry.gd`, `entry/demo_hand.gd` | the seam between the two chats: STUBS with the agreed API |
 | `tests/entry_test.gd` | the opening's tests (20) |
@@ -209,9 +209,8 @@ unless marked 3D):
 | 130 | 62 | 68 | 55 | 73 | 51 | 44 | 13 | 21 | 46 | **26** | none |
 | 100 | 72 | 28 | 55 | 49 | 51 | 44 | 13 | 21 | 46 | 0 | the shelf top rises above the eyes; it covers the dev/setup panels in view |
 
-For Wei / the organizer: his bench stays 28-42 cm below the eyes whatever the table (`BENCH_HIGHEST/LOWEST` in
-`tidy_trial.gd`), so for a child sitting high at a low table it floats 11-26 cm above the real table, while the cauldron
-and the panel stand on the table. Clamping it to the real top (when one is confirmed) would fix it; his file, his call.
+Since December 23, 2026 the bench stands on the work plane like the cauldron and the panel (the 28-42 cm limits in
+`tidy_trial.gd` are gone), so "bench above the table" above is history.
 The "shelf near edge" (21 cm) is the bench's front; Wei's nearest things lie about 19-20 cm from the eyes.
 
 **Sounds**: redesigned on November 17, 2026 (designed files, files levelled in place, SFX/Music/Voice buses with the piano and effects dipping under the voice): [modules/sound/README.md](../modules/sound/README.md). The voice is not positional

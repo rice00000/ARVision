@@ -24,7 +24,7 @@ extends Node
 ##   in, nothing happens; let go anywhere else, the closing starts (the gear flies home into the cauldron).
 ## * **During a game** the cauldron sits in a clear place on the table. Pinch and release it to pause, or drag it.
 ##   Pinch the ✕ to leave the game and bring the workshop menu back.
-## * **Pause** (headset menu, Staff tools) pauses the world and the running game.
+## * **Pause** (the Menu, the staff page) pauses the world and the running game.
 ##   Nothing in the hub times out, and a lost hand never counts as a choice.
 
 signal _picked_signal
@@ -132,6 +132,7 @@ var _cauldron_hover := false
 var _row_pressed: Impression
 var _row_since := 0.0
 var _pause_lit: Impression          # the pause bubble lit now (✕ or eye), or null
+var _asked_for: Summonable        # the game staff chose on their page: the hub starts it as soon as it can
 var _pinch_frame := -1              # the frame a lit bubble last took a pinch (the ray's select of it is the same pinch)
 var _stop_pick := &""            # the pause bubbles' answer: &"stop", &"eye" or &"" (carry on)
 var _looking := false            # the looks row is up (from the hub's eye)
@@ -139,6 +140,23 @@ var _looking := false            # the looks row is up (from the hub's eye)
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS   # sees the pause come and go
+	App.hub = self
+	Events.headset_worn.connect(func() -> void:
+		if state == &"closed":   # put on again after the goodbye: the next child, or the next day
+			Entry.go_to(&"opening"))
+
+
+# --- Staff, from their page --------------------------------------------------------------------------
+
+## Starts the game [param id] at [param level_id] (empty: the one that comes next for this child), locked or not.
+## A game being played stops first. False when the hub cannot: a goodbye, a check-in, the Virtual Workshop.
+func play(id: StringName, level_id: StringName) -> bool:
+	if state not in [&"hub", &"game", &"asking"]:
+		return false
+	_asked_for = _activity(id)
+	_asked_for.level = _asked_for.task().level_by_id(level_id)
+	stop_game()
+	return true
 
 
 ## Runs the workshop until the closing has played. [param first]: a DEV jump's game to start with
@@ -265,7 +283,6 @@ func _restart() -> bool:
 	state = &"restarting"
 	print("HUB restart")
 	Events.report(RESTARTED, {})
-	App.results_after_closing = false
 	var socket := workshop.socket_at() if workshop != null else _mouth()
 	var seat := _seat_at if _seat_at != Vector3.INF else socket + Vector3.UP * GEAR_SEAT
 	if workshop != null:
@@ -327,7 +344,7 @@ func _hub() -> StringName:
 		workshop.float_to(_onion_spot(), 1.0)
 	var waited := 0.0
 	var cued := &""
-	while _picked == &"":
+	while _picked == &"" and (_asked_for == null or _opening):
 		await get_tree().process_frame
 		if get_tree().paused or _opening:
 			continue
@@ -347,6 +364,8 @@ func _hub() -> StringName:
 			cued = &"pinch"
 			_demo.aim_pinch(ring.leader().target)
 	_demo.stop()
+	if _picked == &"":
+		_picked = _asked_for.id()
 	print("HUB choice: ", _picked)
 	return _picked
 
@@ -518,7 +537,8 @@ func _next_unlock() -> Impression:
 
 
 ## A game is left early through the cauldron's ✕: its round is dropped (interrupted), "We can come back to these."
-func _exit_game() -> void:
+## Ends the game being played, if there is one: its ✕, or staff.
+func stop_game() -> void:
 	if current == null or _exited:
 		return
 	_exited = true
@@ -852,7 +872,7 @@ func _label(text: String, anywhere := false, then := "") -> bool:
 
 # --- Places, stones and levels (design chat, Nov 18, `claude/DESIGN_STONES_AND_LEVELS.md`) -------------------
 
-## Previously played games stay unlocked, including games opened from Staff tools.
+## Previously played games stay unlocked, including games opened from the staff page.
 func _unlocked(activity: Summonable) -> bool:
 	var id := activity.id()
 	var before: Array = PLAY_AFTER.get(id, [])
@@ -1012,6 +1032,9 @@ func _stones_rise(stones: int, grew: bool) -> void:
 func _choose_level(activity: Summonable) -> bool:
 	if activity == null:
 		return false
+	if activity == _asked_for:   # the level is chosen already
+		_asked_for = null
+		return true
 	if badge != null:
 		badge.land_all()
 	var levels := activity.levels()
@@ -1077,7 +1100,7 @@ func _wait_row() -> Impression:
 		await get_tree().process_frame
 		if _row_pressed != null:
 			return _row_pressed
-		if _cauldron_tapped:
+		if _cauldron_tapped or _asked_for != null:
 			return null
 		if _clock_real - _row_since >= ROW_WAIT:
 			return null
@@ -1152,7 +1175,7 @@ func _pause_game() -> void:
 	App.hold_pause(&"cauldron", false)
 	_game_resumed.emit()
 	if chosen:
-		_exit_game()
+		stop_game()
 
 
 ## The finish check (the places row's ✕): "All done for today?", then one ✕ over the brew. True = finish.
@@ -1231,7 +1254,7 @@ func _offer_stop(kind: StringName, with_eye := false) -> bool:
 	var labelled := {}
 	while _clock_real - _stop_since < STOP_WAIT:
 		await get_tree().process_frame
-		if _stop_chosen or _stop_pick != &"" or _cauldron_tapped:
+		if _stop_chosen or _stop_pick != &"" or _cauldron_tapped or _asked_for != null:
 			break
 		_light_pause(bubbles)
 		for piece in bubbles:
@@ -1405,6 +1428,7 @@ func _workspace() -> Transform3D:
 
 
 func _exit_tree() -> void:
+	App.hub = null
 	if _game_paused:
 		App.hold_pause(&"cauldron", false)
 	Lantern.quiet = false

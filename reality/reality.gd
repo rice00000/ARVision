@@ -4,14 +4,28 @@ extends Node3D
 ## unchanged on a Quest ([PassthroughReality]) and in a simulated room
 ## ([SimReality]).
 ##
-## Reality gives three things: flat surfaces to put stimuli on, how the real
+## Reality gives three things: a work plane to put stimuli on, how the real
 ## world is shown (a [View]: passthrough filter, dimming, focus) and camera
 ## frames for computer vision.
+##
+## The work plane is fixed in front of the child's seat ([method take_seat]).
+## Moving it moves the rig, so the virtual world shifts as one against the real
+## room and nothing on the plane has to be placed again.
+
+## Whether the headset looks for the real table (room scan, live depth, the setup steps).
+## OFF FOR NOW (Dec 2026); the code stays, unused, behind this one switch:
+## * Quest refuses the room scan to a build it does not trust (ERROR_PACKAGE_UNTRUSTED), and nothing Meta
+##   writes says that registering the app is enough to change that.
+## * The scan has to be made again in every room; children should be able to play anywhere, without staff.
+## * The live depth has taken laps, beds and floors for tables, and a wrong table is worse than none.
+## The fixed plane needs none of this, and two flat hands put it at the real table's height.
+## Turn it on once a registered build has read a scanned table on a real headset. On the PC, -- --read-tables
+## does (tests/xrsim/).
+static var reads_tables := OS.get_cmdline_user_args().has("--read-tables")
 
 ## Physics layer of real things: room-scan colliders, simulated furniture and objects.
 const REALITY_LAYER := 2
-## Without a table in reach, tabletop stimuli go on a virtual patch this far in
-## front of the eyes and below them, metres.
+## The fixed plane is this far in front of the seated eyes and below them, metres.
 const REACH := 0.4
 const BELOW_EYE := 0.4
 ## A table farther than this from the eyes is out of reach, metres.
@@ -19,8 +33,10 @@ const TABLE_REACH := 1.2
 ## [method hit] looks this far along a ray, metres.
 const HIT_RANGE := 6.0
 
-## The work surface is decided: a real table was found, or the search gave up.
+## The work surface is decided: the child has taken their seat, or a real table was found.
 signal settled
+## The world moved against the room: [param how] is &"seat", &"hands" or &"nudge".
+signal plane_moved(how: StringName)
 ## A fresh table measurement is ready to place the activity again.
 signal work_surface_reset
 
@@ -33,8 +49,12 @@ var announce_table := true
 
 var _surfaces: Array[Surface] = []
 var _pinned: Surface
-var _start_frame: Transform3D
-var without_table := false
+## Play uses the fixed plane in front of [member seat], not a measured table.
+var fixed_plane := false
+## Where the child sits: the eyes, level, facing the plane.
+var seat: Transform3D
+## Flat hands or a grown-up have set the plane's height: it stays when the child sits again.
+var height_set := false
 var _focus := Vector3.ZERO
 ## Leisure rooms are separate from measured AR surfaces; training is paused.
 var home_room: Node3D
@@ -100,10 +120,10 @@ func kind() -> String:
 	return ""
 
 
-## Measured surfaces available for placement, nearest first. Table-free play uses only its virtual plane.
+## Measured surfaces available for placement, nearest first; none on the fixed plane.
 func surfaces(surface_kind: StringName) -> Array[Surface]:
 	var found: Array[Surface] = []
-	if without_table:
+	if fixed_plane:
 		return found
 	var eye := App.head().global_position
 	found.assign(_surfaces.filter(func(surface: Surface) -> bool: return surface.kind == surface_kind))
@@ -112,8 +132,8 @@ func surfaces(surface_kind: StringName) -> Array[Surface]:
 	return found
 
 
-## Where tabletop stimuli go: the nearest table in reach, else a virtual patch
-## in front of the child (no room scan, or no table in it).
+## Where tabletop stimuli go: the fixed plane, else the nearest measured table in
+## reach, else a virtual patch in front of the child.
 func work_surface() -> Surface:
 	if _pinned:
 		return _pinned
@@ -124,9 +144,9 @@ func work_surface() -> Surface:
 	return patch()
 
 
-## Level placement frame at the eyes. Table-free play keeps the seat and heading from the pinch.
+## Level placement frame at the eyes: the seat, whichever way the child looks now.
 func placement_frame() -> Transform3D:
-	return _start_frame if without_table else _live_frame()
+	return seat if fixed_plane else _live_frame()
 
 
 func _live_frame() -> Transform3D:
@@ -162,7 +182,7 @@ func patch() -> Surface:
 ## No real thing inside a ball of [param radius] resting on [param point]: room
 ## for something virtual of that size, e.g. a toy on the table between real objects.
 func is_free(point: Vector3, radius: float) -> bool:
-	if without_table:
+	if fixed_plane:
 		return true
 	var ball := SphereShape3D.new()
 	ball.radius = radius
@@ -176,7 +196,7 @@ func is_free(point: Vector3, radius: float) -> bool:
 ## The first real thing along the ray from [param from]: {position, normal}, the
 ## normal facing [param from]. Empty when nothing real is known there.
 func hit(from: Vector3, direction: Vector3) -> Dictionary:
-	return {} if without_table else _room_hit(from, direction)
+	return {} if fixed_plane else _room_hit(from, direction)
 
 
 func _room_hit(from: Vector3, direction: Vector3) -> Dictionary:
@@ -235,17 +255,76 @@ func pin_work_surface() -> Surface:
 	return _pinned
 
 
-func play_without_table() -> void:
-	_start_frame = _live_frame()
-	without_table = true
+## A new visit: waits until whoever wears the headset has settled, and gives them their seat.
+func find_seat() -> void:
+	take_seat()
+
+
+## The child sits here, facing this way: the plane goes in front of the eyes and stays there.
+func take_seat() -> void:
+	seat = _live_frame()
+	fixed_plane = true
+	height_set = false
 	_pinned = patch()
+	_report_plane(&"seat")
 	_settle()
 
 
-## Starting a fresh calibration releases the previous visit's placement.
+## The child sits somewhere else now (recentred, put the headset back on): the world comes to them.
+## A plane whose height was set keeps it; otherwise it goes back to the usual one under the eyes.
+func sit_again() -> void:
+	var eye := _live_frame()
+	var before := seat
+	if height_set:
+		before.origin.y = eye.origin.y
+	App.rig.global_transform = before * eye.affine_inverse() * App.rig.global_transform
+	_world_moved(&"seat")
+
+
+## Puts the plane at [param height], the real table's top.
+func align_plane(height: float) -> void:
+	_raise_plane(height - work_surface().transform.origin.y)
+	_world_moved(&"hands")
+
+
+## Raises the plane [param by] metres against the room (negative: lowers it).
+func nudge_plane(by: float) -> void:
+	_raise_plane(by)
+	_world_moved(&"nudge")
+
+
+## The world goes up by [param by]: the child and their hands come down in it.
+func _raise_plane(by: float) -> void:
+	height_set = true
+	App.rig.global_position.y -= by
+
+
+func _world_moved(how: StringName) -> void:
+	seat.origin.y = App.head().global_position.y
+	_report_plane(how)
+	Events.tracking_recentered.emit()
+	plane_moved.emit(how)
+
+
+func _report_plane(how: StringName) -> void:
+	note(&"work_plane", {how = how, below_eye = snappedf(plane_below_eye(), 0.001), height_set = height_set})
+
+
+## Logs a step of finding where to play, and prints it as one JSON line (adb logcat, tools/xrsim.py).
+static func note(what: StringName, data: Dictionary = {}) -> void:
+	print("ARVision ", JSON.stringify(Log.plain({what = what, data = data})))
+	Events.report(what, data)
+
+
+## How far the plane is below the seated eyes, metres.
+func plane_below_eye() -> float:
+	return seat.origin.y - work_surface().transform.origin.y
+
+
+## A fresh calibration releases the previous visit's placement.
 func begin_table_setup() -> void:
 	_pinned = null
-	without_table = false
+	fixed_plane = false
 
 
 func _settle() -> void:

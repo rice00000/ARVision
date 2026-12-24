@@ -2,7 +2,7 @@
 
 import unittest
 
-from support import Child, Facilitator, SimCase, block, plan
+from support import Child, SimCase, block, plan
 
 SHORT = plan(block("find", rounds=2), block("point_real", rounds=1), block("motion", rounds=1))
 
@@ -39,14 +39,13 @@ class Unplugged(SimCase):
         self.assertTrue(sim.events("feedback"), "judgements still go out; nothing shows them")
         self.assert_log_ok(sim)
 
-    def test_without_the_facilitator_menu_does_nothing(self):
+    def test_without_the_facilitator_the_menu_pinch_does_nothing(self):
         sim = self.launch(plan(block("find", rounds=1)), unplug=["Facilitator"])
         sim.run_until("trial_started")
-        Facilitator(sim).toggle()
+        sim.click("menu", "menu_pressed")
         observation = sim.observe()
         self.assertFalse(observation["paused"])
-        self.assertIsNone(observation["facilitator"])
-        self.assertEqual(sim.events("facilitator_toggled"), [])
+        self.assertIsNone(observation["staff"])
 
     def test_without_the_inventory_pets_stay_out_of_the_way(self):
         sim = self.launch(SHORT, unplug=["Inventory"])
@@ -56,7 +55,7 @@ class Unplugged(SimCase):
 
     def test_everything_optional_unplugged(self):
         sim = self.launch("demo", unplug=["Voice", "Feedback", "Detector", "Facilitator", "Magic", "Picks",
-                                         "Inventory", "Rooms", "Decor", "Pets", "Home", "Sound", "Music", "CheckIns", "Trajectory"])
+                                         "Inventory", "Rooms", "Decor", "Pets", "Home", "Sound", "Music", "Trajectory"])
         self.assertEqual(sim.observe()["modules"], [])
         Child(sim, perception="strong", seed=4).play()
         self.assertEqual(len(self.round_ends(sim)), 18)

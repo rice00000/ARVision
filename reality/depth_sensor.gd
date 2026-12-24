@@ -48,7 +48,7 @@ var _timer: Timer
 ## Starts the depth and looks every [member interval] seconds from now on.
 func start() -> void:
 	if not OpenXRMetaEnvironmentDepthExtension.is_environment_depth_supported():
-		PassthroughReality.note(&"depth", {supported = false})
+		Reality.note(&"depth", {supported = false})
 		return
 	OpenXRMetaEnvironmentDepthExtension.start_environment_depth()
 	OpenXRMetaEnvironmentDepthExtension.set_hand_removal_enabled(true)
@@ -124,7 +124,7 @@ func _look() -> void:
 	if record and _looks < RECORD_LIMIT:
 		_record()
 	if _looks % LOG_EVERY == 0:
-		PassthroughReality.note(&"depth", {points = grid.count(), read_ms = _read_ms,
+		Reality.note(&"depth", {points = grid.count(), read_ms = _read_ms,
 			ahead = hit(App.head().global_position, -App.head().global_basis.z)})
 	_looks += 1
 	refreshed.emit()

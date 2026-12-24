@@ -4,25 +4,15 @@ extends TestCase
 const FIND := preload("res://trials/find/find.tres")
 
 
-func test_staff_tools_selects_trajectory_recording_mode() -> void:
+func test_the_staff_page_selects_the_trajectory_recording_mode() -> void:
 	await boot()
 	var trajectory := App.module(&"Trajectory")
-	expect_eq(trajectory.mode, &"compact", "Compact is the default")
-	await open_intro_tools()
-	await press_facilitator("fac_trajectory")
-	await frames(2)
-	var facilitator := App.module(&"Facilitator")
-	var options: Dictionary = facilitator.get("_trajectory_options")
-	var chosen: Material = facilitator.get("_chosen")
-	expect_eq(options[&"compact"].material_override, chosen, "the page marks the current mode")
+	var page := App.module(&"Facilitator") as Facilitator
+	expect_eq(page.more().trajectory.mode, &"compact", "Compact is the default")
 	for mode in [&"full", &"off", &"compact"]:
-		await press_facilitator("fac_trajectory_" + String(mode))
-		await frames(2)
-		expect_eq(trajectory.mode, mode, "the staff's choice changes the mode while play is paused")
-		expect_eq(options[mode].material_override, chosen, "the staff's choice is highlighted")
-		expect_eq((facilitator.get("_trajectory_status") as Label3D).text, trajectory.status_text(),
-			"the page shows the recorder's current status")
-	await press_facilitator("fac_close")
+		await staff("trajectory", {to = mode})
+		expect_eq([trajectory.mode, page.more().trajectory.mode], [mode, mode], "the staff's choice")
+		expect_eq(page.more().trajectory.status, trajectory.status_text(), "with the recorder's current status")
 
 
 func test_trajectory_modes_and_recordings_follow_the_active_save() -> void:
@@ -94,6 +84,46 @@ func test_every_pick_is_a_csv_row_with_its_time_and_the_running_accuracy() -> vo
 		[save, "Find the toys, level 1", "2", "1", "67"]], "save, game, round, correct, accuracy")
 	expect(cells[0][5] != cells[0][4] and cells[1][5] == cells[1][4], "picked against target")
 	expect(float(cells[0][7]) >= 0.5 and float(cells[1][7]) >= float(cells[0][7]), "seconds since the round began")
+
+
+func test_find_deduplicates_repeated_touches_within_cooldown() -> void:
+	var plan := plan_of(FIND, 1)
+	plan.blocks[0].ray = false
+	plan.blocks[0].difficulty = 0.5
+	plan.title = "Find touch cooldown"
+	await boot(plan)
+	App.session.run()
+	await until(func() -> bool: return App.session.trial != null and App.session.trial.is_running())
+	var trial := App.session.trial
+	var target: Target = trial.get("_target")
+	var others: Array = trial.get("_toys").keys().filter(func(toy: Target) -> bool: return toy != target)
+	var wrong_a: Target = others[0]
+	var wrong_b: Target = others[1]
+	# Same-frame duplicate (e.g., fingertip contact + grip grab) counts once.
+	Events.touched.emit(&"right", wrong_a)
+	Events.touched.emit(&"right", wrong_a)
+	expect_eq(trial.tries, 1, "same-frame duplicate touch counted once")
+	# Repeated touch within cooldown is suppressed and extends the sliding window.
+	await wait(0.1)
+	Events.touched.emit(&"right", wrong_a)
+	expect_eq(trial.tries, 1, "repeated touch within cooldown suppressed")
+	# Different toy registers immediately without waiting for cooldown.
+	Events.touched.emit(&"right", wrong_b)
+	expect_eq(trial.tries, 2, "different toy registers immediately")
+	# Deliberate retry on the first wrong toy after cooldown counts again.
+	await wait(0.25)
+	Events.touched.emit(&"right", wrong_a)
+	expect_eq(trial.tries, 3, "retry after cooldown registers")
+	# Touching the target immediately solves the round.
+	Events.touched.emit(&"right", target)
+	await frames(2)
+	var file := FileAccess.open(Profile.path("picks.csv"), FileAccess.READ)
+	file.get_csv_line() # header
+	var rows := 0
+	while file.get_position() < file.get_length():
+		file.get_csv_line()
+		rows += 1
+	expect_eq(rows, 4, "exactly one CSV row per deduplicated pick")
 
 
 func test_the_mix_puts_the_voice_over_the_sounds_over_the_piano() -> void:

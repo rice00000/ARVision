@@ -1,6 +1,6 @@
 class_name MotionResults
 extends RefCounted
-## Results of Wei's motion (dots) game rounds, for the Staff tools Results tab (Graphs chat, Nov 17).
+## Results of Wei's motion (dots) game rounds, for the staff page (Graphs chat, Nov 17).
 ## Ported from the motion lab's tools/motion_lab/results.gd to game rounds. Pure functions over the
 ## research log (core/log.gd), so the graphs and the tests read exactly the same numbers.
 ##
@@ -21,7 +21,7 @@ extends RefCounted
 ## Describe, don't diagnose: this is for the adult, never shown to the child.
 
 const Z := 1.959964   # 95 %
-## The groups, in the order the tab offers them.
+## The groups, in the order the page offers them.
 const GROUPS: Array[String] = ["play", "pinned", "dev", "unknown"]
 const GROUP_TITLES := {play = "Play", pinned = "Pinned level", dev = "Dev", unknown = "Older logs"}
 ## Hub review, Nov 17: the view is a grouping key too. A round in a dimmed room (log v3 view_dim > 0)

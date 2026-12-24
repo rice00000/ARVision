@@ -34,7 +34,7 @@ func test_two_defs_share_one_scene_and_split_the_skills() -> void:
 	expect_eq(COMPETING.condition(0.0, 0, false).value(&"competing"), 1.0, "competing flow")
 	expect_eq(RANDOM.condition(0.0, 0, false).value(&"coherence"), 0.9, "easy end")
 	expect(is_equal_approx(RANDOM.condition(1.0, 0, false).value(&"coherence"), 0.15), "hard end")
-	expect(RANDOM.hint_after == 0.0 and RANDOM.max_hint == 1, "help only when asked, one level")
+	expect(RANDOM.hint_after < 0.0 and RANDOM.max_hint == 1, "help only when asked, one level")
 
 
 func test_competing_flow_keeps_a_strict_majority_at_every_level() -> void:
@@ -267,19 +267,19 @@ func test_a_pause_drops_unfinished_sweeps() -> void:
 	input.set_hand(&"right", Transform3D(Basis.IDENTITY, start))
 	await frames(2)
 	await _glide(&"right", start, start + right * 0.08, 0.1) # not long enough yet
-	input.menu()
-	expect(get_tree().paused, "the panel pauses play")
+	await staff("pause")
+	expect(get_tree().paused, "staff pause play")
 	await _glide(&"right", start + right * 0.08, start + right * 0.25, 0.2) # finished while paused
 	await wait(SETTLE)
-	input.menu()
-	expect(not get_tree().paused, "closed again")
+	await staff("resume")
+	expect(not get_tree().paused, "and on again")
 	await wait(SETTLE)
 	expect(trial.is_running() and ended.is_empty(), "the sweep through the pause scored nothing")
 	# A wrong sweep the hand has not stopped after yet.
 	await _glide(&"right", start + right * 0.25, start - right * 0.1, 0.35)
-	input.menu()
+	await staff("pause")
 	await wait(SETTLE)
-	input.menu()
+	await staff("resume")
 	await wait(SETTLE)
 	expect_eq(trial.tries, 0, "the wrong sweep through the pause counts no try")
 	expect(not reports.any(func(args: Array) -> bool: return String(args[0]).begins_with("motion_")), "neither was judged")

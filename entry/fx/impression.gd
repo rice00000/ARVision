@@ -333,23 +333,19 @@ func add_bubble() -> void:
 	bubble.add_child(shine)
 	(target.get_child(0) as CollisionShape3D).shape.set(&"radius", BUBBLE_RADIUS)   # the whole bubble answers
 	_halo.position = MIDDLE + Vector3(0.0, 0.0, -0.05)
-	if level != null and not level.staircase().is_empty():
+	if level != null and level.ladder():
 		_refresh_difficulty_bar()
 		Events.reported.connect(_on_difficulty_changed)
 
 
 func _on_difficulty_changed(what: StringName, _data: Dictionary) -> void:
-	match what:
-		&"level", &"level_set", &"vision_changed":
-			_refresh_difficulty_bar()
+	if what == &"step" or what == &"step_set":
+		_refresh_difficulty_bar()
 
 
-## A gold arc under the picture shows the child's current position on this level's staircase.
+## A gold arc under the picture shows how far up this level's ladder the child is.
 func _refresh_difficulty_bar() -> void:
-	var climbed := level.climbed()
-	if climbed < 0.0 or not level.played():
-		if _difficulty_bar != null:
-			_difficulty_bar.hide()
+	if Ladders.rounds(level.ladder()) == 0:
 		return
 	if _difficulty_bar == null:
 		_difficulty_bar = MeshInstance3D.new()
@@ -366,8 +362,7 @@ func _refresh_difficulty_bar() -> void:
 		_difficulty_bar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		bubble.add_child(_difficulty_bar)
 	var paint := _difficulty_bar.material_override as ShaderMaterial
-	paint.set_shader_parameter(&"progress", climbed)
-	_difficulty_bar.show()
+	paint.set_shader_parameter(&"progress", Ladders.climbed(level.ladder()))
 
 
 ## The hover glow: a soft warm ring just outside the bubble's rim, fading out over ~6 cm (at scale 1).

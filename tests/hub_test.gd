@@ -94,7 +94,7 @@ func test_after_the_desk_find_objects_opens_with_its_line_and_the_door_waits_bel
 	expect(await _choose(hub, &"real_life"), "the child pinches Everyday Objects")
 	expect(await until(func() -> bool: return hub.state == &"game" and App.session.trial != null, 20.0), "the desk plays")
 	expect_eq(hub.current.played_level.id, &"outline", "one pinch starts Ready to Study")
-	expect_eq(App.session.trial.layout().things.size(), 3, "the first desk starts with three things")
+	expect_eq(App.session.trial.layout().things.size(), 2, "the first desk starts with two things")
 	expect(hub.cauldron_menu.engraving.is_visible_in_tree(), "the ☰ engraved on the cauldron stays during the game")
 	expect(hub.stop_bubble == null, "no ✕ until the child taps the cauldron")
 	expect(not hub.ring.visible, "the menu drew into the cauldron for the game")
@@ -190,8 +190,6 @@ func test_lifting_the_gear_out_ends_the_visit_and_setting_it_back_does_nothing()
 	expect(_said_line(said, "It's been lovely having you here."), "the goodbye opens with this")
 	var workshop := App.main.get_node(^"Workshop") as Workshop
 	expect(not (workshop.get("_mechanism") as Node3D).visible, "the empty socket faded into the table")
-	expect(App.results_after_closing, "Staff tools will open on Results")
-	App.results_after_closing = false
 
 
 ## Megan, Nov 18: after the goodbye a tap on the cauldron starts again: Onion and the socket come back, the gear
@@ -213,7 +211,6 @@ func test_after_the_goodbye_a_cauldron_tap_restarts_with_the_gear_to_set_back() 
 	expect(await until(func() -> bool: return hub.carry.enabled and workshop.gear_node().visible, 10.0), "the gear popped out, ready to pick up")
 	expect((workshop.get("_mechanism") as Node3D).visible, "the socket is back")
 	expect(workshop.onion.visible, "Onion is back")
-	expect(not App.results_after_closing, "Staff tools won't jump to Results")
 	hub.carry.simulate(0.2)   # the child sets it back in
 	expect(await until(func() -> bool: return hub.state == &"hub" and hub.ring.opened, 20.0), "the gear in: the menu opens")
 	expect_eq(said.size(), lines, "no hello and no lines")

@@ -20,7 +20,7 @@ const FRONT := preload("res://entry/fx/ripple_front.gdshader")
 const RISE := preload("res://entry/fx/rise_line.gdshader")
 
 ## How bright the walls and floor get, 0..1 of the table's light (0 = table only). One knob, for
-## the staff tools later and for tuning on the headset.
+## the staff page later and for tuning on the headset.
 static var room_strength := 0.0   # table only (Megan, Nov 17); 0.6 was the Nov 16 headset start
 ## Whether the reveal still shows Wei's shelf and the first things. v0.3: no, the shelf comes from the
 ## cauldron later. False since Scene 6 (Megan, Nov 17): the shelf pops out of the cauldron after the

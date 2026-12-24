@@ -36,11 +36,18 @@ Before you start:
 - [ ] The room: bright / dim (circle one). Light behind you, in front, beside?
 - [ ] Volume on the headset: ______ of 15 (keep it the same for the whole test).
 
-Point and pinch **Menu → Staff tools**. Choose a chapter to jump to it. **Zones** draws the layout on the table (red marks overlaps). **Restart scene** and **Exit app** each ask for confirmation.
+On the [staff page](../docs/staff-page.md), **More → Developer** jumps to a chapter; **Zones** draws the layout on the table (red marks overlaps).
 
 ---
 
-## 1. Setup (for the grown-up)
+## 1. Setup
+
+**Now:** there is no setup panel. Sit still: Onion's room asks for both hands flat on the table, then the opening starts. Judge:
+- [ ] The plane meets the real table (if not, Raise / Lower on the staff page; by ______ cm).
+- [ ] Hands kept in the lap: the opening still starts, and the plane is not down at the knees.
+- [ ] Turn or change seats, then recentre: the workshop comes back in front of you.
+
+**Off for now** (reading real tables, `Reality.reads_tables`), the four steps for the grown-up:
 
 **Skip** is at the top right in both modes. One pinch starts the opening using the available tabletop and reach. If needed, it uses a virtual surface and the usual 60 cm reach.
 

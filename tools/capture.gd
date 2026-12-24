@@ -52,11 +52,8 @@ func _ready() -> void:
 	await get_tree().create_timer(0.2).timeout
 	await _save(out.path_join("tidy_carry.png"))
 	App.sim_input.look_at(App.reality.work_surface().transform.origin + Vector3(0, 0.0, -0.3))
-	App.sim_input.menu()
-	await _save(out.path_join("facilitator.png"))
-	App.module(&"Facilitator").call(&"_show", &"Saves")
-	App.module(&"Facilitator").call(&"_refresh")
-	await _save(out.path_join("facilitator_saves.png"))
+	App.module(&"Facilitator").act({do = "pause"})
+	await _save(out.path_join("staff_pause.png"))
 	print("CAPTURED ", out)
 	get_tree().quit()
 

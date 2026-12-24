@@ -32,11 +32,11 @@ func _played(ids: Array[StringName]) -> void:
 		memory.played.append(id)
 
 
-## Finished, and climbed past TaskProgress.READY_AT (so the next level is the one to play).
+## Finished, and climbed to the top (so the next level is the one to play).
 func _done(levels: Array[StringName]) -> void:
 	App.main.progress.done[&"tidy_shelf"] = levels.duplicate()
 	for id in levels:
-		Profile.set_level(SHELF.level_by_id(id).staircase(), TaskProgress.READY_AT)
+		Ladders.move(SHELF.level_by_id(id).ladder(), 99)
 
 
 func _open(hub: WorkshopController) -> bool:
@@ -264,17 +264,13 @@ func test_weis_room_from_the_house_has_no_menu_a_cauldron_to_go_back_and_teal_st
 	expect(await until(func() -> bool: return hub.state == &"hub" and hub.ring.opened, 15.0), "to the workshop's menu")
 
 
-func test_staff_tools_restart_fresh_child_starts_a_new_save_from_the_hello() -> void:
+func test_a_new_child_on_the_staff_page_starts_from_the_hello() -> void:
 	var hub := await _to_hub(func() -> void: _played([&"shelf", &"real_life", &"dots"]))
 	expect(await _open(hub), "the menu opens")
 	var before := Profile.id
-	input.menu()   # Staff tools (M)
-	await frames(2)
-	await press_facilitator("fac_scenes")
-	await frames(2)
-	await press_facilitator("fac_fresh_start")
+	await staff("new_child", {name = " Ben "})
 	expect(await until(func() -> bool: return App.main.current_scene == &"intro" and not App.main.switching, 30.0), "back to the opening")
-	expect(Profile.id != before, "a new save (the old child's progress is kept under Saves)")
+	expect(Profile.id != before and Profile.label() == "Ben", "a new save, named")
 	expect(Profile.saves().has(before), "the old save is still there")
 	expect(HubMemory.get_or_make().played.is_empty(), "nothing played: every game locked again")
 	expect_eq(App.module(&"Inventory").count(&"magic_stone"), 0, "no stones")
@@ -358,11 +354,10 @@ func test_the_cauldron_relocates_and_drags_clear_of_obstacles_before_a_release_c
 	expect(hub.stop_bubble == null, "a steady pinch waits for the release")
 	input.press(&"right", &"trigger_click", false)
 	expect(await until(func() -> bool: return hub.stop_bubble != null, 5.0), "a steady near-hand pinch release opens the ✕")
-	var staff := App.module(&"Facilitator")
-	input.menu()
-	expect(staff.is_open and App.menu_layer() == Pointer.MENU_LAYER, "the left-hand menu pinch still opens Staff tools")
-	input.menu()
-	expect(not staff.is_open and App.menu_layer() == Pointer.SIDE_MENU_LAYER, "closing Staff tools gives control back to the cauldron")
+	App.module(&"Facilitator").act({do = "pause"})
+	expect(App.menu_layer() == Pointer.MENU_LAYER, "staff can still pause: only their Continue can be pressed")
+	App.module(&"Facilitator").act({do = "resume"})
+	expect(App.menu_layer() == Pointer.SIDE_MENU_LAYER, "resuming gives control back to the cauldron")
 	await wait(0.8)
 	await _real_pinch_at(hub.stop_bubble.target)
 	expect(await until(func() -> bool: return hub.state == &"hub" and not app.get_tree().paused, 20.0), "the ✕: back at the hub")
@@ -499,6 +494,14 @@ func test_levels_megan_has_not_drawn_show_their_own_drawing_in_the_games_frame()
 			"each wears its level's drawing")
 	_pinch(hub.cauldron_menu.target)
 	expect(await until(func() -> bool: return hub.row == null and hub.ring.opened, 10.0), "back to the menu")
+
+
+func test_parked_check_ins_are_offered_nowhere() -> void:
+	var hub := await _to_hub(func() -> void: _played([&"shelf", &"real_life", &"dots"]))
+	expect(await _open(hub), "the menu opens")
+	await wait(0.5)
+	expect(not hub.check_in_board.offer.visible, "no check-in above the games")
+	expect_eq(App.module(&"Facilitator").more().check_in, null, "and none on the staff page")
 
 
 func test_a_due_check_in_is_optional_and_its_offer_is_outside_the_game() -> void:

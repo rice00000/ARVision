@@ -5,11 +5,9 @@ extends Node
 ## lowers it and loops. It never goes to a cubby and never moves the thing (see [method DemoHand.pinch_lift]
 ## with straight_down); it only reads Wei's public [method Trial.layout] and his `taken` / `put` reports.
 ##
-## Wei's own help comes later: his first hint wiggles the right sticker, which is the answer, and he starts
-## the clock when the round starts (10 s), about 3 s after Onion's last line. [method prepare] gives the
-## session a copy of the plan whose trial definition waits [member help_after] seconds for that first hint;
-## once the child has taken a shape the copy goes back to Wei's own timing, so a child who is stuck AFTER
-## starting gets his normal help. Nothing of Wei's files or of his resources is changed.
+## Wei's own help comes later: it shows the right cubby, which is the answer, and on the ladder's first steps it
+## is there from the start. Until the child has taken a shape it waits [member help_after] seconds instead; from
+## then on it comes as the step says, so the cubby shows once the shape is in the hand.
 ##
 ## It is skipped (or stops) when: any thing is already carried, a `taken` or `put` has been reported (the
 ## child has shown they can), Wei's hint has begun, or the round is not running.
@@ -18,14 +16,13 @@ extends Node
 const TUTORIAL_ROUNDS := 2
 ## Seconds of waiting, after Onion's last line, before the hand shows. 0 = never.
 const DELAY := 12.0
-## How long Wei's first hint is held back in the first visit (his default is 10 s).
+## How long Wei's help is held back in the first visit.
 const HELP_AFTER := 40.0
 
 var delay := DELAY
 var help_after := HELP_AFTER
 
-var _defs: Array[TrialDef] = []     # the copies made by [method prepare]
-var _normal: Array[float] = []      # and Wei's own hint_after for each
+var _step_help := 0.0               # when help comes on the round's own step
 var _demo: DemoHand
 var _anchor: Node3D                 # stands where the chosen thing is: the hand pinches this
 var _chosen: StringName = &""
@@ -36,23 +33,25 @@ var _engaged := false               # the child has shown they can: no reminder,
 
 func _ready() -> void:
 	Events.reported.connect(_on_reported)
+	Events.round_preparing.connect(_hold_help)
 
 
-## A copy of [param plan] whose trial definitions hold Wei's first hint back; the originals (and his
-## resources on disk) are untouched.
-func prepare(plan: SessionPlan) -> SessionPlan:
+## A copy of [param plan] short enough for a first visit.
+static func shorten(plan: SessionPlan) -> SessionPlan:
 	var copy := plan.duplicate() as SessionPlan
 	var blocks: Array[Block] = []
 	for block in plan.blocks:
 		var changed := block.duplicate() as Block
-		changed.rounds = mini(block.rounds, TUTORIAL_ROUNDS) # a first visit stays short
-		changed.trial = block.trial.duplicate() as TrialDef
-		_defs.append(changed.trial)
-		_normal.append(changed.trial.hint_after)
-		changed.trial.hint_after = help_after
+		changed.rounds = mini(block.rounds, TUTORIAL_ROUNDS)
 		blocks.append(changed)
 	copy.blocks = blocks
 	return copy
+
+
+func _hold_help(condition: TrialCondition) -> void:
+	if not _engaged:
+		_step_help = condition.help_after
+		condition.help_after = help_after
 
 
 ## Onion's last line is done: from now the delay counts.
@@ -117,6 +116,4 @@ func _engage() -> void:
 		return
 	_engaged = true
 	_hide()
-	for index in _defs.size():
-		if is_instance_valid(_defs[index]):
-			_defs[index].hint_after = _normal[index]
+	App.session.trial.wait_for_help(_step_help)

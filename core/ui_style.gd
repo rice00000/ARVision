@@ -1,7 +1,7 @@
 class_name UIStyle
 ## The two UI families (Megan chose "B: child vs grown-up", Nov 16):
 ## * the CHILD's UI (Menu, games, room, shop) is Wei's cream-and-ink kit, in HomeUI (INK, CREAM, GOLD);
-## * the GROWN-UP's UI (the setup panel and staff tools) shares this slate-and-sage look, so an adult panel
+## * the GROWN-UP's UI (the setup panel and the staff card) shares this slate-and-sage look, so an adult panel
 ##   is told apart at a glance and a child isn't drawn to its buttons.
 ## Change the grown-up colours here, not in each panel.
 

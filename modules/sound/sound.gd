@@ -49,7 +49,6 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	Events.sound.connect(_play)
 	Events.player_menu_toggled.connect(func(open: bool) -> void: _play(&"menu_open" if open else &"menu_close"))
-	Events.facilitator_toggled.connect(func(open: bool) -> void: _play(&"menu_open" if open else &"menu_close"))
 	Events.home_toggled.connect(func(open: bool) -> void: _play(&"room_enter" if open else &"room_exit"))
 	Events.scene_changing.connect(func() -> void:
 		for player in get_children():

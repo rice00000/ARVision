@@ -102,30 +102,17 @@ func test_leaving_intro_removes_its_waiting_story_and_the_piano_plays_on() -> vo
 	expect(said.is_empty(), "the old story never speaks again")
 
 
-func test_tools_confirmations_cancel_cleanly_and_restart_preserves_progress() -> void:
+func test_stopping_a_game_from_the_staff_page_scores_nothing_and_keeps_progress() -> void:
 	await boot(plan_of(FIND, 1))
 	App.module(&"Inventory").add(&"magic_stone", 4)
 	App.session.run()
 	await until(func() -> bool: return App.session.trial != null and App.session.trial.is_running())
 	var ended := record(Events.trial_ended)
-	var session := App.session
-	var rig := App.rig
 	var profile := Profile.id
-	await open_intro_tools()
-	await press_facilitator("fac_exit")
-	expect(App.session == session and get_tree().paused, "Exit opens a confirmation")
-	await press_facilitator("fac_cancel_tool")
-	await press_facilitator("fac_restart")
-	expect(App.session == session, "one pinch cannot restart a scene")
-	input.menu()
-	await frames(2)
-	await open_intro_tools()
-	var facilitator := App.module(&"Facilitator")
-	expect(facilitator.find_child("fac_confirm_tool", true, false) == null, "closing the panel cancels confirmation")
-	await press_facilitator("fac_restart")
-	await press_facilitator("fac_confirm_tool")
-	await frames(2)
-	expect(not is_instance_valid(session) and App.rig == rig, "only the current scene is rebuilt")
+	await staff("pause")
+	await staff("stop")
+	await until(func() -> bool: return App.session.block == null)
+	expect(App.session.block == null and ended.is_empty(), "the interrupted round is unscored")
 	expect_eq(Profile.id, profile, "the same save is in use")
 	expect_eq(App.module(&"Inventory").count(&"magic_stone"), 4, "rewards survive")
-	expect(ended.is_empty() and not get_tree().paused and not facilitator.is_open, "the interrupted round is unscored and the panel closes")
+	expect(not get_tree().paused, "and nothing stays paused")

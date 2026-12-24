@@ -111,6 +111,29 @@ func test_the_fingertip_touches_targets() -> void:
 	expect(pointer.tip().is_equal_approx(target.global_position), "tip() is the fingertip")
 
 
+func test_grip_grabs_only_when_ray_is_off() -> void:
+	var plan := plan_of(FIND, 1)
+	await boot(plan)
+	App.session.run()
+	await until(func() -> bool: return App.session.trial != null and App.session.trial.is_running())
+	var touched := record(Events.touched)
+	var buttons := record(Events.button)
+	var pointer := App.rig.pointer(&"right")
+	var target := Target.sphere(&"grip_probe", 0.05)
+	app.add_child(target)
+	target.global_position = Vector3(0.25, 0.9, -0.45)
+	input.point(&"right", target.global_position + Vector3(0, 0, pointer.tip_reach), target.global_position)
+	await wait(pointer.rest_seconds + 0.05)
+	touched.clear()
+	buttons.clear()
+	input.click(&"right", &"grip_click")
+	expect(touched.is_empty(), "grip does not grab while ray is on")
+	expect_eq(buttons, [[&"right", &"grip_click", true], [&"right", &"grip_click", false]], "raw grip event still fires")
+	App.session.block.ray = false
+	input.click(&"right", &"grip_click")
+	expect_eq(touched, [[&"right", target]], "grip grabs nearest target when ray is off")
+
+
 func test_a_resting_fingertip_touches_nothing() -> void:
 	await boot(plan_of(FIND, 1))
 	var touched := record(Events.touched)
@@ -248,7 +271,6 @@ func test_the_desktop_mouse_drives_the_right_hand() -> void:
 	await boot(plan_of(FIND, 1))
 	var selected := record(Events.selected)
 	var help := record(Events.help_requested)
-	var toggled := record(Events.facilitator_toggled)
 	App.session.run()
 	await until(func() -> bool: return App.session.trial != null and App.session.trial.is_running())
 	await frames(2) # new toys join ray queries after a physics step
@@ -278,8 +300,7 @@ func test_the_desktop_mouse_drives_the_right_hand() -> void:
 	await wait(App.rig.pointer(&"left").raise_seconds + 0.1)
 	expect_eq(help.size(), 1, "H raises the left hand to ask for help")
 	_key(KEY_M)
-	expect_eq(toggled, [[true]], "M opens the facilitator panel")
-	_key(KEY_M)
+	expect(App.module(&"Facilitator").card.visible, "M shows the staff page's address")
 	Input.use_accumulated_input = true
 
 

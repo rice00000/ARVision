@@ -33,98 +33,66 @@ func test_ui_requires_an_aimed_pinch_even_when_a_hand_passes_through_it() -> voi
 	App.module(&"Home").close()
 
 
-func test_facilitator_takes_over_from_player_room_and_cancels_a_queued_open() -> void:
+func test_a_staff_pause_puts_the_players_menu_away_until_someone_continues() -> void:
 	await boot()
 	var home := App.module(&"Home")
 	var entry := App.rig.find_child("menu_open", true, false) as UITarget
-	home.open()
-	home._show(&"room")
-	input.menu()
-	await frames(2)
-	expect(App.module(&"Facilitator").is_open and not home.is_open, "only the adult panel is open")
-	expect(get_tree().paused and App.stage.visible and App.reality.home_room == null, "training is visible but still paused")
-	expect(not entry.visible and entry.collision_layer == 0, "the player entry cannot intercept the adult panel")
-	input.menu()
-	await frames(2)
-	expect(not get_tree().paused and entry.visible, "closing the adult panel restores play and the entry")
+	var card: StaffCard = (App.module(&"Facilitator") as Facilitator).card
+	await staff("pause")
+	expect(get_tree().paused and card.visible, "paused, and the card says so")
+	expect(App.subtitle_slot() != null and card.is_ancestor_of(App.subtitle_slot()), "subtitles keep clear of it")
+	expect(not entry.visible and entry.collision_layer == 0, "the player's Menu button is away")
 	Events.selected.emit(&"right", entry, Vector3.ZERO, Vector3.FORWARD)
-	input.menu()
 	await frames(2)
-	expect(App.module(&"Facilitator").is_open and not home.is_open, "a queued player press cannot open over the adult panel")
+	expect(not home.is_open, "a queued press cannot open it")
+	await wait(0.35)
+	await select((card.find_child("staff_continue", true, false) as Target).global_position)
+	await frames(2)
+	expect(not get_tree().paused and not card.visible, "Continue in the headset ends a staff pause: a lost phone strands nobody")
+	expect(entry.visible, "and the Menu button is back")
 
 
-func test_the_visible_menu_opens_staff_tools_and_returns_to_the_same_round() -> void:
+func test_the_menus_staff_tools_shows_where_the_page_is_and_play_goes_on() -> void:
 	await boot(plan_of(FIND, 1))
 	App.session.run()
 	await until(func() -> bool: return App.session.trial != null and App.session.trial.is_running())
 	var trial := App.session.trial
 	var home := App.module(&"Home")
-	var facilitator := App.module(&"Facilitator")
+	var card: StaffCard = (App.module(&"Facilitator") as Facilitator).card
+	expect(not card.visible, "nothing about staff until someone asks")
 	await select((App.rig.find_child("menu_open", true, false) as Target).global_position)
 	await wait(0.35)
 	await select((home.find_child("menu_staff_tools", true, false) as Target).global_position)
-	expect(facilitator.is_open and not home.is_open and get_tree().paused, "only staff tools owns input")
-	expect(facilitator.find_child("fac_restart", true, false) != null, "the button opens the Tools page directly")
-	expect(facilitator.find_children("fac_jump_*", "Target", true, false).is_empty(), "Intro jumps are absent outside Intro")
-	expect(facilitator.find_child("fac_zones", true, false) == null, "Intro zones are absent outside Intro")
-	await press_facilitator("fac_close")
-	expect(home.is_open and not facilitator.is_open and get_tree().paused, "Menu returns to the player menu while paused")
-	await wait(0.35)
-	await select((home.find_child("menu_resume", true, false) as Target).global_position)
-	expect(App.session.trial == trial and not get_tree().paused, "Close resumes the same round")
+	await frames(2)
+	expect(card.visible and not home.is_open, "the card with the page's address")
+	expect(App.session.trial == trial and not get_tree().paused, "and the same round goes on")
+	input.menu()
+	await frames(2)
+	expect(not card.visible and not get_tree().paused, "the left-hand menu pinch puts it away")
+	input.menu()
+	await frames(2)
+	expect(card.visible, "and brings it back")
+	card.set("_left", 0.05)
+	await wait(0.2)
+	expect(not card.visible, "it goes away by itself")
 
 
-func test_intro_tools_follow_setup_and_scene_changes() -> void:
+func test_the_openings_jumps_are_offered_only_in_the_opening() -> void:
 	await boot(null, &"intro")
+	var page := App.module(&"Facilitator") as Facilitator
 	var intro := App.main.intro()
 	intro.run()
 	await until(func() -> bool: return intro.tools_ready)
-	await open_intro_tools()
-	var facilitator := App.module(&"Facilitator")
-	expect(facilitator.find_child("fac_jump_hello", true, false) != null, "Intro jumps remain available during setup")
-	expect(facilitator.find_child("fac_zones", true, false) == null, "no zone overlay before the layout exists")
-	await press_facilitator("fac_close")
+	expect(page.more().developer.jumps.any(func(jump: Dictionary) -> bool: return jump.id == &"hello"), "jumps during setup")
+	expect(not page.more().developer.zones, "no zones before the layout exists")
 	await App.main.change_scene(&"find_object")
-	Events.staff_tools_requested.emit()
-	await frames(2)
-	expect(facilitator.find_children("fac_jump_*", "Target", true, false).is_empty(), "old Intro buttons are removed after switching scenes")
-	expect(facilitator.find_child("fac_room_intro", true, false) != null, "room intro still works from any scene")
-
-
-func test_intro_tools_hit_boxes_stay_separate_when_all_actions_are_visible() -> void:
-	await boot(null, &"intro")
-	var intro := App.main.intro()
-	intro.plan_at_start = false
-	intro.run()
-	expect(await until(func() -> bool: return intro.zones_available(), 20.0), "the room is ready for Zones")
-	await open_intro_tools()
-	var facilitator := App.module(&"Facilitator")
-	var tools := facilitator.find_child("Tools", true, false)
-	var hit_boxes: Dictionary[StringName, Rect2] = {}
-	for child in tools.find_children("*", "", true, false):
-		if child is not UITarget:
-			continue
-		var collider := child.get_child(0) as CollisionShape3D
-		var box := collider.shape as BoxShape3D
-		var size := Vector2(box.size.x, box.size.y)
-		var local: Vector3 = tools.to_local(child.global_position)
-		var center := Vector2(local.x, local.y)
-		var bounds := Rect2(center - size * 0.5, size)
-		for id in hit_boxes:
-			expect(not bounds.intersects(hit_boxes[id]), "%s and %s have separate hit areas" % [child.name, id])
-		hit_boxes[child.name] = bounds
-	expect(hit_boxes.has(&"fac_zones") and hit_boxes.has(&"fac_add_stones"), "the busiest Tools layout is shown")
-	var inventory := App.module(&"Inventory")
-	var before: int = inventory.count(&"magic_stone")
-	await press_facilitator("fac_add_stones")
-	expect_eq(inventory.count(&"magic_stone"), before + 10, "an aimed pinch adds exactly ten stones")
+	expect_eq(page.more().developer.jumps, [], "none in another scene")
 
 
 func test_shared_ray_focus_feedback_and_tracking_loss_work_while_paused() -> void:
 	await boot()
-	input.menu()
-	await frames(3)
-	var button: UITarget = App.module(&"Facilitator").find_child("fac_saves", true, false)
+	await staff("pause")
+	var button: UITarget = App.module(&"Facilitator").find_child("staff_continue", true, false)
 	var pointer := App.rig.pointer(&"right")
 	var at := button.global_position
 	var world_ui := EntryButton.new()
@@ -139,17 +107,18 @@ func test_shared_ray_focus_feedback_and_tracking_loss_work_while_paused() -> voi
 	expect(button.get_node(^"Focus").visible, "button has a shared focus outline")
 	var sounds := record(Events.sound)
 	var presses := func() -> int: return sounds.filter(func(args: Array) -> bool: return args[0] == &"ui_press").size()
-	input.click(&"right", &"trigger_click")
-	await frames(3)
-	expect_eq(App.module(&"Facilitator").get("_page_shown"), &"Saves", "the pinch selects the tab")
-	expect_eq(presses.call(), 1, "one confirmation sound")
 	input.track(&"right", false)
 	await frames(3)
 	expect(not button.hovered and pointer.aimed == null, "tracking loss clears the focus immediately")
 	expect(not pointer.get_node(^"UIRay").visible, "untracked hands have no ray")
 	input.click(&"right", &"trigger_click")
-	expect_eq(presses.call(), 1, "tracking loss cannot confirm a stale target")
-	input.menu()
+	expect(presses.call() == 0 and get_tree().paused, "tracking loss cannot confirm a stale target")
+	input.track(&"right", true)
+	await wait(0.4)
+	input.click(&"right", &"trigger_click")
+	await frames(3)
+	expect(not get_tree().paused, "the pinch presses it")
+	expect_eq(presses.call(), 1, "one confirmation sound")
 
 
 func test_ui_touches_and_nearby_grips_cannot_replay_a_session() -> void:

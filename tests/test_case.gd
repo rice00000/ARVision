@@ -24,15 +24,16 @@ func expect_eq(actual: Variant, expected: Variant, what: String) -> void:
 
 ## Starts a scene without autoplay: call App.session.run(), App.world.run()
 ## or the Intro's Entry.run(). A plan overrides the scene's adventure.
-## Check-ins are unplugged unless [param check_ins]: a fresh save would otherwise
-## start every place with its baseline check-in.
+## [param check_ins] plugs in the parked CheckIns module (docs/check-ins.md).
 func boot(plan: SessionPlan = null, scene := &"find_object", check_ins := false) -> void:
 	app = load("res://main.tscn").instantiate()
 	app.autostart = false
 	app.initial_scene = String(scene)
 	app.plan = plan
-	if not check_ins:
-		app.get_node(^"Modules/CheckIns").free() # what deleting the node from main.tscn does
+	if check_ins:
+		var module := CheckIns.new()
+		module.name = "CheckIns"
+		app.get_node(^"Modules").add_child(module)
 	add_child(app)
 	input = App.sim_input
 	await frames(2)
@@ -49,6 +50,7 @@ func record(event: Signal) -> Array:
 
 ## Frees the app. The runner calls it after every test.
 func shutdown() -> void:
+	Reality.reads_tables = false
 	for recording in _recordings:
 		(recording[0] as Signal).disconnect(recording[1])
 	_recordings.clear()
@@ -97,23 +99,31 @@ func select(at: Vector3, side := &"right") -> void:
 	await frames(1)
 
 
-func press_facilitator(id: String, side := &"right") -> void:
-	var target := App.module(&"Facilitator").find_child(id, true, false) as Target
-	await select(target.global_position, side)
-
-
-func open_intro_tools() -> void:
-	input.menu()
+## One action on the staff page, and what the page shows after it.
+func staff(what: String, details := {}) -> Dictionary:
+	var state: Dictionary = App.module(&"Facilitator").act({do = what}.merged(details))
 	await frames(2)
-	await press_facilitator("fac_tools")
-	await frames(2)
+	return state
 
 
-func jump_to_intro_part(part: StringName, side := &"right") -> void:
+func jump_to_intro_part(part: StringName) -> void:
 	await until(func() -> bool: return App.main.intro().tools_ready)
-	await open_intro_tools()
-	await press_facilitator("fac_jump_" + part, side)
+	await staff("jump", {to = part})
 	await wait(0.7)
+
+
+## A ladder made for a test: [param steps] are [values, help_after].
+static func ladder_of(id: String, steps: Array) -> Ladder:
+	var ladder := Ladder.new()
+	ladder.take_over_path("res://tests/%s.tres" % id)
+	ladder.label = id
+	for step: Array in steps:
+		var rung := LadderStep.new()
+		rung.label = str(step[0])
+		rung.values.assign(step[0])
+		rung.help_after = step[1]
+		ladder.steps.append(rung)
+	return ladder
 
 
 ## A one-block plan with no greeting or farewell to sit through.

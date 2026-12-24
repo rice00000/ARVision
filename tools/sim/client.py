@@ -162,10 +162,14 @@ class Sim:
     def wait(self, seconds):
         return self.send("wait", seconds=seconds)
 
+    @staticmethod
+    def _event_specs(specs):
+        return [{"event": s} if isinstance(s, str) else {"event": s[0], "what": s[1]} for s in specs]
+
     def run_until(self, *specs, timeout=60.0):
         """The next event matching one of `specs` ("trial_started" or ("reported", "level")) after the
         last one this returned, playing on until it happens. None after `timeout` game seconds."""
-        until = [{"event": s} if isinstance(s, str) else {"event": s[0], "what": s[1]} for s in specs]
+        until = self._event_specs(specs)
         matched = next((e for e in self.history if e["seq"] > self.cursor and any(
             e["event"] == u["event"] and u.get("what", e.get("what")) == e.get("what") for u in until)), None)
         if matched is None:
@@ -200,6 +204,17 @@ class Sim:
 
     def track(self, side, on):
         return self.send("track", side=side, on=on)
+
+    def staff(self, do, **details):
+        """One action on the staff page (modules/facilitator/facilitator.gd); returns the state it shows after it."""
+        return self.send("staff", asked={"do": do, **details})["state"]
+
+    def xr_frames(self, frames, stop_on=None):
+        """Inject a sequence of 60 Hz head, aim, 26-joint hand skeleton and button frames."""
+        args = {"frames": frames}
+        if stop_on:
+            args["stop_on"] = self._event_specs(stop_on)
+        return self.send("xr_frames", **args)["xr_frames"]
 
     def replay(self, recording, world_from_recording=None):
         """Drive the live app from a Full MCAP trajectory or its exported JSONL."""

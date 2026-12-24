@@ -6,7 +6,7 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools" / "sim"))
 
-from actor import Actor, Facilitator  # noqa: E402,F401
+from actor import Actor  # noqa: E402,F401
 from body import ConstraintError, load  # noqa: E402,F401
 from child import Child  # noqa: E402,F401
 from client import Sim, block, plan  # noqa: E402,F401
@@ -20,8 +20,6 @@ class SimCase(unittest.TestCase):
         """Boots the app with the child (`body`) already seated, eyes at its height."""
         profile = profile or "test_sim_" + self.id().split(".")[-1].removeprefix("test_")[:40]
         options.setdefault("eye", load()[0][body].eye_height)
-        if not options.pop("check_ins", False):  # a fresh save would start each place with its baseline check-in
-            options["unplug"] = list(dict.fromkeys([*options.get("unplug", ()), "CheckIns"]))
         sim = Sim(plan_spec, profile=profile, **options)
         sim.start()
         self.addCleanup(sim.close)

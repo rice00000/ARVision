@@ -70,7 +70,7 @@ func _ready() -> void:
 	await shot("pet_resting")
 	home.close()
 	App.sim_input.menu()
-	await shot("facilitator", "fac_saves")
+	await shot("staff_card")
 	App.sim_input.menu()
 	App.sim_input.look_at(App.head().global_position + Vector3.FORWARD)
 	await _frames(3)
@@ -106,6 +106,7 @@ func _ready() -> void:
 	await shot("onion_touch")
 	await App.main.change_scene(&"intro")
 	var entry: Entry = App.main.get_node(^"Intro/Entry")
+	Reality.reads_tables = true   # the setup steps, off for now
 	entry.skip_setup = false
 	entry.run()
 	await _frames(10)
@@ -113,9 +114,7 @@ func _ready() -> void:
 	await press_button("menu_open")
 	await get_tree().create_timer(0.35).timeout
 	await press_button("menu_staff_tools")
-	await shot("intro_tools", "fac_jump_reveal", false)
-	await press_button("fac_restart")
-	await shot("confirm_restart", "fac_cancel_tool", false)
+	await shot("intro_staff_card")
 	Profile.wipe()
 	get_tree().quit()
 

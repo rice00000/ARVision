@@ -13,7 +13,6 @@ import socket
 import subprocess
 import sys
 
-from actor import Facilitator
 from child import Child
 from client import ROOT, VIEWS, Sim, block, godot, plan
 
@@ -63,7 +62,6 @@ def look_at_table(child):
 
 def walk(sim):
     child = Child(sim, seed=1)
-    facilitator = Facilitator(sim)
 
     def named():
         stimuli = sim.observe()["stimuli"]
@@ -97,16 +95,13 @@ def walk(sim):
             check(sim.events("trial_ended")[-1]["success"], "solved")
         else:
             child.play_round(started, ["right"])
-    # The facilitator panel, during the real-objects round.
+    # A staff pause, during the real-objects round.
     started = sim.run_until("trial_started")
     sim.wait(0.6)
-    facilitator.open()
-    panel = sim.observe()["facilitator"]["buttons"]
-    centre = [sum(b["position"][i] for b in panel) / len(panel) for i in range(3)]
-    sim.head(at=centre, seconds=0.2)
-    capture(sim, "12-facilitator-panel", "Facilitator panel (left Menu); play is paused")
-    facilitator.press("fac_close")
-    check(not sim.observe()["paused"], "closed")
+    sim.staff("pause")
+    capture(sim, "12-staff-pause", "Paused from the staff page; Continue works in the headset too")
+    sim.staff("resume")
+    check(not sim.observe()["paused"], "plays on")
     observation = sim.observe()
     obj = [o for o in observation["real_objects"] if o["label"] == observation["stimuli"]["named"]][0]
     child.actor.face(tuple(obj["centre"]))

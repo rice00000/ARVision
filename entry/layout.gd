@@ -60,8 +60,6 @@ const SHELF_HIGH := 0.319
 const THINGS_HALF := 0.27
 const THINGS_NEAR := 0.09
 const THINGS_FAR := 0.33
-const BENCH_HIGHEST := 0.28
-const BENCH_LOWEST := 0.42
 ## How far back the shelf may stand (Wei's push), metres. At least PUSH_MIN, so his things never lie
 ## closer to the eyes than the hands can work (HANDS_NEAR) nor wider than the view (his bench is
 ## 54 cm wide); at most PUSH_MAX.
@@ -544,7 +542,7 @@ func toward(degrees: float) -> Vector3:
 ## The bench starts at the preferred reach and angle, then fits inside the measured table.
 func bench_frame(angle: float) -> Transform3D:
 	var facing := toward(angle)
-	bench_below = clampf(eye.y - table_y() - 0.01, BENCH_HIGHEST, BENCH_LOWEST)
+	bench_below = eye.y - table_y() - 0.01
 	var frame := Transform3D(Basis.looking_at(facing), eye + facing * push)
 	if not real_table:
 		return frame

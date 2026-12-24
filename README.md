@@ -6,14 +6,14 @@ Godot **4.7.2**, GDScript, Mobile renderer, OpenXR, Godot OpenXR Vendors **5.1.0
 
 ## Run it
 
-- **Quest 3:** put the Vendors plugin in `addons/godotopenxrvendors/` and install the Android build template, then run the **Meta Quest 3** export preset. Tables in the headset's room scan become work surfaces. A build not registered with Meta cannot read the scan (`ERROR_PACKAGE_UNTRUSTED`); tables and walls then come from the live depth. The app never opens Space Setup itself.
-- **PC, no headset:** run the project. A simulated living room stands in for the real one. Mouse: right-drag looks, left click points and pinches, left-drag sweeps (wheel: nearer / farther). **H** raises a hand (help), **M** facilitator panel.
+- **Quest 3:** put the Vendors plugin in `addons/godotopenxrvendors/` and install the Android build template, then run the **Meta Quest 3** export preset. No room scan is needed: games use one level plane in front of the child, set to the table by their hands or by staff. Reading real tables is [off for now](docs/staff-page.md#table-and-seat).
+- **PC, no headset:** run the project. A simulated living room stands in for the real one. Mouse: right-drag looks, left click points and pinches, left-drag sweeps (wheel: nearer / farther). **H** raises a hand (help), **M** the staff page's address.
 - **Meta XR Simulator:** runs as XR; without passthrough it uses the simulated room.
 - Options after `--`: `--profile=<id>` (this save for this run only; tests), `--plan=res://content/sessions/<plan>.tres`, `--sim` (simulated room even with passthrough).
 
-On any calibration screen, face the play area and pinch **Play without table**. The workshop and games use that seat and heading for the visit. **Staff tools → Redo setup** returns to table calibration.
+Put the headset on and hold still: the opening starts by itself, with no setup and nobody needed.
 
-**Menu → Staff tools** opens **Tools** for the room intro, restart and exit. Intro jumps appear only in Intro, and Zones only after its layout exists. **Training**, **Vision**, **Progress** and **Saves** share the panel. **Vision** sets this child's filter, object size, help timing, time limits and difficulty, saved with the child ([vision profile](docs/vision-profile.md)). Training shows difficulty and skip controls only during a block. The left-palm menu pinch on Quest and **M** on PC also open it. Switching or restarting keeps progress and leaves interrupted rounds unscored.
+**[Staff page](docs/staff-page.md):** a web page the headset serves on its own Wi-Fi address. Any phone follows and steers the session from it: pause, hints, difficulty, table height, games, how things look, children. The left-palm menu pinch or **Menu → Staff tools** shows the address and code.
 
 **Quest controls (hands, no controllers):** aim the hand ray at UI and pinch to confirm; touching a button does nothing. UI rays appear for open panels and aimed side entries. In tidy up, reach and pinch a thing, carry it to its sticker, then release. Sweep a hand to answer the dots; no pinch. For butterflies, pinch the net on the table, then swing it to meet them. Raise a hand above your eyes to ask for help. At the end, point at the yellow ball and pinch to play again.
 
@@ -33,13 +33,13 @@ Run before submitting changes. For visual changes, also run `python tools/sim/wa
 
 ## Where things are
 
-**Research trajectories:** Measured rounds record compact hand and object trajectories to MCAP by default. Staff tools → Tools → Trajectory selects Off, Compact or Full. [Format, replay and export](docs/trajectory.md).
+**Research trajectories:** Measured rounds record compact hand and object trajectories to MCAP by default. The staff page (More → Recording) selects Off, Compact or Full. [Format, replay and export](docs/trajectory.md).
 
 ```text
 core/      Events (signal bus), App, Profile, Save, Log, Module
 rig/       head and hands, Pointer, Target, SimInput, DesktopDriver
 reality/   Reality API: PassthroughReality (Quest), SimReality + rooms/ (no headset), View, Surface
-modules/   voice, feedback, sound, music, cv (Detector), facilitator, magic (effects), picks (CSV), home, pets...: each one unpluggable
+modules/   voice, feedback, sound, music, cv (Detector), facilitator (staff page), magic (effects), picks (CSV), home, pets...: each one unpluggable
 trials/    Trial, TrialDef, Session; one folder per trial
 world/     World, Guide, TaskMenu; Adventure, Place, Task
 scenes/    Intro, Find the object, Global motion; Main switches the active scene
@@ -55,7 +55,7 @@ See [architecture](docs/architecture.md), [anticipated experiments](docs/experim
 - **View preset:** a `View` `.tres` in `content/views/`.
 - **Vision preset:** a `VisionPreset` `.tres` in `content/vision/`, listed on the Facilitator node in `main.tscn`.
 - **Session:** a `SessionPlan` `.tres` in `content/sessions/`.
-- **Adaptive level:** a block's `drive` (axis → easiest, hardest) and `staircase`; see [adaptive levels](docs/adaptive-levels.md).
+- **Difficulty:** edit or add a `Ladder` `.tres` in `content/ladders/` and set it on the game's block; see [ladders](docs/adaptive-levels.md).
 - **Task:** a `Task` `.tres` in `content/tasks/`. Each level has a plan, short title, picture (`tools/card_pictures.py`), project and two rewards. [Level configuration](docs/world.md).
 - **Saved state:** `save_state()` / `load_state()` on a node ([Save](core/save.gd), as in XRVision).
 - **Guide speech:** write the line in `say(...)`; the editor bakes the audio. See [baked speech](docs/baked-speech.md).
@@ -63,6 +63,6 @@ See [architecture](docs/architecture.md), [anticipated experiments](docs/experim
 - **Module:** a node under `Main/Modules` extending `Module`, talking through `Events`. Delete the node to unplug it.
 - **Simulated room:** a scene in `reality/rooms/` with `SimSurface` markers and `RealObject`s.
 - **Quest code without a headset:** `python tools/xrsim.py test` (Meta XR Simulator rooms); camera frames: `python tools/frames.py pull` / `check` (see docs/testing.md).
-- **Progress report:** `python3 tools/progress.py pull` (Quest) or `local` → `build/progress/index.html`: each child's check-ins, levels and practice over time. In the Workshop Hub, due check-ins appear as an optional **Quick check-in** button ([check-ins](docs/check-ins.md)).
+- **Progress report:** `python3 tools/progress.py pull` (Quest) or `local` → `build/progress/index.html`: each child's levels, practice and past check-ins over time. Check-ins are parked for maintenance ([check-ins](docs/check-ins.md)).
 - **Pick data:** every pick is a row in `<save>/picks.csv` (time, save, game, round, target, picked, correct, seconds, accuracy; see [Picks](modules/picks/picks.gd)). One file for all saves: `python tools/picks.py pull` (Quest) or `local` → `build/picks.csv`.
 - **CV on a Quest:** YOLO11n runs on the headset (`addons/yolo`, ONNX Runtime; about 0.3 s a look), no PC needed. The committed `addons/yolo/yolo.aar` is built from `addons/yolo/android/`; after changing the Kotlin, rebuild it with `./gradlew assembleRelease` there (JDK 17, `ANDROID_HOME`). Another model: export it with `yolo export model=<pt> format=onnx imgsz=640` to `modules/cv/yolo11n.onnx`.

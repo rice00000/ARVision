@@ -6,7 +6,7 @@ extends Node
 ## is not said. Onion gives one magic stone when the child cannot afford the cheapest furniture. If a step
 ## waits, the teaching hand shows the point-and-pinch at the button (or the furniture) to press.
 ## Leaving the room stops it and the room tries again next time; it counts as seen only once finished.
-## Staff tools > Tools > Room intro plays it again (Events.room_intro_requested), seen or not.
+## The staff page plays it again (Events.room_intro_requested), seen or not.
 ## It runs while the menu pauses the game.
 
 ## Seconds a step waits before the teaching hand shows it.
@@ -33,7 +33,7 @@ var automatic := not PlayMode.testing_now()
 var seen := false
 var running := false
 
-var _asked := false          # the staff tools asked for it
+var _asked := false          # the staff page asked for it
 var _runs := 0               # a new start or a stop ends the run in progress
 var _onion: Onion
 var _demo: DemoHand

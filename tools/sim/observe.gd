@@ -1,6 +1,6 @@
 extends RefCounted
 ## Engine facts for the sim client: poses, the session, the running trial's
-## stimuli, the room, detections and the facilitator panel. Read-only: nothing
+## stimuli, the room, detections and what the staff page shows. Read-only: nothing
 ## here changes the game. The client decides what a child could perceive.
 
 
@@ -22,10 +22,11 @@ static func everything(clock: float, seq: int) -> Dictionary:
 		work_surface = surface(App.reality.work_surface()),
 		session = session(),
 		levels = levels(),
+		steps = steps(),
 		stimuli = stimuli(),
 		real_objects = real_objects(),
 		detections = detector.detections.map(func(found: Detection) -> Dictionary: return found.to_log()) if detector else [],
-		facilitator = panel(facilitator) if facilitator else null,
+		staff = facilitator.state() if facilitator else null,
 		player_menu_buttons = player_menu_buttons(),
 		world = world(),
 		subtitle = subtitle(),
@@ -48,7 +49,8 @@ static func hand(side: StringName) -> Dictionary:
 	var pointer := App.rig.pointer(side)
 	var result := frame(controller.global_transform)
 	var aimed := pointer.cast() # what a trigger pull would select now (Pointer.aimed lags a frame)
-	result.merge({tracked = controller.get_has_tracking_data(), tip = pointer.tip(), aimed = aimed.id if aimed else ""})
+	result.merge({tracked = controller.get_has_tracking_data(), joints_tracked = App.rig.tracked_hand(side).has_joints(),
+		tip = pointer.tip(), grip = pointer.grip().origin, aimed = aimed.id if aimed else ""})
 	return result
 
 
@@ -66,32 +68,31 @@ static func session() -> Dictionary:
 	if running.block:
 		var block := running.block
 		result.block = {trial = block.trial.id, title = block.trial.title, skill = block.trial.skill, rounds = block.rounds,
-			probe = block.probe, difficulty = block.difficulty, pins = block.pins,
+			probe = block.probe, ladder = block.ladder.id if block.ladder else &"", difficulty = block.difficulty, pins = block.pins, ray = block.ray,
 			view = block.view.title if block.view else "Normal", pause_between = block.pause_between}
 		result.level = running.level()
 	var trial := running.trial
 	if trial and trial.condition:
 		result.trial = {id = trial.condition.trial, running = trial.is_running(), round = trial.condition.round_index,
 			tries = trial.tries, hint = trial.hint_level, seconds = trial.seconds(), condition = trial.condition.to_log(),
-			hint_after = trial.def.hint_after, hint_fade = trial.def.hint_fade, max_hint = trial.def.max_hint,
-			time_limit = trial.def.time_limit}
+			max_hint = trial.def.max_hint, time_limit = trial.def.time_limit}
 	return result
 
 
-## Staircase level of every skill the plan (or the adventure's tasks) trains.
+## Staircase level of every skill a session plan trains.
 static func levels() -> Dictionary:
-	var plans: Array[SessionPlan] = []
-	if App.session.plan:
-		plans.append(App.session.plan)
-	elif App.world:
-		for place in App.world.adventure.places:
-			for task in place.tasks:
-				for level in task.levels:
-					plans.append(level.plan)
 	var result := {}
-	for plan in plans:
-		for block in plan.blocks:
+	if App.session.plan:
+		for block in App.session.plan.blocks:
 			result[block.trial.skill] = Profile.level(block.trial.skill)
+	return result
+
+
+## The child's step on every ladder.
+static func steps() -> Dictionary:
+	var result := {}
+	for ladder in Ladders.all:
+		result[ladder.id] = Ladders.step(ladder)
 	return result
 
 
@@ -187,21 +188,6 @@ static func real_objects() -> Array:
 		found.append({label = object.label, centre = centre, extent = box.size, clear = hit.is_empty(),
 			blocker = _name(hit.collider) if hit else ""})
 	return found
-
-
-static func panel(facilitator: Node) -> Dictionary:
-	var result := {open = facilitator.is_open, status = "", playing = "", name = "", buttons = []}
-	if facilitator.is_open:
-		var node := facilitator.get_node(^"FacilitatorPanel")
-		result.status = (facilitator.get("_status") as Label3D).text
-		result.playing = (facilitator.get("_playing") as Label3D).text
-		result.name = (facilitator.get("_name") as Label3D).text
-		var disabled: Dictionary = facilitator.get("_disabled")
-		for button: Target in node.find_children("*", "Target", true, false):
-			result.buttons.append({id = button.id, position = button.global_position, normal = button.global_basis.z,
-				text = (button.find_children("*", "Label3D", false, false)[0] as Label3D).text,
-				disabled = disabled.get(button, false)})
-	return result
 
 
 static func player_menu_buttons() -> Dictionary:

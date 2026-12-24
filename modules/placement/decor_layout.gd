@@ -34,8 +34,6 @@ func _ready() -> void:
 	Events.button.connect(_button)
 	Events.hand_tracking.connect(func(side: StringName, tracked: bool) -> void:
 		if held and side == _hand and not tracked: _release(false))
-	Events.facilitator_toggled.connect(func(open: bool) -> void:
-		if open and held: _release(false))
 
 
 func items() -> Array[Node]:

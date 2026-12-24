@@ -192,7 +192,7 @@ static func hang_high(parent: Node, eye: Vector3, middle: Vector3) -> Array[Lant
 	wood.roughness = 0.9
 	var hung: Array[Lantern] = []
 	for row in BEAM_ROWS.size():
-		var distance := BEAM_ROWS[row] + (1.4 if App.reality.without_table else 0.0)
+		var distance := BEAM_ROWS[row] + (1.4 if App.reality.fixed_plane else 0.0)
 		var centre := Vector3(eye.x, top - BEAM_SIZE.y * 0.5, eye.z) + ahead * distance
 		var reach := _beam_reach(centre, right)
 		var beam := MeshInstance3D.new()

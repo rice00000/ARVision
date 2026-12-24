@@ -173,7 +173,7 @@ func test_without_a_table_in_reach_a_patch_goes_in_front() -> void:
 	expect(App.reality.work_surface().size.is_equal_approx(Vector2(1.2, 0.7)), "back on the table")
 
 
-func test_without_table_settles_a_pending_search_and_redo_restores_room_queries() -> void:
+func test_the_seat_settles_a_pending_search_and_redo_restores_room_queries() -> void:
 	await boot()
 	var reality := App.reality
 	var table := reality.work_surface()
@@ -182,12 +182,12 @@ func test_without_table_settles_a_pending_search_and_redo_restores_room_queries(
 	var settled := record(reality.settled)
 	var session := App.session
 	reality.work_surface_reset.emit() # a queued measurement arrives just before the pinch
-	reality.play_without_table()
+	reality.take_seat()
 	var front := reality.work_surface()
 	reality.add_surface(_turned_surface())
 	await frames(2)
 	expect_eq(settled.size(), 1, "the pending search releases its waiters immediately")
-	expect_eq(App.session, session, "a queued table measurement cannot restart table-free play")
+	expect_eq(App.session, session, "a queued table measurement cannot restart play on the fixed plane")
 	expect_eq(reality.work_surface(), front, "a later measurement cannot take over")
 	expect(reality.surfaces(&"table").is_empty() and reality.hit(cup + Vector3.UP, Vector3.DOWN).is_empty(),
 		"room measurements do not place props or effects")

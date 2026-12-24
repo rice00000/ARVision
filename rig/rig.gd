@@ -5,8 +5,8 @@ extends XROrigin3D
 ## tests). Found everywhere as App.rig.
 ##
 ## [member menu] is Meta's left-hand menu pinch (palm facing you, pinch): it
-## arrives as [signal Events.button] (&"left", &"menu_pressed") and opens the
-## facilitator panel. The right-hand one belongs to the system.
+## arrives as [signal Events.button] (&"left", &"menu_pressed") and shows
+## the staff page's address. The right-hand one belongs to the system.
 
 @onready var head: XRCamera3D = $Head
 @onready var left: XRController3D = $LeftHand

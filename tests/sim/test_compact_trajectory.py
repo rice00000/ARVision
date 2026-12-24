@@ -3,7 +3,7 @@
 import json
 import math
 
-from support import Child, Facilitator, SimCase, block, plan
+from support import Child, SimCase, block, plan
 from trajectory import read_capture
 
 
@@ -37,20 +37,17 @@ def hands_recording(sim):
 class CompactTrajectory(SimCase):
     def test_no_trajectory_during_intro_before_a_measured_round(self):
         sim = self.launch(None, entry=True)
-        staff = Facilitator(sim)
-        staff.open()
         sim.wait(0.5)
         self.assertEqual(captures(sim), [])
 
-    def test_compact_round_files_exclude_menu_frames_and_preserve_joint_validity(self):
+    def test_compact_round_files_exclude_paused_frames_and_preserve_joint_validity(self):
         sim = self.launch(plan(block("find", rounds=2, pause_between=2)))
         child = Child(sim)
         first = sim.run_until("trial_started")
-        staff = Facilitator(sim)
         sim.wait(2.0)
-        staff.open()
-        sim.wait(2.0)
-        staff.toggle()
+        sim.staff("pause")
+        sim.wait(2.1)
+        sim.staff("resume")
         self.assertFalse(sim.observe()["paused"])
         sim.replay(hands_recording(sim))
         sim.clear_replay()
@@ -94,14 +91,12 @@ class CompactTrajectory(SimCase):
         end, = by_event(read_capture(other_path), "round_end")
         self.assertEqual(end["round_id"], second["condition"]["round_id"])
 
-    def test_full_command_line_capture_retains_aim_and_menu_frames(self):
+    def test_full_command_line_capture_retains_aim_and_paused_frames(self):
         sim = self.launch(plan(block("find")), trajectory=True)
         sim.wait(0.4)
-        staff = Facilitator(sim)
-        staff.open()
-        sim.wait(0.3)
-        for action in ("fac_tools", "fac_trajectory", "fac_trajectory_off"):
-            staff.press(action)
+        sim.staff("pause")
+        sim.wait(0.5)
+        sim.staff("trajectory", to="off")
         path, = captures(sim)
         rows = list(read_capture(path))
         frames = by_event(rows, "frame")

@@ -103,10 +103,6 @@ func _ready() -> void:
 	await _until(func() -> bool: return hub.state == &"closed", 3600)
 	await _pause(1.0)
 	await _shot("s10_closed", "Scene 10: after the goodbye; the socket faded")
-	App.module(&"Facilitator").call(&"_open", false)
-	await _pause(0.5)
-	_look(-0.1)
-	await _shot("s10_staff_results", "Scene 10: Staff tools opens on Results, End session there")
 	get_tree().quit()
 
 

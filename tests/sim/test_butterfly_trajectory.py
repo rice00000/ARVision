@@ -2,7 +2,7 @@
 
 import math
 
-from support import Facilitator, SimCase, block, plan
+from support import SimCase, block, plan
 from body import add, mul, sub, unit
 from trajectory import read_capture
 
@@ -46,10 +46,7 @@ class ButterflyTrajectory(SimCase):
     def test_the_catch_and_frame_poses_survive_capture_and_replay(self):
         source = self.launch(SCENARIO, profile="test_butterfly_trajectory_source", trajectory=True)
         round_id = self._catch_one(source)
-        staff = Facilitator(source)
-        staff.open()
-        for action in ("fac_tools", "fac_trajectory", "fac_trajectory_off"):
-            staff.press(action)
+        source.staff("trajectory", to="off")
         recording, = (source.profile_dir / "trajectory").glob("*.mcap")
         rows = list(read_capture(recording))
         self.assertEqual(rows[-1]["event"], "stop")

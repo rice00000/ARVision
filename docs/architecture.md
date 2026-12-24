@@ -22,23 +22,24 @@ UI uses `UITarget`: `Pointer` owns ray focus, pinch confirmation and feedback. M
 ## A session
 
 ```text
-Session ─ waits for App.reality.settled (the table is known, or the search gave up) ─ Block ─▶ apply View ─▶ instance trial scene ─▶ per round:
-   TrialDef.condition(level) ─▶ Trial.begin ─▶ child input (Events) ─▶ Trial.finish
-   ─▶ Events.trial_ended ─▶ Log line, Profile.adapt (2-up / 1-down)
+Session ─ waits for App.reality.settled (the child's seat is found) ─ Block ─▶ apply View ─▶ instance trial scene ─▶ per round:
+   Block.condition (the child's ladder step, or a level) ─▶ Trial.begin ─▶ child input (Events) ─▶ Trial.finish
+   ─▶ Events.trial_ended ─▶ Log line, Ladders.climb (session plans: Profile.adapt, 2-up / 1-down)
 ```
 
-- **Vision:** the child's profile (`Vision`, [vision profile](vision-profile.md)): their filter is `Session.base_view`, size axes and help/time limits scale by it, and menu levels take its offset or, adaptive, the staircase.
-- **Level:** one 0–1 number per skill (`Profile`). `TrialAxis` maps it to real values; keep one driven axis per trial. `Block.pins` fixes other axes per block.
-- **Staircase:** a round counts as right only when solved on the first try without help (`first_try` in the log); retries and help still end in success for the child. Menu levels are [adaptive levels](adaptive-levels.md): each on its own staircase and range (`Block.drive`), a quick start, and help that came by itself does not count against a slow child.
-- **Probe blocks** are unaided and do not move the level: no-help check-ins.
-- **Help** escalates by itself (`hint_after`, later each round) or when the child raises a hand; every hint is logged. Where help only comes when asked (`hint_after` 0), a child with no try after 8 s hears once how to ask (`Trial.REMINDER`, logged `help_reminded`).
+- **Vision:** the child's profile (`Vision`, [vision profile](vision-profile.md)): their filter is `Session.base_view`, and size axes and help/time limits scale by it.
+- **Ladder:** a menu game's steps, easiest first, and each child's place on them (`Ladders`, [difficulty ladders](adaptive-levels.md)).
+- **Level:** in session plans, one 0–1 number per skill (`Profile`). `TrialAxis` maps it to real values; keep one driven axis per trial. `Block.pins` fixes other axes per block.
+- **Right:** a round counts as right only when solved on the first try without help (`first_try` in the log); retries and help still end in success for the child, and help that came by itself does not count against a slow one.
+- **Probe blocks** are unaided and move no level and no ladder: no-help check-ins.
+- **Help** escalates by itself (`TrialCondition.help_after`: from the ladder step, or `TrialDef.hint_after`, later each round) or when the child raises a hand; every hint is logged. Where help only comes when asked (-1), a child with no try after 8 s hears once how to ask (`Trial.REMINDER`, logged `help_reminded`).
 - **Rounds:** `RoundDots` shows a block's rounds; "Last one!" plays in the pause before the last (not in no-pause levels). `Session.stop()` (player menu → Stop this game) ends the whole play unfinished.
 - **Log:** `user://profiles/<id>/logs/*.jsonl`, every round with its full condition and view.
-- **Save:** `user://profiles/<id>/save.json` (staircase levels, the adventure's progress), written through a temporary file. `user://profiles.cfg` lists the saves and the one in use (`Profile`, as in XRVision). Opening another save writes everything, then `Main.restart` frees the Session, World and stage and builds them fresh on the new files; room, rig and modules stay.
+- **Save:** `user://profiles/<id>/save.json` (ladder places, staircase levels, the adventure's progress), written through a temporary file. `user://profiles.cfg` lists the saves and the one in use (`Profile`, as in XRVision). Opening another save writes everything, then `Main.restart` frees the Session, World and stage and builds them fresh on the new files; room, rig and modules stay.
 
 Without a plan the [World](world.md) chooses: it plays one `Task` level (a plan) at a time with `Session.play(plan)`.
 
-`Main` keeps the rig, Reality and modules while loading one activity scene. Scene switches pause, fade, save, clear the outgoing scene and stage, reset the view and load the next scene. `Events.scene_changing` closes menus and clears transient output. Save switches and Tools → Restart scene rebuild the current scene.
+`Main` keeps the rig, Reality and modules while loading one activity scene. Scene switches pause, fade, save, clear the outgoing scene and stage, reset the view and load the next scene. `Events.scene_changing` closes menus and clears transient output. Save switches rebuild the current scene.
 
 ## Modules
 
@@ -50,10 +51,10 @@ Children of `Main/Modules`; delete a node to unplug it. A trial that needs one l
 - **Music:** the piano loop under everything; it dips under the voice.
 - **Detector:** CV. Sim backend reads `RealObject`s with line of sight; headset backend runs YOLO on the Quest (`addons/yolo` Android plugin, `modules/cv/yolo11n.onnx`); remote backend posts frames to `tools/cv_server.py` (same model on a PC). Labels are COCO names in all.
 - **Magic:** gold sparkles on a right pick and a brief transparent trophy animation on a level win.
-- **CheckIns:** no-help check-ins before a place's menu when due, saved with the child; the facilitator's Progress page and `tools/progress.py` show them. [Check-ins](check-ins.md).
+- **CheckIns:** no-help check-ins; parked for maintenance, not in `main.tscn`. [Check-ins](check-ins.md).
 - **Picks:** one CSV row per pick (`Trial.pick()` → `Events.picked`), in `<save>/picks.csv`.
 - **Home, Inventory, Rooms, Decor and Pets** handle the player menu, purchases, rewards, room selection, furniture layouts and pets. [Details](home.md).
-- **Facilitator** takes input from the player menu and keeps play paused. Tools holds Intro jumps and zones, restart and exit.
+- **Facilitator:** the [staff page](staff-page.md), served by the headset. Optional like every module; a staff pause holds `App.hold_pause(&"facilitator")`.
 
 ## Not verified on a headset yet
 
@@ -61,6 +62,6 @@ On a Quest 3 so far: the passthrough camera gives frames (left camera, feed `50`
 
 ## The room frame
 
-Reality owns gameplay placement. `placement_frame()` gives the level seat pose, `in_front()` places a stimulus ahead, and `work_surface()` supplies the play plane. **Play without table** fixes all three at the start pinch and skips room geometry for placement. Tracking and camera input stay live.
+Reality owns gameplay placement. `placement_frame()` gives the level seat pose, `in_front()` places a stimulus ahead, and `work_surface()` supplies the play plane. `find_seat()` fixes all three once the head holds still, on a plane 40 cm below the eyes; `align_plane()` and `nudge_plane()` move the rig, so the world keeps its place and the plane meets the real table. Room geometry is not used for placement.
 
-After Quest recenter, Reality reads a tracked table anchor or measures a new tabletop from four agreeing depth looks. The activity rebuilds its layout from that table. First Visit returns to Intro to rebuild the workshop. The save is kept and interrupted rounds are unscored.
+After a Quest recentre, or when the headset goes back on, Reality finds the seat again and keeps the height that was set (`plane_moved`). Real tables are not read for now (`Reality.reads_tables`, [why](staff-page.md#table-and-seat)).

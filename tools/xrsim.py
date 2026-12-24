@@ -1,14 +1,14 @@
 """Runs the real Quest code path (PassthroughReality, the Meta room scan, hands) on
 the PC with Meta XR Simulator, in an injected room. No headset needed.
 
-    python tools/xrsim.py run tests/xrsim/rooms/desk.json   # print what the app read
+    python tools/xrsim.py run <room.json> [--read-tables]   # print what the app read
     python tools/xrsim.py test                              # the room tests (tests/xrsim/)
 
 A room is the simulator's scene-anchor JSON (see room() below, or record a real
 room with the simulator's SceneDataRecorder.apk). Meta's JSON room server serves it;
 the simulator runs in batch mode with its own config, chosen per process
 (XR_RUNTIME_JSON, META_XRSIM_CONFIG_JSON): the system's OpenXR runtime is untouched.
-The app prints one "ARVision {json}" line per room step (PassthroughReality.note).
+The app prints one "ARVision {json}" line per step of finding where to play (Reality.note).
 """
 
 import json
@@ -116,9 +116,11 @@ def _wait_for_port(server, port, seconds=10.0):
     raise RuntimeError(f"room server did not open port {port}")
 
 
-def run(room_json, seconds=8.0, name="run"):
+def run(room_json, seconds=8.0, name="run", read_tables=False, profile="test_xrsim"):
     """Runs the app in `room_json` (a dict, a path, or None for a headset with no room scan)
-    for `seconds`; returns (notes, errors)."""
+    for `seconds`; returns (notes, errors). `read_tables` turns on the search for the real
+    table, off for now (Reality.reads_tables). A `profile` not called test... starts as for a
+    real child: the opening does not wait at the Start screen."""
     folder = OUT / name
     folder.mkdir(parents=True, exist_ok=True)
     room_path = folder / "room.json"
@@ -144,7 +146,8 @@ def run(room_json, seconds=8.0, name="run"):
         frames = int(seconds * 72)  # the simulated Quest 3 runs at 72 Hz
         done = subprocess.run([str(godot.executable(console=True)), "--path", str(godot.ROOT), "--xr-mode", "on",
                                "--audio-driver", "Dummy",
-                               "--quit-after", str(frames), "--", "--profile=test_xrsim"],
+                               "--quit-after", str(frames), "--", f"--profile={profile}",
+                               *(["--read-tables"] if read_tables else [])],
                               env=env, capture_output=True, text=True, encoding="utf-8", errors="replace",
                               timeout=seconds + 60)
     finally:
@@ -162,7 +165,7 @@ if __name__ == "__main__":
     if not available():
         sys.exit(f"Meta XR Simulator not found at {SIMULATOR} (set XRSIM)")
     if sys.argv[1:2] == ["run"]:
-        notes, errors = run(sys.argv[2])
+        notes, errors = run(sys.argv[2], read_tables="--read-tables" in sys.argv)
         for note in notes:
             print(json.dumps(note))
         for error in errors:

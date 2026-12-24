@@ -1,7 +1,8 @@
 extends TestCase
+## The setup for a real table, off for now (Reality.reads_tables): these tests turn it on.
 ## Scene 0, setup (Megan's scene review, Nov 17, SCENE_REVIEW_DECISIONS.md): the last table and
 ## reach reused with one press when the room scan still finds that table; "Skip setup" in play
-## too; "Redo setup" in the staff tools.
+## too; the staff page's Opening, which sets up again.
 
 var entry: Entry
 
@@ -12,6 +13,7 @@ func _boot_entry() -> void:
 	app.autostart = true
 	entry = app.get_node(^"Intro/Entry")
 	entry.plan_at_start = false
+	Reality.reads_tables = true
 	entry.skip_setup = false
 	entry.run()
 
@@ -153,6 +155,7 @@ func test_play_without_table_starts_in_front_and_keeps_that_seat_for_games() -> 
 	SetupMemory.remember(table, 0.45)
 	app.autostart = true
 	entry = app.intro()
+	Reality.reads_tables = true
 	entry.skip_setup = false
 	entry.run()
 	expect(_target(&"entry_reuse_yes") != null, "the headset already knows the saved table")
@@ -184,7 +187,7 @@ func test_play_without_table_starts_in_front_and_keeps_that_seat_for_games() -> 
 	_done()
 
 
-func test_redo_setup_in_the_staff_tools_runs_every_step_without_the_offer() -> void:
+func test_the_staff_pages_opening_runs_every_step_without_the_offer() -> void:
 	_remember()
 	await boot(null, &"intro")
 	SetupMemory.remember(_scanned_table(), 0.0)
@@ -192,11 +195,7 @@ func test_redo_setup_in_the_staff_tools_runs_every_step_without_the_offer() -> v
 	await _boot_entry()
 	await _press(&"entry_reuse_yes")
 	await until(func() -> bool: return _target(&"entry_part_all") != null, 10.0)
-	await open_intro_tools()
-	expect(App.module(&"Facilitator").find_child("fac_redo_setup", true, false) != null, "the Tools page has Redo setup")
-	await press_facilitator("fac_redo_setup")
-	await frames(2)
-	await press_facilitator("fac_confirm_tool")   # it asks first
+	await staff("opening")
 	await wait(0.5)
 	entry = app.get_node(^"Intro/Entry")   # the opening started again
 	expect(await until(func() -> bool: return _target(&"entry_step_next") != null, 20.0), "Redo: step 1")

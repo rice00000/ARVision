@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121414" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="data:,">
+<title>ARVision staff</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --paper: #ffffff; --ink: #14181a; --quiet: #5c6568; --line: #c9cfd1; --wash: #f1f3f3;
+  --go: #0b6b5d; --on-go: #ffffff; --call: #ffd23f; --on-call: #14181a; --wrong: #b3400f;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #121414; --ink: #eef1f1; --quiet: #9aa4a6; --line: #3a4244; --wash: #1c2021;
+    --go: #4fc3ae; --on-go: #0c1413; --call: #ffd23f; --on-call: #14181a; --wrong: #ff9466;
+  }
+}
+* { box-sizing: border-box; border-radius: 0; margin: 0; }
+[hidden] { display: none !important; }
+body {
+  background: var(--paper); color: var(--ink); font: 1rem/1.4 system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-variant-numeric: tabular-nums; -webkit-text-size-adjust: 100%;
+  padding: env(safe-area-inset-top) max(16px, env(safe-area-inset-right)) calc(32px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+}
+main, header, #pair { max-width: 1040px; margin: 0 auto; }
+
+button, input {
+  font: inherit; color: inherit; background: var(--paper); border: 1px solid var(--line); appearance: none;
+  min-height: 52px; padding: 8px 12px; width: 100%;
+}
+button { cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+button:active { background: var(--ink); color: var(--paper); }
+button:disabled { color: var(--quiet); background: var(--wash); border-color: var(--wash); cursor: default; }
+button.on { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+button.main { background: var(--ink); color: var(--paper); border-color: var(--ink); min-height: 64px; font-size: 1.15rem; font-weight: 600; }
+button.go { background: var(--go); color: var(--on-go); border-color: var(--go); }
+button.sure { background: var(--wrong); color: var(--paper); border-color: var(--wrong); }
+:focus-visible { outline: 3px solid var(--go); outline-offset: 2px; }
+input:focus-visible { outline-offset: -1px; }
+.row { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+.wrap { display: flex; flex-wrap: wrap; gap: 8px; }
+.wrap button { width: auto; min-height: 44px; }
+.quiet { color: var(--quiet); }
+
+header { display: flex; justify-content: space-between; align-items: center; gap: 16px; min-height: 52px; border-bottom: 1px solid var(--ink); }
+#link { display: flex; align-items: center; gap: 8px; }
+#link::before { content: ""; width: 10px; height: 10px; background: var(--go); }
+#link.off::before { background: none; border: 2px solid var(--wrong); }
+#child { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+section { padding: 16px 0; border-bottom: 1px solid var(--line); display: grid; gap: 8px; }
+h1 { font-size: 1.9rem; line-height: 1.15; font-weight: 650; letter-spacing: -0.02em; text-wrap: balance; }
+h2 { font-size: 1rem; font-weight: 600; }
+.head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+
+#call { background: var(--call); color: var(--on-call); padding: 12px; font-weight: 600; }
+#rounds { display: flex; gap: 10px; min-height: 18px; }
+#rounds svg { width: 18px; height: 18px; fill: none; stroke-width: 2.5; }
+.right { stroke: var(--go); } .right circle { fill: var(--go); } .helped { stroke: var(--quiet); } .wrong { stroke: var(--wrong); }
+
+.step { display: grid; grid-template-columns: 88px 1fr 88px; align-items: stretch; }
+.step > div { border: 1px solid var(--line); border-width: 1px 0; padding: 6px 8px; text-align: center; display: grid; align-content: center; }
+.step span { text-wrap: balance; }
+#difficulty { display: grid; gap: 8px; }
+.step b { font-size: 1.15rem; font-weight: 600; }
+.step span { font-size: .875rem; color: var(--quiet); }
+.values .step { grid-template-columns: 56px 1fr 56px; }
+.values .step button { font-size: 1.5rem; line-height: 1; }
+#ladders > div > button { border-top: 0; min-height: 44px; }
+.values { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
+
+details { border-bottom: 1px solid var(--line); }
+summary { list-style: none; cursor: pointer; min-height: 52px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+summary::-webkit-details-marker { display: none; }
+summary::after { content: "+"; font-size: 1.4rem; line-height: 1; }
+details[open] > summary::after { content: "\2212"; }
+summary span { margin-left: auto; color: var(--quiet); }
+details > div { display: grid; gap: 12px; padding: 4px 0 20px; }
+#games { gap: 0; padding: 0; }
+#games summary { min-height: 64px; }
+#games summary > div { flex: 1; }
+#games summary > div span { display: block; font-size: .875rem; }
+#games summary button { order: 2; width: 88px; min-height: 44px; }
+#games summary::after { width: 20px; text-align: center; }
+#games .single > summary { cursor: default; }
+#games .single > summary::after { content: none; }
+#games > details:last-child, #more details:last-child { border-bottom: 0; }
+.list { display: grid; gap: 8px; }
+.list button { text-align: left; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.list button span { color: var(--quiet); font-size: .875rem; }
+.list button.on span, .list button:active span { color: inherit; }
+table { width: 100%; border-collapse: collapse; }
+td { padding: 8px 12px 8px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+img { display: block; width: 100%; height: auto; background: #2b303d; aspect-ratio: 5 / 3; }
+
+#pair { min-height: 90vh; display: grid; align-content: center; gap: 16px; max-width: 360px; }
+#code { font-size: 2.4rem; letter-spacing: .4em; text-align: center; min-height: 80px; padding-left: calc(12px + .4em); }
+
+@media (min-width: 860px) {
+  main { display: grid; grid-template-columns: 5fr 6fr; gap: 0 48px; align-items: start; }
+  #live { position: sticky; top: 0; }
+}
+</style>
+</head>
+<body>
+
+<form id="pair" hidden>
+  <h1>Enter the code</h1>
+  <p id="pair_text" class="quiet">It is on the card in the headset. Pinch with the left palm up to show the card.</p>
+  <input id="code" inputmode="numeric" autocomplete="off" maxlength="4" aria-label="Code">
+</form>
+
+<div id="app" hidden>
+<header>
+  <div id="link" role="status">Connected</div>
+  <div id="child"></div>
+</header>
+<main>
+<div id="live">
+  <section>
+    <h1 id="place"></h1>
+    <p id="now" class="quiet"></p>
+    <div id="rounds" role="img"></div>
+    <p id="call" role="alert" hidden>Asked for help</p>
+    <button id="pause" class="main" data-do="pause">Pause</button>
+  </section>
+
+  <section id="game" hidden>
+    <div class="row" id="in_round">
+      <button id="hint" data-do="hint">Give a hint</button>
+      <button data-do="stop" data-sure="Stop now?">Stop this game</button>
+    </div>
+    <div id="difficulty">
+      <div class="step">
+        <button id="easier" data-do="easier">Easier</button>
+        <div><b id="step"></b><span id="about"></span></div>
+        <button id="harder" data-do="harder">Harder</button>
+      </div>
+      <button id="stay" data-do="stay"></button>
+    </div>
+    <button id="skip" data-do="skip" data-sure="Skip it?">Skip this part</button>
+  </section>
+
+  <section id="plane">
+    <div class="head"><h2>Table height</h2><p id="height_how" class="quiet"></p></div>
+    <div class="step">
+      <button data-do="down" aria-label="Lower the table by 2 cm">Lower</button>
+      <div><b id="height"></b><span>below the eyes</span></div>
+      <button data-do="up" aria-label="Raise the table by 2 cm">Raise</button>
+    </div>
+    <div class="row">
+      <button id="align" data-do="align">Set from hands</button>
+      <button data-do="face">Bring in front</button>
+    </div>
+  </section>
+</div>
+
+<div>
+  <details id="games_part" open>
+    <summary><h2 id="games_title">Start a game</h2></summary>
+    <div id="games"></div>
+  </details>
+  <section id="more">
+    <h2>More</h2>
+    <div>
+      <details id="look"><summary>How it looks<span id="look_now"></span></summary><div>
+        <p id="own_view" class="quiet"></p>
+        <h2>Start from</h2><div class="wrap" id="presets"></div>
+        <h2>Filter</h2><div class="wrap" id="filters"></div>
+        <div class="values" id="values"></div>
+        <button data-do="look_reset">Reset to normal</button>
+      </div></details>
+      <details><summary>Children</summary><div>
+        <div class="list" id="children"></div>
+        <form id="new_child" class="row"><input id="name" maxlength="20" autocomplete="off" placeholder="Name" aria-label="Name"><button>New child</button></form>
+        <p class="quiet">Each child keeps their own progress and look. Switching starts the opening.</p>
+      </div></details>
+      <details><summary>Difficulty and progress</summary><div>
+        <div class="values" id="ladders"></div>
+        <table><tbody id="skills"></tbody></table>
+        <button id="check_in" data-do="check_in">Offer a check-in next</button>
+      </div></details>
+      <details id="results"><summary>Dots results</summary><div>
+        <div class="wrap" id="groups"></div>
+        <div class="wrap" id="kinds"></div>
+        <img id="graph" alt="Graph of the dots rounds chosen above">
+        <div class="row"><button id="scope"></button><button id="task">Next task</button></div>
+      </div></details>
+      <details id="trajectory"><summary>Recording<span id="recording"></span></summary><div>
+        <div class="wrap" id="modes"></div>
+        <p class="quiet">Hands and objects during rounds. Compact is enough for replay.</p>
+      </div></details>
+      <details><summary>Session</summary><div>
+        <button data-do="opening" data-sure="Start again?">Start again from the opening</button>
+        <button data-do="hub" data-sure="Leave for the workshop?">Go to the workshop</button>
+        <button data-do="end" data-sure="Close the app?">End session and close the app</button>
+      </div></details>
+      <details><summary>Developer<span id="mode"></span></summary><div>
+        <div class="wrap" id="jumps"></div>
+        <div class="wrap">
+          <button data-do="mode">Switch dev / play</button>
+          <button id="zones" data-do="zones">Zones</button>
+          <button data-do="room_intro">Room intro</button>
+          <button data-do="cup_setup">Cup setup</button>
+        </div>
+        <p id="credits" class="quiet"></p>
+      </div></details>
+    </div>
+  </section>
+</div>
+</main>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const CODE = "staff_code";
+let code = localStorage.getItem(CODE) || "";
+let playing = false;
+let known = "";          // what the folded part was read for
+let results = null, chosen = {kind: "outcomes", group: "play", scope: "visit", task: 0};
+
+class Refused extends Error {}
+
+async function ask(path, body) {
+  const answer = await fetch(path, {method: body ? "POST" : "GET", headers: {"X-Code": code},
+    body: body && JSON.stringify(body), signal: AbortSignal.timeout(4000)});
+  if (answer.status === 401 || answer.status === 429) { pair(answer.status); throw new Refused(); }
+  if (!answer.ok) throw new Error(answer.status);
+  return answer;
+}
+
+// --- the code ---
+
+function pair(status) {
+  $("app").hidden = true;
+  if ($("pair").hidden) { $("pair").hidden = false; $("code").value = ""; $("code").focus(); }
+  if (status === 429) $("pair_text").textContent = "Too many wrong codes. Wait a minute, then try again.";
+  else if (code) $("pair_text").textContent = "That is not the code. It is on the card in the headset.";
+  code = "";
+}
+$("code").oninput = async () => {
+  if (!/^\d{4}$/.test($("code").value)) return;
+  code = $("code").value;
+  $("code").value = "";
+  try { show(await (await ask("/state")).json()); localStorage.setItem(CODE, code); } catch (e) { offline(e); }
+};
+$("pair").onsubmit = e => e.preventDefault();
+
+// --- what is happening ---
+
+async function tick() {
+  if (!document.hidden && ($("pair").hidden || code))
+    try { show(await (await ask("/state")).json()); } catch (e) { offline(e); }
+  setTimeout(tick, 700);
+}
+document.onvisibilitychange = () => { if (!document.hidden && code) ask("/state").then(a => a.json()).then(show, offline); };
+
+function offline(e) {
+  if (e instanceof Refused) return;
+  $("link").className = "off";
+  $("link").textContent = "Can't reach the headset";
+  if ($("app").hidden && $("pair").hidden) { $("app").hidden = false; $("place").textContent = "Waiting for the headset"; }
+}
+
+const text = (id, value) => { if ($(id).textContent !== value) $(id).textContent = value; };
+const clock = s => Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+const MARKS = {
+  right: ["Right first time", '<circle cx="9" cy="9" r="6"/>'],
+  helped: ["Right, not first time or with help", '<rect x="3" y="3" width="12" height="12"/>'],
+  wrong: ["Not solved", '<path d="M3 3L15 15M15 3L3 15"/>'],
+};
+
+function show(s) {
+  $("pair").hidden = true;
+  $("app").hidden = false;
+  $("link").className = "";
+  text("link", s.away ? "Headset menu is open" : "Connected");
+  text("child", s.child);
+  const g = s.game;
+  text("place", g ? g.title : s.place);
+  const now = [];
+  if (g) {
+    if (g.level) now.push(g.level);
+    if (g.check_in) now.push("Check-in");
+    if (g.round) now.push(g.of > 0 ? `Round ${g.round} of ${g.of}` : `Round ${g.round}`, clock(g.seconds));
+    if (g.tries) now.push(g.tries === 1 ? "1 wrong try" : `${g.tries} wrong tries`);
+    if (g.hints) now.push(g.hints === 1 ? "1 hint" : `${g.hints} hints`);
+  } else if (s.done) now.push("Starts again when the headset is put on");
+  text("now", now.join("  ·  "));
+  marks(g ? g.rounds : []);
+  $("call").hidden = !(g && g.asked);
+
+  const pause = $("pause");
+  pause.dataset.do = s.paused ? "resume" : "pause";
+  pause.className = s.paused ? "main go" : "main";
+  text("pause", s.paused ? "Resume" : "Pause");
+
+  $("game").hidden = !g;
+  if (g) {
+    $("hint").disabled = !g.can_hint || s.paused;
+    $("hint").hidden = $("difficulty").hidden = !g.playing;
+    $("skip").hidden = !(g.blocks > 1);
+    if (g.blocks > 1) label($("skip"), `Skip this part (${g.block} of ${g.blocks})`);
+    if (g.playing) {
+      text("step", `Step ${g.step} of ${g.steps}`);
+      text("about", g.about);
+      $("easier").disabled = g.step <= 1;
+      $("harder").disabled = g.step >= g.steps;
+      $("stay").dataset.do = g.held ? "adapt" : "stay";
+      $("stay").className = g.held ? "on" : "";
+      text("stay", g.held ? "Staying on this step. Tap to adapt again" : "Stay on this step");
+    }
+  }
+
+  $("plane").hidden = !s.plane.seated;
+  text("height", `${s.plane.cm} cm`);
+  text("height_how", s.plane.set ? "set for this child" : "usual height");
+  text("align", s.plane.aligning ? "Hands flat on the table…" : "Set from hands");
+  $("align").className = s.plane.aligning ? "on" : "";
+
+  if (playing !== !!g) { playing = !!g; $("games_part").open = !g; }   // in a game, the others fold away
+  text("games_title", g ? "Change game" : "Start a game");
+  const reading = s.child + s.place + (g ? g.title + g.level : "");
+  if (reading !== known) { known = reading; readMore(); }
+}
+
+function marks(rounds) {
+  const key = rounds.join();
+  if ($("rounds").dataset.key === key) return;
+  $("rounds").dataset.key = key;
+  $("rounds").hidden = !rounds.length;
+  $("rounds").innerHTML = rounds.map(r => `<svg class="${r}" viewBox="0 0 18 18"><title>${MARKS[r][0]}</title>${MARKS[r][1]}</svg>`).join("");
+  $("rounds").setAttribute("aria-label", "Last rounds: " + rounds.map(r => MARKS[r][0]).join(", "));
+}
+
+// --- buttons ---
+
+// A button with data-sure asks once more in its own place.
+function label(button, words) {
+  if (button.dataset.words) button.dataset.words = words; else if (button.textContent !== words) button.textContent = words;
+}
+function unsure(button) {
+  if (!button.dataset.words) return;
+  button.classList.remove("sure");
+  button.innerHTML = "";
+  button.textContent = button.dataset.words;
+  delete button.dataset.words;
+}
+document.addEventListener("click", async e => {
+  const button = e.target.closest("button[data-do]");
+  document.querySelectorAll("button.sure").forEach(b => b !== button && unsure(b));
+  if (!button) return;
+  if (button.dataset.sure && !button.dataset.words) {
+    button.dataset.words = button.textContent;
+    button.textContent = button.dataset.sure + " Tap again";
+    button.classList.add("sure");
+    setTimeout(() => unsure(button), 4000);
+    return;
+  }
+  unsure(button);
+  await act({do: button.dataset.do, ...JSON.parse(button.dataset.args || "{}")});
+});
+async function act(what) {
+  try {
+    show(await (await ask("/do", what)).json());
+    if (!["pause", "resume", "up", "down", "face", "align", "hint"].includes(what.do)) readMore();
+  } catch (e) { offline(e); }
+}
+
+function button(words, what, args, on) {
+  const b = document.createElement("button");
+  b.textContent = words;
+  b.dataset.do = what;
+  b.dataset.args = JSON.stringify(args);
+  if (on) b.className = "on";
+  return b;
+}
+function stepper(value, name, what, args, lowest = false, highest = false) {
+  const row = document.createElement("div"), middle = document.createElement("div"), b = document.createElement("b");
+  row.className = "step";
+  b.textContent = value;
+  middle.append(b);
+  side(middle, name);
+  const less = button("−", what, {...args, by: -1}), extra = button("+", what, {...args, by: 1});
+  less.ariaLabel = `${value}, ${name}: less`;
+  extra.ariaLabel = `${value}, ${name}: more`;
+  less.disabled = lowest;
+  extra.disabled = highest;
+  row.append(less, middle, extra);
+  return row;
+}
+function fill(id, nodes) { $(id).replaceChildren(...nodes); }
+function side(b, words) { const s = document.createElement("span"); s.textContent = words; b.append(s); return b; }
+
+// --- games and what is folded away ---
+
+async function readMore() {
+  let m;
+  try { m = await (await ask("/more")).json(); } catch (e) { return offline(e); }
+  const open = new Set([...document.querySelectorAll("#games details[open]")].map(d => d.dataset.id));
+  fill("games", m.games.map(game => {
+    const d = document.createElement("details"), top = document.createElement("summary"), list = document.createElement("div");
+    const words = document.createElement("div"), start = button("Start", "play", {game: game.id});
+    const next = game.levels.find(level => level.id === game.next);
+    words.textContent = game.title;
+    start.ariaLabel = `Start ${game.title}`;
+    d.dataset.id = game.id;
+    top.append(words, start);
+    d.append(top);
+    if (game.levels.length === 1) { d.className = "single"; top.onclick = e => e.target === start || e.preventDefault(); return d; }
+    side(words, `Next: ${next.title}`);
+    d.open = open.has(game.id);
+    list.className = "list";
+    list.append(...game.levels.map(level => side(button(level.title, "play", {game: game.id, level: level.id}),
+      level === next ? "next for this child" : level.done ? "done" : "")));
+    d.append(list);
+    return d;
+  }));
+
+  const l = m.look;
+  text("look_now", l.filter);
+  text("own_view", l.own_view ? `This game shows its own look: ${l.own_view}` : "");
+  $("own_view").hidden = !l.own_view;
+  fill("presets", l.presets.map(p => button(p, "preset", {to: p}, p === l.preset)));
+  fill("filters", l.filters.map(f => button(f, "filter", {to: f}, f === l.filter)));
+  fill("values", l.values.map(([field, name, value]) => stepper(value, name, "look", {field})));
+
+  fill("children", m.children.map(c => {
+    const when = c.now ? "playing now" : c.played ? new Date(c.played * 1000).toLocaleDateString(undefined, {day: "numeric", month: "short", year: "numeric"}) : "not played yet";
+    const b = side(button(c.name, "child", {id: c.id}, c.now), when);
+    b.disabled = c.now;
+    b.dataset.sure = `Switch to ${c.name}?`;
+    return b;
+  }));
+  fill("ladders", m.ladders.map(l => {
+    const card = document.createElement("div");
+    card.append(stepper(l.title, `Step ${l.step} of ${l.steps}, ` + (l.rounds ? `${l.rounds} rounds played` : "not played yet"),
+      "ladder", {id: l.id}, l.step <= 1, l.step >= l.steps), button(l.held ? "Staying on this step" : "Stay on this step",
+      "ladder_stay", {id: l.id, on: !l.held}, l.held));
+    return card;
+  }));
+  fill("skills", m.skills.map(row => {
+    const tr = document.createElement("tr");
+    tr.append(...row.map(words => { const td = document.createElement("td"); td.textContent = words; return td; }));
+    return tr;
+  }));
+  $("check_in").hidden = !m.check_in;
+  if (m.check_in) { $("check_in").disabled = m.check_in.asked; text("check_in", m.check_in.asked ? "Check-in comes next" : "Offer a check-in next"); }
+  $("trajectory").hidden = !m.trajectory;
+  if (m.trajectory) {
+    text("recording", m.trajectory.status);
+    fill("modes", m.trajectory.modes.map(t => button(t[0].toUpperCase() + t.slice(1), "trajectory", {to: t}, t === m.trajectory.mode)));
+  }
+  text("mode", m.developer.mode);
+  fill("jumps", m.developer.jumps.map(j => button(j.title, "jump", {to: j.id})));
+  $("zones").hidden = !m.developer.zones;
+  text("credits", m.credits);
+}
+document.querySelectorAll("#more details").forEach(d => d.addEventListener("toggle", () => {
+  if (d.open) d.id === "results" ? readResults() : readMore();
+}));
+$("new_child").onsubmit = e => {
+  e.preventDefault();
+  act({do: "new_child", name: $("name").value});
+  $("name").value = "";
+};
+
+// --- results ---
+
+const KINDS = {outcomes: "Rounds", timing: "Time", coherence: "Coherence"};
+async function readResults() {
+  try { results = await (await ask("/results")).json(); } catch (e) { return offline(e); }
+  if (!results.groups.find(g => g.id === chosen.group && g.rounds)) chosen.group = results.open;
+  drawResults();
+}
+async function drawResults() {
+  const group = results.groups.find(g => g.id === chosen.group);
+  if (chosen.kind === "coherence" && !group.coherence) chosen.kind = "outcomes";
+  const pick = (words, change, on) => {
+    const b = document.createElement("button");
+    b.textContent = words;
+    if (on) b.className = "on";
+    b.onclick = () => { Object.assign(chosen, change); drawResults(); };
+    return b;
+  };
+  fill("groups", results.groups.filter(g => g.rounds || g === group).map(g => pick(`${g.title} (${g.rounds})`, {group: g.id, task: 0}, g === group)));
+  fill("kinds", Object.keys(KINDS).filter(k => k !== "coherence" || group.coherence)
+    .map(k => pick(KINDS[k], {kind: k, scope: k === "coherence" ? "all" : "visit"}, k === chosen.kind)));
+  text("scope", chosen.scope === "all" ? "All visits" : "This visit");
+  $("task").hidden = chosen.kind !== "coherence" || group.tasks.length < 2;
+  try {
+    const picture = await (await ask("/graph?" + new URLSearchParams(chosen))).blob();
+    URL.revokeObjectURL($("graph").src);
+    $("graph").src = URL.createObjectURL(picture);
+  } catch (e) { offline(e); }
+}
+$("scope").onclick = () => { chosen.scope = chosen.scope === "all" ? "visit" : "all"; drawResults(); };
+$("task").onclick = () => { chosen.task++; drawResults(); };
+
+if (code) tick(); else { pair(); tick(); }
+</script>
+</body>
+</html>
