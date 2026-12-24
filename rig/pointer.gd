@@ -160,7 +160,7 @@ func _draw_ui_ray() -> void:
 	_dot.global_position = end
 
 
-## The ray points: while the facilitator panel is open, and in blocks that use it.
+## The ray points: while a menu is open, and in blocks that use it.
 func ray_on() -> bool:
 	if App.menu_active():
 		return true
@@ -289,7 +289,7 @@ func tracked() -> bool:
 
 
 func _uses_tracked_joints() -> bool:
-	return App.xr != null or (App.sim_input != null and App.sim_input.replaying_xr)
+	return App.xr != null or (App.sim_input != null and App.sim_input.uses_tracked_joints())
 
 
 func _on_button(action: String, pressed: bool) -> void:
@@ -328,7 +328,7 @@ func _on_button(action: String, pressed: bool) -> void:
 		Events.selected.emit(side, target, global_position, -global_basis.z)
 		if on_ui:
 			Events.button.emit(side, StringName(action), pressed)
-	elif action in ["trigger_click", "grip_click"]:
+	elif not ray_on() and action in ["trigger_click", "grip_click"]:
 		_grab()
 
 

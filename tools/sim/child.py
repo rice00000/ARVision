@@ -16,7 +16,7 @@ import math
 import re
 
 from actor import Actor
-from body import PROFILES, ConstraintError, add, degrees_between, distance, mul, sub, unit
+from body import PROFILES, ConstraintError, add, degrees_between, distance, dot, length, mul, sub, unit
 from policy import FLOWS, Perception, Policy
 
 FIND_LINE = re.compile(r"^Find the (.+)!$")
@@ -31,9 +31,9 @@ def perceptions():
 
 
 class Child:
-    def __init__(self, sim, body="medium", perception="typical", seed=1):
+    def __init__(self, sim, body="medium", perception="typical", seed=1, actor=None):
         self.sim = sim
-        self.actor = Actor(sim, body)
+        self.actor = actor if actor is not None else Actor(sim, body)
         self.policy = Policy(perceptions()[perception], seed)
         self.hears = "Voice" in sim.observe()["modules"]  # unplugged, the guide is silent
         self.played = []  # (trial, round, steps taken)
@@ -121,6 +121,10 @@ class Child:
             cloud = observation["stimuli"]["cloud"]
             values = trial["condition"]["values"]
             return self.policy.motion_odds(cloud["signal_count"] / cloud["dot_count"], values["plane"], cloud["competing"])
+        if kind == "butterfly":
+            return self.policy.perception.accuracy
+        if kind == "butterfly_swarm":
+            return self.policy.motion_odds(started["condition"]["values"]["coherence"], "lateral", False)
         named = self.real_object(started, observation)
         return self.policy.real_odds(eye, named) if named else 0.0
 
@@ -145,6 +149,10 @@ class Child:
             self.sandwich(name, arg)
         elif kind.startswith("motion"):
             self.motion(started, name, arg or ("right" if started["condition"]["round"] % 2 == 0 else "left"))
+        elif kind == "butterfly":
+            self.butterfly(started, name, arg or "right")
+        elif kind == "butterfly_swarm":
+            self.butterfly_swarm(started, name, arg or "right")
         else:
             self.point_real(started, name, arg or "right")
         if self.result(started) is None:
@@ -159,18 +167,21 @@ class Child:
         toy = target if name in ("right", "touch") else self.policy.confuse(target, others)
         self.actor.wait(self.policy.perception.search * (len(others) + 1))
         point = tuple(toy["centre"])
+        ray_on = observation["session"]["block"].get("ray", True)
+        if not ray_on:
+            side = "left" if self.actor.body.local(point)[0] < 0 else "right"
         try:
-            self.actor.body.check_reach(side, point, comfortable=True)
+            self.actor.body.check_reach(side, point, comfortable=ray_on)
             reachable = True
         except ConstraintError:
             reachable = False
-        if name == "touch" or (reachable and self.policy.chance(self.policy.perception.touch)):
+        if name == "touch" or not ray_on or (reachable and self.policy.chance(self.policy.perception.touch)):
             try:
                 self.actor.touch(side, point, toy["radius"])
                 return
             except ConstraintError:
-                if name == "touch":
-                    raise  # a scripted touch must happen; a chosen one falls back to pointing
+                if name == "touch" or not ray_on:
+                    raise  # a scripted or ray-off touch must happen; a chosen one falls back to pointing
         self.actor.face(point)
         self.actor.point(side, point, look=False, aim=self.policy.aim_offset(observation["head"]["position"], point),
                          expect=toy["id"])
@@ -188,7 +199,10 @@ class Child:
         if thing["carried"]:
             self.actor.put(thing["carried"], tuple(cell["position"]), layout["release_delay"])
             return
-        side = side or ("left" if self.actor.body.local(tuple(thing["centre"]))[0] < 0 else "right")
+        if not side:
+            src, dst = tuple(thing["centre"]), tuple(cell["position"])
+            side = min(("left", "right"), key=lambda s: max(
+                distance(self.actor.body.shoulder(s), src), distance(self.actor.body.shoulder(s), dst)))
         self.actor.carry(side, tuple(thing["centre"]), thing["size"] * 0.7, tuple(cell["position"]), layout["release_delay"])
 
     @staticmethod
@@ -288,6 +302,78 @@ class Child:
             if obj["clear"] and distance(eye, obj["centre"]) < 4.0:
                 found.append(obj)
         return found
+
+    def _acquire_net(self, observation, side):
+        net = next((t for t in observation["stimuli"]["targets"] if t["id"] == "net"), None)
+        if net is None:
+            return False
+        grip = tuple(net["position"])
+        if hasattr(self.actor, "take_net"):
+            self.actor.take_net(side, grip)
+        else:
+            self.actor.touch(side, grip, net["radius"])
+        return self.actor.observe()["stimuli"]["layout"]["net_held"]
+
+    def butterfly(self, started, name, side):
+        observation = self.actor.observe()
+        layout = observation["stimuli"]["layout"]
+        if not layout["net_held"]:
+            self._acquire_net(observation, side)
+            return
+        flying = layout["flying"]
+        if not flying:
+            return
+        eye = tuple(observation["head"]["position"])
+        fwd = self.actor.body.forward
+        fwd_xz = (fwd[0], 0.0, fwd[2])
+
+        def front_angle(pos):
+            rel = sub(pos, eye)
+            return degrees_between((rel[0], 0.0, rel[2]), fwd_xz)
+
+        # Wait until a butterfly enters the comfortable front arc (~28 deg) before swinging.
+        pos = hdg = None
+        for _ in range(60):
+            if self.result(started) is not None:
+                return
+            layout = self.actor.observe()["stimuli"]["layout"]
+            flying = layout["flying"]
+            if not flying:
+                return
+            best = min(flying, key=lambda b: front_angle(add(tuple(b["position"]), mul(tuple(b["heading"]), 0.35))))
+            cand_pos, cand_hdg = tuple(best["position"]), tuple(best["heading"])
+            if front_angle(cand_pos) <= 28.0:
+                pos, hdg = cand_pos, cand_hdg
+                break
+            self.actor.face(add(eye, mul(fwd, 0.72)))
+            self.actor.wait(0.35)
+        if pos is None:
+            return
+        speed = length(hdg)
+        fly_dir = unit(hdg) if speed > 1e-4 else self.actor.body.direction((1, 0, 0))
+        intercept = add(pos, mul(fly_dir, speed * 0.38))
+        swing_dir = mul(fly_dir, -1.0 if name != "wrong" else 1.0)
+        start_hoop = sub(intercept, mul(swing_dir, 0.20))
+        end_hoop = add(intercept, mul(swing_dir, 0.20))
+        self.actor.swing_net(side, start_hoop, end_hoop, layout["hoop_reach"], seconds=0.38, stop_on=["trial_ended"])
+
+    def butterfly_swarm(self, started, name, side):
+        observation = self.actor.observe()
+        layout = observation["stimuli"]["layout"]
+        if not layout["net_held"]:
+            self._acquire_net(observation, side)
+            return
+        flow = started["condition"]["values"]["flow"]
+        meet_dir = self.actor.body.direction((1.0, 0.0, 0.0) if flow == "anticlockwise" else (-1.0, 0.0, 0.0))
+        if name == "wrong":
+            meet_dir = mul(meet_dir, -1.0)
+        eye = tuple(observation["head"]["position"])
+        centre = add(eye, add(mul(self.actor.body.forward, 0.72), (0.0, -0.20, 0.0)))
+        start_hoop = sub(centre, mul(meet_dir, 0.26))
+        end_hoop = add(centre, mul(meet_dir, 0.26))
+        self.actor.swing_net(side, start_hoop, end_hoop, layout["hoop_reach"], seconds=0.40, stop_on=["trial_ended"])
+        if self.result(started) is None:
+            self.actor.wait(0.45)
 
     def heard(self, started, pattern):
         """What the guide named this round, if the child could hear it (Voice plugged in)."""

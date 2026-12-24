@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 
 VIEW = {"title", "brightness", "contrast", "saturation", "black_and_white", "edges", "dim", "focus_radius"}
-CONDITION = {"trial", "skill", "level", "round", "probe", "view", "values"}
+CONDITION = {"trial", "skill", "level", "ladder", "step", "steps", "help_after", "round", "probe", "view", "values"}
 ROUND_END = CONDITION | {"seconds", "tries", "hint", "first_try"}
 REQUIRED = {
     "session": {"profile", "reality", "time"},
@@ -13,6 +13,8 @@ REQUIRED = {
     "trial_end": {"skill", "success", "data", "time"},
     "view": {"view", "time"},
     "event": {"what", "data", "time"},
+    "trajectory_start": {"recording_id", "round_id", "time"},
+    "trajectory_stop": {"recording_id", "dropped", "error", "time"},
     "session_end": {"time"},
 }
 
@@ -65,17 +67,26 @@ def problems(lines, step=0.1):
                 continue
             if last_end["data"]["probe"]:
                 found.append(f"line {number}: a probe round moved the level")
-            # a level's own staircase is named after its trial's skill: "visual_matching.shadow"
-            own = level["skill"] == last_end["skill"] or level["skill"].startswith(last_end["skill"] + ".")
-            if not own or level["first_try"] != last_end["data"]["first_try"]:
+            if level["skill"] != last_end["skill"] or level["first_try"] != last_end["data"]["first_try"]:
                 found.append(f"line {number}: level report disagrees with its round's first_try")
             change = level.get("step", step)
             expected = [max(0.0, level["before"] - change)] if not level["first_try"] \
                 else [level["before"], min(1.0, level["before"] + change)]
-            if level.get("fast"):  # an adaptive level's quick start: twice the step up until the first miss
-                expected.append(min(1.0, level["before"] + 2 * change))
             if level.get("outcome") == "neutral":  # solved first time with help that came by itself: no move
                 expected = [level["before"]]
             if not any(abs(level["after"] - value) < 1e-6 for value in expected):
                 found.append(f"line {number}: level {level['before']} -> {level['after']} is not a 2-up / 1-down step")
+        if kind == "event" and line["what"] == "step":
+            step_ = line["data"]
+            if last_end is None or lines[number - 2] is not last_end:
+                found.append(f"line {number}: a step that does not follow a round")
+                continue
+            played = last_end["data"]
+            if played["probe"] or played["ladder"] != step_["ladder"] or played["first_try"] != step_["first_try"]:
+                found.append(f"line {number}: step report disagrees with its round")
+            if not 1 <= step_["after"] <= step_["steps"]:
+                found.append(f"line {number}: step {step_['after']} is not on the ladder")
+            allowed = {"right": (0, 1), "neutral": (0,), "wrong": (-1, 0)}[step_["outcome"]]
+            if step_["after"] - step_["before"] not in ((0,) if step_["held"] else allowed):
+                found.append(f"line {number}: step {step_['before']} -> {step_['after']} after a round that went {step_['outcome']}")
     return found

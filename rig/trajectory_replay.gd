@@ -116,8 +116,6 @@ func clear() -> void:
 
 func _frame(row: Dictionary) -> void:
 	_input.set_head(_segment * pose(row.head))
-	var rig := _input.rig.global_transform
-	var scaled := (rig * XRServer.get_reference_frame()).affine_inverse() * _segment
 	for i in SIDES.size():
 		var side := SIDES[i]
 		var bits := int(row.input[i])
@@ -125,18 +123,7 @@ func _frame(row: Dictionary) -> void:
 			_input.set_hand(side, _segment * pose(row.aim[i]))
 		else:
 			_input.track(side, false)
-		var joints: Array = row.hands[i]
-		var tracker := _input.joint_tracker(side)
-		var tracked := false
-		for joint in XRHandTracker.HAND_JOINT_MAX:
-			var flags := int(joints[joint][0]) if not joints.is_empty() else 0
-			if flags != 0:
-				var local := scaled * pose(joints[joint], 1)
-				local.origin /= XRServer.world_scale
-				tracker.set_hand_joint_transform(joint, local)
-				tracked = true
-			tracker.set_hand_joint_flags(joint, flags)
-		tracker.has_tracking_data = tracked
+		_input.set_hand_joints(side, row.hands[i], _segment)
 	if _recenter_pending:
 		_recenter_pending = false
 		Events.tracking_recentered.emit()
@@ -168,7 +155,6 @@ func _gap() -> void:
 func _lose_hands() -> void:
 	for side in SIDES:
 		_input.track(side, false)
-		_input.joint_tracker(side).has_tracking_data = false
 
 
 func _pause(reason: StringName, held: bool) -> void:

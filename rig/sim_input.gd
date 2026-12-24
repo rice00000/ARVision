@@ -11,6 +11,7 @@ const ACTIONS: Array[StringName] = [&"trigger_click", &"grip_click"]
 var rig: Rig
 var replaying := false
 var replaying_xr := false
+var tracked_joints := false
 var _trackers: Dictionary[StringName, XRControllerTracker] = {}
 var _joints: Dictionary[StringName, XRHandTracker] = {}
 
@@ -84,6 +85,35 @@ func track(side: StringName, on: bool) -> void:
 	else:
 		_trackers[side].invalidate_pose(&"default")
 		_trackers[side].invalidate_pose(&"aim")
+		if _joints.has(side):
+			_joints[side].has_tracking_data = false
+
+
+func uses_tracked_joints() -> bool:
+	return replaying_xr or tracked_joints
+
+
+## Sets the 26-joint OpenXR hand skeleton from [param from_frame] (world space by default).
+func set_hand_joints(side: StringName, joints: Array, from_frame := Transform3D.IDENTITY) -> void:
+	if not replaying:
+		tracked_joints = true
+	var tracker := joint_tracker(side)
+	var to_local := (rig.global_transform * XRServer.get_reference_frame()).affine_inverse() * from_frame
+	var tracked := false
+	for joint in XRHandTracker.HAND_JOINT_MAX:
+		var flags := int(joints[joint][0]) if not joints.is_empty() else 0
+		if flags != 0:
+			var row: Array = joints[joint]
+			var pose := Transform3D(Basis(Quaternion(row[4], row[5], row[6], row[7]).normalized()),
+				Vector3(row[1], row[2], row[3]))
+			var local := to_local * pose
+			local.origin /= XRServer.world_scale
+			tracker.set_hand_joint_transform(joint, local)
+			if joint == TrackedHand.PALM:
+				tracker.set_hand_joint_radius(joint, 0.025)
+			tracked = true
+		tracker.set_hand_joint_flags(joint, flags)
+	tracker.has_tracking_data = tracked
 
 
 ## Replay registers the same skeleton trackers that TrackedHand reads on Quest.
@@ -104,6 +134,7 @@ func clear_replay() -> void:
 	_joints.clear()
 	replaying = false
 	replaying_xr = false
+	tracked_joints = false
 
 
 ## Removes the trackers. Called when the rig goes away.
