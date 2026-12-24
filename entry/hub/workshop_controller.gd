@@ -48,6 +48,7 @@ const BREATH := 0.7             # seconds between Onion's lines (story chat: ~0.
 const BUTTERFLIES_BACK := "The butterflies have returned. I wonder where they've been."
 const CUP_DIFFERENT := "This one's a little different. We'll need something from your world."
 const SHELF_AWAKE := "Oh! The shelf is ready, too."
+const SHAPES_HIDING := "Some shapes are hiding in here. I wonder if a little wind would help."
 const ODD_COLOR_AWAKE := "Someone has mixed up the colours. Can you spot the odd one?"
 ## The first time the child picks the house (not waited for: the child goes in at once).
 const COME_ALONG := "Come along. There's something I'd like to show you."
@@ -81,12 +82,13 @@ const LABEL_SETTLE := 2.0       # no label in the hub's first seconds (a resting
 const PLAY_AFTER := {
 	&"shelf": [&"real_life"],
 	&"dots": [&"real_life", &"shelf"],
-	&"butterflies": [&"dots"],
+	&"stir": [&"dots"],
+	&"butterflies": [&"stir"],
 	&"odd_color": [&"butterflies"],
 	&"turn_to_fit": [&"odd_color"],
 }
-## Games played on Wei's bench (the socket fades under it).
-const BENCH_GAMES: Array[StringName] = [&"shelf", &"real_life", &"odd_color"]
+## Games that stand where the gear's socket is: it fades while they play.
+const BENCH_GAMES: Array[StringName] = [&"shelf", &"real_life", &"odd_color", &"stir"]
 
 var workshop: Workshop
 var activities: Array[Summonable] = []
@@ -470,6 +472,7 @@ func _run(activity: Summonable) -> void:
 		woke = null
 	else:
 		_play(&"unlock", woke.global_position)
+	_subtitles_at(SUBTITLE_OVER)
 	_after_game(woke, stones, grew)   # not awaited: presses on the bubbles work while Onion talks and stones fly
 
 
@@ -937,7 +940,7 @@ func _welcome() -> void:
 ## time: "Oh! Looks like we've woken another one!" / "The Dots are awake…"; story chat, Nov 18), then the stones.
 func _after_game(woke: Impression, stones: int, grew: bool) -> void:
 	var other_line := {&"shelf": SHELF_AWAKE, &"butterflies": BUTTERFLIES_BACK, &"turn_to_fit": CUP_DIFFERENT,
-			&"odd_color": ODD_COLOR_AWAKE}
+			&"odd_color": ODD_COLOR_AWAKE, &"stir": SHAPES_HIDING}
 	if woke != null and woke.kind in other_line and (memory == null or memory.first_time(StringName("%s_awake" % woke.kind))):
 		woke.touched()
 		if workshop != null:

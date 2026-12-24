@@ -1,0 +1,13 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://trials/stir/stir_trial.gd" id="1_stir"]
+[ext_resource type="Script" path="res://trials/motion/sweep_trail.gd" id="2_trail"]
+
+[node name="Stir" type="Node3D"]
+script = ExtResource("1_stir")
+
+[node name="LeftTrail" type="Node3D" parent="."]
+script = ExtResource("2_trail")
+
+[node name="RightTrail" type="Node3D" parent="."]
+script = ExtResource("2_trail")

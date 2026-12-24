@@ -108,6 +108,7 @@
     "Stop this game",
     "Stop this game and go back to the levels.",
     "Someone has mixed up the colours. Can you spot the odd one?",
+    "Some shapes are hiding in here. I wonder if a little wind would help.",
     "Continue",
     "Mode: dev",
     "Mode: play"
@@ -126,6 +127,7 @@
   ],
   "word_lists": [
     "trials/find/find_trial.gd:SHAPES",
+    "trials/stir/stir_shape.gd:NAMES",
     "trials/point_real/point_real_trial.gd:labels",
     "entry/fx/impression.gd:TITLES",
     "entry/entry.gd:PLACES",

@@ -556,8 +556,8 @@ func test_a_jump_back_from_the_reveal_puts_the_lanterns_out() -> void:
 	expect(App.main.get_node_or_null(^"Rafters") == null or App.main.get_node(^"Rafters").is_queued_for_deletion(), "nor the beams")
 
 
-## Megan, Nov 18: a game jump builds the whole menu; the game's bubble is open.
-func test_a_game_jump_keeps_every_bubble() -> void:
+## A game staff start plays at once; the child's own menu shows only what this child has open.
+func test_a_game_jump_plays_a_game_the_child_has_not_opened() -> void:
 	await _boot_entry()
 	await _to_setup_panel()
 	await jump_to_intro_part(&"shelf")
@@ -566,7 +566,7 @@ func test_a_game_jump_keeps_every_bubble() -> void:
 		return found != null and found.state == &"game", 30.0), "the shelf starts")
 	var hub := app.find_child("WorkshopController", true, false) as WorkshopController
 	var kinds := hub.ring.impressions.map(func(i: Impression) -> StringName: return i.kind)
-	expect_eq(kinds, [&"real_life", &"shelf", &"dots", &"butterflies", &"odd_color", &"turn_to_fit"], "every game's bubble")
+	expect_eq(kinds, [&"real_life"], "the menu is still a new child's")
 
 
 ## Megan, Nov 18: going to the workshop again rebuilds the room: a fresh hub with the cauldron, Onion and the gear.
@@ -594,7 +594,7 @@ func test_the_staff_page_starts_the_workshops_games() -> void:
 	await _to_setup_panel()
 	var games: Array = App.module(&"Facilitator").more().games
 	expect_eq(games.map(func(game: Dictionary) -> StringName: return game.id),
-		[&"real_life", &"shelf", &"dots", &"butterflies", &"odd_color", &"turn_to_fit"], "every game")
+		[&"real_life", &"shelf", &"dots", &"stir", &"butterflies", &"odd_color", &"turn_to_fit"], "every game")
 	for game: Dictionary in games:
 		expect(game.id in Entry.HUB_JUMPS, "%s can be gone to" % game.title)
 	await staff("play", {game = "butterflies"})

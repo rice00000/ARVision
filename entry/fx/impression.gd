@@ -171,7 +171,7 @@ const BRASS := Color(0.74, 0.56, 0.24)   # the house's porthole rim: a place, no
 const POP_DROPS := 7
 ## What the chosen bubble's title says (and the sound label).
 const TITLES := {&"shelf": "Find Objects", &"dots": "The Dots", &"turn_to_fit": "Turn to Fit", &"house": "Virtual Workshop", &"butterflies": "Butterflies",
-		&"real_life": "Everyday Objects", &"odd_color": "Odd Color",
+		&"real_life": "Everyday Objects", &"odd_color": "Odd Color", &"stir": "Hidden Shapes",
 		&"stop": "Stop", &"resume": "Keep playing"}
 const INK := Color(0.114, 0.114, 0.133)   # #1D1D22 (design chat, Nov 18)
 const TILE := Color(0.953, 0.918, 0.824)  # #F3EAD2
@@ -461,22 +461,18 @@ func _butterfly() -> void:
 		feeler.rotation.z = side * -0.4
 
 
-## The ✕ (design chat, Nov 18): a cream square tile with a near-black edge and a near-black ✕ of two thick strokes,
-## facing the child. Square on purpose (every game's piece is round). It stops the paused game.
+## The ✕: two thick near-black strokes on the bubble's pale disc, facing the child. It stops the paused game.
 func _cross() -> void:
-	_box(Vector3(0.15, 0.15, 0.02), MIDDLE, TILE)
 	for turn: float in [PI * 0.25, -PI * 0.25]:
-		var stroke := _box(Vector3(0.115, 0.03, 0.008), MIDDLE + Vector3(0, 0, 0.012), INK, false)
-		stroke.rotation.z = turn
+		_box(Vector3(0.15, 0.036, 0.008), MIDDLE, INK, false).rotation.z = turn
 
 
-## The ▶ beside the ✕: a near-black arrow on the same tile. The paused game goes on.
+## The ▶ beside the ✕, as plain. The paused game goes on.
 func _arrow() -> void:
-	_box(Vector3(0.15, 0.15, 0.02), MIDDLE, TILE)
 	var prism := PrismMesh.new()
-	prism.size = Vector3(0.105, 0.09, 0.008)
+	prism.size = Vector3(0.135, 0.12, 0.008)
 	var arrow := _mesh(prism, INK, false)
-	arrow.position = MIDDLE + Vector3(0.006, 0, 0.012)
+	arrow.position = MIDDLE + Vector3(0.012, 0, 0)   # its weight, not its box, in the middle
 	arrow.rotation.z = -PI * 0.5   # points to the child's right
 
 

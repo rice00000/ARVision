@@ -61,11 +61,11 @@ const OPENING: Array[StringName] = [&"hello", &"touch", &"emerge", &"pickup", &"
 ## Where staff can send the child (Megan, Nov 18): the hub with nothing started, or one of its games (&"motion" is
 ## the dots). Every one goes through this opening's room, so the cauldron, Onion, the gear in its socket and the
 ## lanterns are always there.
-const HUB_JUMPS: Array[StringName] = [&"hub", &"shelf", &"motion", &"dots", &"butterflies", &"turn_to_fit", &"real_life", &"odd_color"]
+const HUB_JUMPS: Array[StringName] = [&"hub", &"shelf", &"motion", &"dots", &"butterflies", &"turn_to_fit", &"real_life", &"odd_color", &"stir"]
 ## Set by [method go_to]: the place the next opening goes straight to, with no setup questions (single use).
 static var start_at: StringName = &""
-## The setup panel's "New player save" toggle (Megan, Nov 18): on, Start or Skip makes a new save (every game
-## locked again, no stones, the first-time lines; the old save stays under Saves) and plays the opening on it.
+## The setup panel's "New player save" toggle (Megan, Nov 18): on, Start or Skip makes a new save (one game
+## open again, no stones, the first-time lines; the old save stays under Saves) and plays the opening on it.
 var new_save := false
 ## Tests set this: a pretend child picks the gear up and sets it in (a headset has no tests).
 var simulate_child := false
@@ -189,7 +189,7 @@ func _exit_tree() -> void:
 ## Plays the arrival, then starts the World.
 func run() -> void:
 	DevSkip.ensure()   # desktop only: "Skip ▸" / N to move through the scenes fast (Megan, Nov 18)
-	var memory := HubMemory.get_or_make()   # the child's saved look (the eye) is the base view from the start of the visit
+	var memory := HubMemory.get_or_make()   # the child's saved view is the base view from the start of the visit
 	if memory != null and App.reality != null:
 		App.reality.apply_view(memory.room_view())   # and the room shows it now: nothing left from the last scene (a dim)
 	_runner = PartRunner.new()

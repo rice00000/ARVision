@@ -459,6 +459,7 @@ def hub():
         'butterflies': signature(['E6', 'G6'], wings, gap=0.05),
         'real_life': signature(['G4', 'C5'], wood),
         'odd_color': signature(['A5', 'E6'], drops),
+        'stir': speed(signature(['E6', 'G6'], wings, gap=0.05), -5),   # the wings lower and slower: a breath of wind
         'resume': signature(['D5', 'A5']),
         'stop': signature(['G4', 'C4']),
     }

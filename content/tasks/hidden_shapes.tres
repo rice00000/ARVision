@@ -1,0 +1,36 @@
+[gd_resource type="Resource" script_class="Task" format=3]
+
+[ext_resource type="Script" path="res://world/task.gd" id="1_task"]
+[ext_resource type="Script" path="res://trials/session_plan.gd" id="2_plan"]
+[ext_resource type="Script" path="res://trials/block.gd" id="3_block"]
+[ext_resource type="Resource" path="res://trials/stir/stir.tres" id="4_stir"]
+[ext_resource type="Script" path="res://world/task_level.gd" id="5_level"]
+[ext_resource type="Resource" path="res://content/ladders/motion_parsing.stir.tres" id="6_ladder"]
+[ext_resource type="Texture2D" path="res://content/tasks/pictures/hidden_shapes.svg" id="7_picture"]
+
+[sub_resource type="Resource" id="block"]
+script = ExtResource("3_block")
+trial = ExtResource("4_stir")
+rounds = 6
+ladder = ExtResource("6_ladder")
+ray = false
+
+[sub_resource type="Resource" id="plan"]
+script = ExtResource("2_plan")
+title = "Hidden Shapes"
+greeting = ""
+farewell = ""
+blocks = Array[ExtResource("3_block")]([SubResource("block")])
+
+[sub_resource type="Resource" id="stir"]
+script = ExtResource("5_level")
+id = &"stir"
+project = &"stir"
+title = "Hidden Shapes"
+picture = ExtResource("7_picture")
+plan = SubResource("plan")
+
+[resource]
+script = ExtResource("1_task")
+title = "Hidden shapes"
+levels = Array[ExtResource("5_level")]([SubResource("stir")])

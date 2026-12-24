@@ -427,13 +427,13 @@ func test_games_open_one_by_one_and_then_take_turns() -> void:
 	var hub := await _to_hub()
 	var shown := func() -> Array: return hub.ring.impressions.map(func(i: Impression) -> StringName: return i.kind)
 	expect_eq(shown.call(), [&"real_life"], "the first visit: one game")
-	for kind: StringName in [&"real_life", &"shelf", &"dots"]:
+	for kind: StringName in [&"real_life", &"shelf", &"dots", &"stir"]:
 		expect(await _choose(hub, kind), "%s is chosen" % kind)
 		await until(func() -> bool: return hub.state == &"game" and App.session.running, 60.0)
 		await _finish_rounds()
 		expect(await until(func() -> bool: return _in_hub(hub) and hub.ring.opened, 90.0), "back at the hub after %s" % kind)
 		await wait(2.0)
-	expect_eq(shown.call(), [&"shelf", &"butterflies", &"dots"], "the butterflies opened, between the last two played")
+	expect_eq(shown.call(), [&"dots", &"butterflies", &"stir"], "the butterflies opened, between the last two played")
 	expect(await _choose(hub, &"butterflies"), "the butterflies are chosen")
 	expect(await until(func() -> bool: return hub.state == &"game" and App.session.running, 30.0), "Wei's butterflies play")
 	await _finish_rounds()

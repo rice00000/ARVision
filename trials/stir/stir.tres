@@ -1,0 +1,35 @@
+[gd_resource type="Resource" script_class="TrialDef" format=3]
+
+[ext_resource type="Script" path="res://trials/trial_def.gd" id="1_def"]
+[ext_resource type="Script" path="res://trials/trial_axis.gd" id="2_axis"]
+[ext_resource type="PackedScene" path="res://trials/stir/stir.tscn" id="3_scene"]
+
+[sub_resource type="Resource" id="things"]
+script = ExtResource("2_axis")
+name = &"things"
+easy = 2.0
+fixed = nan
+
+[sub_resource type="Resource" id="sway"]
+script = ExtResource("2_axis")
+name = &"sway"
+easy = 0.035
+hard = 0.004
+driven = true
+fixed = nan
+
+[sub_resource type="Resource" id="size"]
+script = ExtResource("2_axis")
+name = &"size"
+easy = 0.125
+fixed = nan
+scaled_by = &"size"
+scaled_max = 0.13
+
+[resource]
+script = ExtResource("1_def")
+title = "Hidden Shapes"
+scene = ExtResource("3_scene")
+skill = &"motion_parsing"
+axes = Array[ExtResource("2_axis")]([SubResource("things"), SubResource("sway"), SubResource("size")])
+notes = "Telling whole shapes apart where they cross. A wave moves one whole shape; how far it moves is the driven axis. The log's waves says how many it took: 0 = found while still."

@@ -30,6 +30,7 @@ TRIALS = {
     "desk": "res://trials/desk/desk.tres",
     "bookshelf": "res://trials/bookshelf/bookshelf.tres",
     "sandwich": "res://trials/sandwich/sandwich.tres",
+    "stir": "res://trials/stir/stir.tres",
     "butterfly": "res://trials/butterfly/butterfly.tres",
     "butterfly_swarm": "res://trials/butterfly/butterfly_swarm.tres",
 }

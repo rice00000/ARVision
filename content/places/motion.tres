@@ -5,11 +5,12 @@
 [ext_resource type="Resource" path="res://content/tasks/break_wall.tres" id="2_wall"]
 [ext_resource type="Script" path="res://world/task.gd" id="3_task"]
 [ext_resource type="Resource" path="res://content/tasks/catch_butterflies.tres" id="4_butterflies"]
+[ext_resource type="Resource" path="res://content/tasks/hidden_shapes.tres" id="5_shapes"]
 
 [resource]
 script = ExtResource("1_place")
 title = "Spell wall"
 turn_to = "This way! Turn to your alchemy table."
 arrive = "A spell wall! Point and pinch a card to play."
-tasks = Array[ExtResource("3_task")]([ExtResource("2_wall"), ExtResource("4_butterflies")])
+tasks = Array[ExtResource("3_task")]([ExtResource("2_wall"), ExtResource("5_shapes"), ExtResource("4_butterflies")])
 check_in = ExtResource("9_check_in")

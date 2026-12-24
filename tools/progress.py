@@ -49,6 +49,7 @@ SKILL_NAMES = {
     "desk_outline_matching": "Ready to study",
     "bookshelf_shape_matching": "Bookshelf",
     "sandwich_spatial_order": "Sandwich",
+    "motion_parsing": "Hidden shapes",
 }
 COLOURS = ["#2a6fdb", "#d9822b", "#2f9e6a", "#b54aa8", "#c43d3d", "#5c6bc0", "#8d6e3f", "#00838f"]
 

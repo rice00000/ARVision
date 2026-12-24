@@ -107,7 +107,7 @@ class Child:
             thing = self.next_thing(layout)
             free = len(self.free_cells(layout))
             return self.policy.tidy_odds(eye, thing, free, layout, trial["hint"])
-        if kind == "sandwich":
+        if kind in ("sandwich", "stir"):
             return self.policy.perception.accuracy
         if kind == "find":
             target, others = self.toys(started, observation)
@@ -147,6 +147,8 @@ class Child:
             self.tidy(name, arg)
         elif kind == "sandwich":
             self.sandwich(name, arg)
+        elif kind == "stir":
+            self.stir(name, arg)
         elif kind.startswith("motion"):
             self.motion(started, name, arg or ("right" if started["condition"]["round"] % 2 == 0 else "left"))
         elif kind == "butterfly":
@@ -226,6 +228,13 @@ class Child:
             thing = next(thing for thing in options if thing["key"] == expected)
         self.actor.carry(side or "left", tuple(thing["centre"]), thing["thickness"] * 0.5,
                          tuple(layout["plate"]), layout["release_delay"])
+
+    def stir(self, name, side=None):
+        """A wave that moves one shape, then a pinch on the asked one (right) or another."""
+        self.actor.sweep(side or "right", self.actor.body.direction((1, 0, 0)))
+        layout = self.actor.observe()["stimuli"]["layout"]
+        things = [thing for thing in layout["things"] if (thing["key"] == layout["asked"]) == (name != "wrong")]
+        self.actor.pinch(side or "right", tuple(self.policy.rng.choice(things)["clear"]))
 
     def toys(self, started, observation):
         """The named toy (None if the child did not hear or see which) and the others."""
