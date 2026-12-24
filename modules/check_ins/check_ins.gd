@@ -12,10 +12,11 @@ extends Module
 ## can request a check-in from Progress to make it due.
 ##
 ## Results are saved with the child (key "check_ins") and logged as "check_in"
-## events; tools/progress.py and the facilitator's Progress page read them.
+## events; tools/progress.py and the staff page read them.
 ## Probes earn no stones and never move the staircase.
 ##
-## Delete the node to unplug it: the World then never runs check-ins.
+## Parked for maintenance: the node is out of main.tscn, so nothing offers or runs
+## check-ins. Saved results stay in each save. See docs/check-ins.md.
 
 ## What staff and the report call each skill.
 const SKILL_NAMES := {

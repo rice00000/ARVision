@@ -1,6 +1,6 @@
 extends TestCase
 ## Check-ins (modules/check_ins): no-help rounds on new things, before a place's
-## menu when due, saved with the child, and shown on the facilitator's Progress page.
+## menu when due, saved with the child, and shown on the staff page.
 
 const FIND := preload("res://trials/find/find.tres")
 const TIDY := preload("res://trials/tidy/tidy.tres")
@@ -105,22 +105,19 @@ func test_the_table_checks_in_before_its_first_menu() -> void:
 	expect(not _check_ins().due(TABLE), "and not asked again today")
 
 
-func test_the_progress_page_shows_levels_and_check_ins() -> void:
+func test_the_staff_page_shows_levels_and_check_ins() -> void:
 	await boot(null, &"find_object", true)
 	Profile.adapt(&"visual_matching", false, 2, 0.1)
 	var now := Time.get_unix_time_from_system()
 	for right in [2, 4]:
 		_check_ins().history.append({place = "table", title = "Alchemy table", time = now, done = true,
 			scores = {visual_matching = {rounds = 5, right = right, levels = {}}}})
-	input.menu()
-	await frames(2)
-	await press_facilitator("fac_progress")
-	await frames(2)
-	var text := (App.module(&"Facilitator").get("_progress") as Label3D).text
-	expect(text.contains("Shapes on the shelf:  level 0.20   check-in 2/5 -> 4/5"), "first and latest: %s" % text)
-	await press_facilitator("fac_check_in")
+	var page := App.module(&"Facilitator") as Facilitator
+	expect(["Shapes on the shelf", "level 0.20", "check-in 2/5, now 4/5"] in page.more().skills, "first and latest: %s" % [page.more().skills])
+	expect(not page.more().check_in.asked, "none asked for yet")
+	await staff("check_in")
 	expect(_check_ins().asked(), "staff asked for a check-in")
-	expect((App.module(&"Facilitator").get("_progress") as Label3D).text.contains("Check-in requested"), "and the page says so")
+	expect(page.more().check_in.asked, "and the page says so")
 
 
 func test_tidy_can_use_shapes_never_trained_on() -> void:
