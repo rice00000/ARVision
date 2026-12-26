@@ -4,15 +4,16 @@ extends "res://trials/prop_match_trial.gd"
 const Visuals := preload("res://trials/desk/desk_visuals.gd")
 const StudyEnding := preload("res://trials/desk/study_ending.gd")
 const TOP := 0.008
+## Where each kind of thing goes (Props.KINDS).
 const SPOTS := {
-	"mug": Vector3(0.245, TOP, -0.17),
+	"car": Vector3(0.245, TOP, -0.17),
 	"notebook": Vector3(0.065, TOP, -0.315),
 	"pencil": Vector3(0.155, TOP, -0.30),
 	"headphones": Vector3(0.07, TOP, -0.12),
 	"plant": Vector3(0.26, TOP, -0.375),
 }
 const HOMES := {
-	"mug": Vector3(-0.11, TOP, -0.10),
+	"car": Vector3(-0.11, TOP, -0.10),
 	"notebook": Vector3(-0.265, TOP, -0.30),
 	"pencil": Vector3(-0.07, TOP, -0.20),
 	"headphones": Vector3(-0.25, TOP, -0.12),
@@ -38,10 +39,10 @@ func _setup(round_condition: TrialCondition) -> void:
 
 	# Mirror the packed tray between rounds; the narrow pieces never hide beneath a bigger prop.
 	# Fewer props are easier; the notebook and pencil always come, for the ending.
-	var extras := ["mug", "headphones", "plant"]
+	var extras := ["car", "headphones", "plant"]
 	extras.shuffle()
 	var count := roundi(round_condition.value(&"props"))
-	var order: Array = ["notebook", "pencil"] + extras.slice(0, count - 2)
+	var order: Array = ["notebook", "pencil"] + extras.slice(0, count - 2).map(Props.one_of)
 	order.shuffle()
 	var mirror := randf() < 0.5
 	_pictures_mirrored = randf() < 0.5   # apart from the tray, so a thing's place cannot be learned by heart
@@ -49,7 +50,7 @@ func _setup(round_condition: TrialCondition) -> void:
 	round_condition.set_value(&"tray_order", ",".join(order))
 	round_condition.set_value(&"tray_mirrored", mirror)
 	for key: String in order:
-		var home: Vector3 = HOMES[key] + Vector3.UP * Props.size_of(key).y * 0.5
+		var home: Vector3 = HOMES[Props.kind_of(key)] + Vector3.UP * Props.size_of(key).y * 0.5
 		if mirror:
 			home.x = -0.39 - home.x
 		# Small turns make the tray look casually scattered; matching never checks precision of rotation.
@@ -68,7 +69,7 @@ func _setup(round_condition: TrialCondition) -> void:
 
 ## Where the outline of [param key] lies this round.
 func _picture(key: String) -> Vector3:
-	var at: Vector3 = SPOTS[key]
+	var at: Vector3 = SPOTS[Props.kind_of(key)]
 	return Vector3(2.0 * PAPER_X - at.x, at.y, at.z) if _pictures_mirrored else at
 
 
@@ -76,8 +77,8 @@ func _picture(key: String) -> Vector3:
 func _slot_at(point: Vector3) -> String:
 	var closest := ""
 	var distance := INF
-	for key: String in SPOTS:
-		if not _guides.has(key) or not _guides[key].visible:
+	for key: String in _guides:
+		if not _guides[key].visible:
 			continue
 		var delta: Vector3 = point - _picture(key)
 		var size := Props.size_of(key)

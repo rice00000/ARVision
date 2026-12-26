@@ -3,7 +3,7 @@ starts with one object, and right rounds bring more (up to all five)."""
 
 from support import Child, ConstraintError, SimCase
 
-KEYS = {"mug", "notebook", "pencil", "headphones", "plant"}
+KEYS = {"mug", "car", "glasses", "headphones", "scissors", "banana", "plant", "kettle", "cap", "pencil", "spoon", "notebook"}
 ROUNDS = 3
 
 

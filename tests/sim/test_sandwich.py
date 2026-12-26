@@ -12,7 +12,8 @@ class Sandwich(SimCase):
                 child = Child(sim, body=body, seed=8)
                 started = sim.run_until("trial_started")
                 layout = sim.observe()["stimuli"]["layout"]
-                self.assertEqual(set(layout["recipe"][:-1]), {"lettuce", "tomato", "cheese"})
+                fillings = set(layout["recipe"][:-1])
+                self.assertTrue(len(fillings) == 3 and fillings <= {"lettuce", "tomato", "cheese", "cucumber", "pepper"}, fillings)
                 self.assertEqual(layout["recipe"][-1], "bread")
                 self.assertEqual({thing["key"] for thing in layout["things"]}, set(layout["recipe"]))
                 for point in [t["centre"] for t in layout["things"]] + [layout["plate"]]:

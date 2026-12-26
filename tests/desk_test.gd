@@ -100,12 +100,22 @@ func test_the_first_step_shows_a_hand_carrying_until_one_thing_is_home() -> void
 	expect(trial.get("_placed").has(thing) and not demo.visible, "and does not come back after the first one")
 
 
+func test_things_that_take_each_others_place_fit_in_it() -> void:
+	const Props := preload("res://trials/study_props.gd")
+	for kind: String in Props.KINDS:
+		for key: String in Props.KINDS[kind]:
+			var room := Props.size_of(kind) + Vector3(0.022, 0.01, 0.008)
+			var size := Props.size_of(key)
+			expect(size.x <= room.x and size.y <= room.y and size.z <= room.z, "%s fits where the %s goes" % [key, kind])
+			expect_eq(Props.kind_of(key), kind, "%s has one place" % key)
+
+
 func test_wrong_drop_returns_and_right_drop_snaps_and_hides_only_its_outline() -> void:
 	var trial := await _start()
 	var picked := record(Events.picked)
 	var thing: Target = trial.get("_things")[0]
 	var key: String = trial.get("_keys")[thing]
-	var other := "pencil" if key != "pencil" else "mug"
+	var other := "pencil" if key != "pencil" else "notebook"
 	var home := thing.global_transform
 	await _take(thing)
 	await _drop(_cell(trial, other))

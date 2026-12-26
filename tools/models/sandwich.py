@@ -18,7 +18,8 @@ from clay import blob, fit, join, linear, material, modify, paint, rounded, soli
 
 OUT = Path(__file__).resolve().parents[2] / "trials" / "sandwich" / "assets"
 SIZES = {"bread": (0.117, 0.026, 0.136), "lettuce": (0.140, 0.019, 0.139), "tomato": (0.108, 0.019, 0.108),
-         "cheese": (0.121, 0.013, 0.121), "plate": (0.24, 0.024, 0.24)}
+         "cheese": (0.121, 0.013, 0.121), "cucumber": (0.126, 0.015, 0.121), "pepper": (0.122, 0.016, 0.116),
+         "plate": (0.24, 0.024, 0.24)}
 
 
 def slab(outline, low, high, colour, bevel):
@@ -105,6 +106,47 @@ def cheese():
     for face in slice_.data.polygons:
         face.use_smooth = False
     return [slice_]
+
+
+def cucumber():
+    """Three slices that lean on each other: a dark skin, pale flesh, seeds."""
+    parts = []
+    for i in range(3):
+        a = math.pi * (0.5 + 2 * i / 3)
+        at = Matrix.Translation((0.031 * math.cos(a), 0.031 * math.sin(a), 0.0012)) @ Matrix.Rotation(a, 4, "Z") @ Matrix.Rotation(0.055, 4, "X") @ Matrix.Rotation(0.03, 4, "Y")
+        skin = turned(rounded([(0, 0), (0.032, 0), (0.0335, 0.005), (0.032, 0.01), (0, 0.01)], 0.002), "2c7a35", sides=40)
+        flesh = turned([(0.0305, 0.0099), (0.0298, 0.0104), (0.016, 0.0104), (0, 0.0104)], "dcefae", sides=40)
+        heart = turned([(0.0165, 0.0104), (0.0155, 0.0107), (0, 0.0107)], "c3e08a", sides=28)
+        seeds = [blob((0.0112 * math.cos(b), 0.0112 * math.sin(b), 0.0107), (0.0026 if k % 2 else 0.0022, 0.0013, 0.0005), "f6f6d8", 8, 4) for k, b in enumerate(2 * math.pi * n / 9 for n in range(9))]
+        for part in [skin, flesh, heart, *seeds]:
+            part.data.transform(at)
+            parts.append(part)
+    return parts
+
+
+def pepper():
+    """A ring cut from a sweet pepper: three round lobes, hollow, with its ribs."""
+    def lobes(r, a):
+        return r * (1 + 0.13 * math.cos(3 * a) - 0.03 * math.cos(6 * a))
+    parts = []
+    for r, wall, low, high, colour in ((0.053, 0.0095, 0, 0.0155, "f07a14"), (0.0505, 0.0062, 0.001, 0.016, "ffa63c")):
+        shape = bmesh.new()
+        section = rounded([(0, low), (0.0001, low), (wall, low), (wall, high), (0, high), (0, low + 0.001)], 0.0022, 3)[1:]
+        rows = [[shape.verts.new((lobes(r - inset, a) * math.cos(a), lobes(r - inset, a) * math.sin(a), z)) for inset, z in section]
+                for a in (2 * math.pi * i / 72 for i in range(72))]
+        for i in range(72):
+            for k in range(len(section)):
+                n = (k + 1) % len(section)
+                shape.faces.new((rows[i][k], rows[(i + 1) % 72][k], rows[(i + 1) % 72][n], rows[i][n]))
+        wall_ = solid("wall", shape)
+        paint(wall_, linear(colour))
+        parts.append(wall_)
+    for i in range(3):
+        a = math.pi / 3 + 2 * math.pi * i / 3
+        out = Vector((math.cos(a), math.sin(a), 0))
+        parts.append(blob(out * 0.034 + Vector((0, 0, 0.007)), (0.0095, 0.0045, 0.006), "ffc774", 14, 8))
+        parts[-1].data.transform(Matrix.Translation(out * 0.034) @ Matrix.Rotation(a, 4, "Z") @ Matrix.Translation(-out * 0.034))
+    return parts
 
 
 def plate():

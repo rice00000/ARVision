@@ -5,12 +5,16 @@ const MODELS := {
 	"lettuce": preload("res://trials/sandwich/assets/lettuce.glb"),
 	"tomato": preload("res://trials/sandwich/assets/tomato.glb"),
 	"cheese": preload("res://trials/sandwich/assets/cheese.glb"),
+	"cucumber": preload("res://trials/sandwich/assets/cucumber.glb"),
+	"pepper": preload("res://trials/sandwich/assets/pepper.glb"),
 }
 const SIZES := {
 	"bread": Vector3(0.117, 0.026, 0.136),
 	"lettuce": Vector3(0.140, 0.019, 0.139),
 	"tomato": Vector3(0.108, 0.019, 0.108),
 	"cheese": Vector3(0.121, 0.013, 0.121),
+	"cucumber": Vector3(0.126, 0.015, 0.121),
+	"pepper": Vector3(0.122, 0.016, 0.116),
 }
 const PLATE := preload("res://trials/sandwich/assets/plate.glb")
 const DEEP := Color("#193c3e")

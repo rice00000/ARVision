@@ -46,7 +46,7 @@ func _setup(round_condition: TrialCondition) -> void:
 	_counter.name = "Counter"
 	add_child(_counter)
 	_counter.global_transform = seat.translated_local(Vector3(0, -below, -setback)).scaled_local(Vector3.ONE * reach_scale)
-	_recipe = ["lettuce", "tomato", "cheese"]
+	_recipe = ["lettuce", "tomato", "cheese", "cucumber", "pepper"]
 	_recipe.shuffle() # fewer fillings are easier
 	_recipe = _recipe.slice(0, roundi(round_condition.value(&"fillings")))
 	_recipe.append("bread")

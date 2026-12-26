@@ -7,7 +7,7 @@ The child looks after a pet by playing. What the pet needs is the practice, so t
 - **Choosing:** on the first visit three pets rise from the cauldron. One pinch, no price.
 - **Asking:** the pet turns to the bubble straight ahead and calls; Onion says what it needs (`TaskLevel.wish`). The child may play another game. The first three games need no bubble: they come up on the table after the wish.
 - **Present:** after a finished game, whatever the score, the pet is happy, Onion says why (`TaskLevel.thanks`) and there are two presents to choose from. The last four stand around the pet. One not chosen before the child had to go is offered at the start of the next visit. Leaving early brings none and nobody mentions it.
-- **Looks:** round, one main colour each, big dark eyes, on a plain dark mat so it stands out on any table. It breathes, blinks and looks up at the child. The one a hand aims at in its bubble lifts a paw.
+- **Looks:** round, one main colour each, big dark eyes, on a quiet sage cushion with a cream edge so it stands out on any table. It breathes, blinks and looks up at the child. The one a hand aims at in its bubble lifts a paw.
 - **Hands:** an open palm calls the pet onto it. A fingertip strokes it.
 - **During a game the pet and its presents are gone,** so what the child sees in a measured round never depends on them.
 - **No** money, levels, hunger or guilt: nothing gets worse while the child is away.

@@ -29,7 +29,7 @@ func _ready() -> void:
 	(entry.get("_gear_spin") as GearSpin).running = false
 	await get_tree().create_timer(0.5).timeout
 	await _save("0_gear_waiting")
-	var rim: Vector3 = (entry.get("_box") as Node3D).global_position + Vector3.UP * (entry.get("_rim") as float)
+	var rim: Vector3 = (entry.get("_box") as Node3D).global_position + Vector3.UP * EntryLayout.CAULDRON_RIM
 	# The hand frozen at exact moments of each gesture (its loop time), seen from the seat and from the side.
 	demo.tap(rim)
 	await _phases(demo, "tap", rim, [0.0, 0.9, 1.05, 1.6])

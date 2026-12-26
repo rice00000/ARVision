@@ -9,19 +9,24 @@ const FRONT := DEPTH * 0.5
 const BACK := -DEPTH * 0.5 + BOARD
 const MOUTH := 0.028
 const FLOORS := [0.041, 0.226, 0.428]
-const ROWS := [["headphones", "pencil", "mug"], ["notebook", "plant"]]
+## The kinds of things (Props.KINDS) the cubbies are built for.
+const ROWS := [["headphones", "pencil", "car"], ["notebook", "plant"]]
 const SCALES := {"plant": 0.88, "pencil": 1.12}
 const ROTATIONS := {
 	"headphones": Vector3(1.20, 0, 0),
 	"notebook": Vector3(1.24, 0, 0),
 	"pencil": Vector3(0, PI * 0.5, 0),
+	"spoon": Vector3(0, PI * 0.5, 0),
+	"scissors": Vector3(1.24, 0, 0),
+	"banana": Vector3(1.20, 0, 0),
+	"glasses": Vector3(1.20, 0, 0),
 }
-const REST_DEPTH := {"headphones": 0.029, "notebook": -0.026, "pencil": 0.038}
+const REST_DEPTH := {"headphones": 0.029, "notebook": -0.026, "pencil": 0.038, "spoon": 0.038}
 const TRAY_TOP := 0.019
 const TRAY_EDGE := 0.263
 const TRAY_SPOTS := {
 	"notebook": Vector3(-0.203, TRAY_TOP, 0.165),
-	"mug": Vector3(-0.082, TRAY_TOP, 0.155),
+	"car": Vector3(-0.082, TRAY_TOP, 0.155),
 	"headphones": Vector3(0.054, TRAY_TOP, 0.150),
 	"plant": Vector3(0.193, TRAY_TOP, 0.158),
 	"pencil": Vector3(0, TRAY_TOP, 0.231),
@@ -50,15 +55,16 @@ func _setup(round_condition: TrialCondition) -> void:
 	if count < 3: # the thin pencil is the hardest to see
 		_chosen.erase("pencil")
 	_chosen.shuffle()
-	_chosen = _chosen.slice(0, count)
+	_chosen = _chosen.slice(0, count).map(Props.one_of)
 	round_condition.set_value(&"chosen", ",".join(_chosen))
 	_build_shelf(mirror_shelf, (drop - below) / scale_to_reach)
 	for key: String in _chosen:
-		var factor: float = SCALES.get(key, 1.0)
-		var home: Vector3 = TRAY_SPOTS[key] + Vector3.UP * Props.size_of(key).y * factor * 0.5
+		var kind := Props.kind_of(key)
+		var factor: float = SCALES.get(kind, 1.0)
+		var home: Vector3 = TRAY_SPOTS[kind] + Vector3.UP * Props.size_of(key).y * factor * 0.5
 		if mirror_tray:
 			home.x = -home.x
-		var turn := PI * 0.5 if key == "pencil" else 0.0
+		var turn := PI * 0.5 if kind == "pencil" else 0.0
 		_add_thing(key, Transform3D(Basis(Vector3.UP, turn), home), factor)
 	instruct("Put each thing on the same shape. Pinch it, move it, open your fingers.")
 
@@ -102,15 +108,17 @@ func _build_shelf(mirrored: bool, foot_height: float) -> void:
 			if column > 0:
 				Props.box(_board, Vector3(BOARD, clear_height, DEPTH - BOARD),
 					Vector3(left, floor_y + clear_height * 0.5, BOARD * 0.5), wood)
-			var key: String = keys[column]
+			var here := _chosen.filter(func(key: String) -> bool: return Props.kind_of(key) == keys[column])
+			if here.is_empty():
+				continue
+			var key: String = here[0]
 			_cubbies[key] = AABB(Vector3(left + BOARD * 0.5, floor_y - 0.005, BACK),
 				Vector3(pitch - BOARD, clear_height + 0.005, FRONT - BACK + MOUTH))
-			if key in _chosen:
-				_add_glass_model(key, left + pitch * 0.5, floor_y, glass)
+			_add_glass_model(key, left + pitch * 0.5, floor_y, glass)
 
 
 func _add_glass_model(key: String, x: float, floor_y: float, glass: ShaderMaterial) -> void:
-	var factor: float = SCALES.get(key, 1.0)
+	var factor: float = SCALES.get(Props.kind_of(key), 1.0)
 	var size := Props.size_of(key) * factor
 	var turn := Basis.from_euler(ROTATIONS.get(key, Vector3.ZERO))
 	var bounds := Transform3D(turn, Vector3.ZERO) * AABB(-size * 0.5, size)
@@ -130,7 +138,7 @@ func _add_glass_model(key: String, x: float, floor_y: float, glass: ShaderMateri
 
 func _slot_at(point: Vector3) -> String:
 	for key: String in _cubbies:
-		if _guides.has(key) and _guides[key].visible and _cubbies[key].has_point(point):
+		if _guides[key].visible and _cubbies[key].has_point(point):
 			return key
 	return ""
 

@@ -9,6 +9,12 @@ const OUTLINES := {
 	"pencil": preload("res://trials/desk/assets/pencil_outline.png"),
 	"headphones": preload("res://trials/desk/assets/headphones_outline.png"),
 	"plant": preload("res://trials/desk/assets/plant_outline.png"),
+	"car": preload("res://trials/desk/assets/car_outline.png"),
+	"glasses": preload("res://trials/desk/assets/glasses_outline.png"),
+	"scissors": preload("res://trials/desk/assets/scissors_outline.png"),
+	"banana": preload("res://trials/desk/assets/banana_outline.png"),
+	"kettle": preload("res://trials/desk/assets/kettle_outline.png"),
+	"cap": preload("res://trials/desk/assets/cap_outline.png"),
 }
 
 

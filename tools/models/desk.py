@@ -1,4 +1,4 @@
-"""Builds the study desk's five things in Blender (clay.py), and the outlines a child matches them to:
+"""Builds the study desk's and the bookshelf's things in Blender (clay.py), and the outlines a child matches them to:
 
     blender --background --factory-startup --python-exit-code 1 --python tools/models/desk.py -- [--only mug]
 
@@ -17,13 +17,16 @@ from mathutils import Matrix, Vector
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
-from clay import box, fit, join, linear, paint, rounded, solid, tube, turned
+from clay import blob, box, fit, join, linear, modify, paint, ring, rounded, solid, tube, turned
 
 OUT = Path(__file__).resolve().parents[2] / "trials" / "desk" / "assets"
 SIZES = {"mug": (0.105, 0.083519, 0.087112), "notebook": (0.105305, 0.012506, 0.17), "pencil": (0.008176, 0.009374, 0.145),
-         "headphones": (0.135, 0.047157, 0.12314), "plant": (0.135608, 0.112251, 0.14)}
+         "headphones": (0.135, 0.047157, 0.12314), "plant": (0.135608, 0.112251, 0.14),
+         "car": (0.105, 0.046, 0.058), "glasses": (0.12, 0.013, 0.05), "scissors": (0.076, 0.012, 0.125), "banana": (0.135, 0.032, 0.072),
+         "kettle": (0.135, 0.108, 0.094), "cap": (0.112, 0.064, 0.14), "spoon": (0.03, 0.013, 0.145)}
 CLAY, CREAM, COCOA, RED, YELLOW = "dc7a4e", "f6efe0", "6b3a22", "d8402f", "ffc21f"
 GREEN, PINK, WOOD, INK, ORANGE = "2f9e4f", "ee8a8a", "e6bd86", "26282c", "ef7a35"
+BLUE, STEEL, SKY = "2f6fd0", "c3ccd3", "a9d8f2"
 EDGE, INK_LINE = 0.016, (48, 63, 75)
 
 
@@ -90,6 +93,122 @@ def plant():
         leaves.append(tube([out * 0.03 * t ** 1.6 + Vector((0, 0, 0.045 + 0.067 * t)) for t in (k / 8 for k in range(9))],
                            lambda t: 0.0004 + 0.009 * math.sin(math.pi * min(1.0, 0.16 + 0.84 * t)) ** 0.75, "8fd05e", 8, 0.2))
     return {"plant": [pot, earth, *leaves]}
+
+
+def moved(thing, matrix):
+    thing.data.transform(matrix)
+    return thing
+
+
+def car():
+    parts = [box((0.104, 0.05, 0.02), (0, 0, 0.0195), RED, 0.008), box((0.056, 0.044, 0.02), (-0.004, 0, 0.036), RED, 0.009),
+             box((0.05, 0.0455, 0.011), (-0.004, 0, 0.036), INK, 0.003), box((0.0585, 0.036, 0.011), (-0.004, 0, 0.036), INK, 0.003),
+             box((0.006, 0.0465, 0.015), (-0.004, 0, 0.036), RED, 0.001), box((0.1055, 0.04, 0.005), (0, 0, 0.0135), STEEL, 0.002)]
+    for x in (-0.031, 0.031):
+        for side in (-1, 1):
+            turn = Matrix.Translation((x, side * 0.0215, 0.0115)) @ Matrix.Rotation(-side * math.pi / 2, 4, "X")
+            parts.append(moved(turned(rounded([(0, 0), (0.0115, 0), (0.0115, 0.0075), (0, 0.0075)], 0.002), INK, sides=24), turn))
+            parts.append(moved(turned(rounded([(0, 0.007), (0.006, 0.007), (0.006, 0.0085), (0, 0.0085)], 0.0008), STEEL, sides=20), turn))
+    for y in (-0.016, 0.016):
+        parts += [blob((0.051, y, 0.0215), (0.0025, 0.005, 0.0045), CREAM, 12, 8), blob((-0.051, y, 0.0215), (0.0022, 0.005, 0.0035), YELLOW, 12, 8)]
+    return {"car": parts}
+
+
+def glasses():
+    parts = []
+    for side in (-1, 1):
+        at = Matrix.Translation((side * 0.0315, 0, 0.009)) @ Matrix.Diagonal((1.08, 0.94, 1, 1))
+        parts.append(moved(ring(0.0225, 0.0032, (0, 0, 0), BLUE), at))
+        parts.append(moved(turned(rounded([(0, -0.0008), (0.0222, -0.0008), (0.0222, 0.0008), (0, 0.0012)], 0.0004), SKY, sides=32), at))
+        parts.append(tube([(side * 0.055, 0.008, 0.009), (side * 0.0605, 0.0115, 0.007), (side * 0.052, 0.0125, 0.0035), (0, 0.0125 - side * 0.004, 0.003),
+                           (-side * 0.034, 0.008 - side * 0.004, 0.003), (-side * 0.043, 0.001 - side * 0.004, 0.003)], 0.0023, BLUE, 8))
+    return {"glasses": [*parts, tube([(-0.0085, 0.004, 0.0095), (-0.004, 0.0075, 0.0105), (0.004, 0.0075, 0.0105), (0.0085, 0.004, 0.0095)], 0.0026, BLUE)]}
+
+
+def scissors():
+    parts = []
+    for side in (-1, 1):
+        turn = Matrix.Translation((0, 0.008, 0.0062 + side * 0.0011)) @ Matrix.Rotation(side * 0.13, 4, "Z")
+        shape = bmesh.new()   # its edge along the middle, its back curving to the point
+        outline = [(-0.0035 * side, 0), (-0.0035 * side, 0.07), (-0.001 * side, 0.074), (0.0045 * side, 0.045), (0.0068 * side, 0.01), (0.006 * side, -0.004)]
+        face = shape.faces.new([shape.verts.new((x, -y, -0.001)) for x, y in outline])
+        top = bmesh.ops.extrude_face_region(shape, geom=[face])["geom"]
+        bmesh.ops.translate(shape, vec=(0, 0, 0.002), verts=[v for v in top if isinstance(v, bmesh.types.BMVert)])
+        blade = solid("blade", shape)
+        paint(blade, linear(STEEL))
+        for polygon in blade.data.polygons:
+            polygon.use_smooth = False
+        parts.append(moved(blade, turn))
+        parts.append(moved(tube([(0, 0.0, 0), (-side * 0.003, 0.012, 0), (-side * 0.008, 0.02, 0)], 0.0045, ORANGE, 10, 0.8), turn))
+        parts.append(moved(ring(0.0135, 0.0042, (0, 0, 0), ORANGE), turn @ Matrix.Translation((-side * 0.0165, 0.034, 0)) @ Matrix.Rotation(side * 0.35, 4, "Z") @ Matrix.Diagonal((0.92, 1.25, 1, 1))))
+    parts.append(turned(rounded([(0, 0.001), (0.0042, 0.001), (0.0042, 0.0115), (0, 0.0115)], 0.0012), INK, at=(0, 0.004, 0), sides=20))
+    return {"scissors": parts}
+
+
+def banana():
+    arc = [(0.062 * math.sin(a), 0.055 * math.cos(a), 0.016) for a in (math.radians(-78 + 156 * i / 24) for i in range(25))]
+    peel = tube(arc, lambda t: 0.004 + 0.0125 * math.sin(math.pi * min(1, max(0, 0.06 + 0.88 * t))) ** 0.6, YELLOW, 10)
+    layer = peel.data.color_attributes["Color"]
+    brown, green = Vector(linear("5a3a1c")), Vector(linear("b7b93a"))
+    for vertex, colour in zip(peel.data.vertices, layer.data):
+        along = math.degrees(math.atan2(vertex.co.x / 0.062, vertex.co.y / 0.055))
+        end = max(0.0, (abs(along) - 62) / 14)
+        colour.color = Vector(colour.color).lerp(green, min(1, end)) if end < 1 else brown
+    return {"banana": [peel, tube([arc[-1], (arc[-1][0] + 0.002, arc[-1][1] - 0.009, 0.0165)], 0.0042, "8a7a2e", 8)]}
+
+
+def kettle():
+    body = turned(rounded([(0, 0), (0.037, 0), (0.044, 0.012), (0.043, 0.034), (0.03, 0.056), (0.019, 0.06), (0, 0.06)], 0.009, 5), BLUE, sides=48)
+    base = turned(rounded([(0, 0), (0.0385, 0), (0.0405, 0.005), (0, 0.005)], 0.001), STEEL, sides=48)
+    lid = turned(rounded([(0.021, 0.0585), (0.022, 0.061), (0.014, 0.067), (0, 0.068)], 0.002), CREAM, sides=40)
+    knob = blob((0, 0, 0.0725), (0.006, 0.006, 0.006), INK, 16, 10)
+    spout = tube([(0.034, 0, 0.018), (0.052, 0, 0.026), (0.06, 0, 0.041), (0.071, 0, 0.055)], lambda t: 0.0115 - 0.005 * t, BLUE, 14)
+    mouth = tube([(0.069, 0, 0.0525), (0.0725, 0, 0.0568)], 0.0074, CREAM, 14)
+    arch = [(0.036 * math.cos(a) - 0.001, 0, 0.044 + 0.058 * math.sin(a)) for a in (math.radians(10 + 160 * i / 20) for i in range(21))]
+    return {"kettle": [body, base, lid, knob, spout, mouth, tube(arch, 0.0032, STEEL, 10), tube(arch[6:15], 0.0055, INK, 12)]}
+
+
+def cap():
+    crown = turned(curve_of_a_crown(), GREEN, at=(0, 0.018, 0), sides=48)
+    parts = [moved(crown, Matrix.Diagonal((1, 1.06, 1, 1)))]
+    for i in range(3):   # the seams between its six panels
+        a = math.pi * i / 3 + math.pi / 6
+        seam = [(r * math.cos(a), (0.018 + r * math.sin(a)) * 1.06, z + 0.0003) for r, z in curve_of_a_crown()[2:-1]]
+        back = [(-r * math.cos(a), (0.018 - r * math.sin(a)) * 1.06, z + 0.0003) for r, z in curve_of_a_crown()[2:-1]]
+        parts.append(tube(seam + back[::-1], 0.0008, "237a3c", 5))
+    shape = bmesh.new()
+    rows = []
+    for k in range(7):   # the brim: narrower than the crown, so its outline is a cap's; its sides bent down
+        t = k / 6
+        rows.append([])
+        for i in range(25):
+            u = i / 12 - 1
+            x, front = 0.044 * u, 0.019 - 0.0565
+            inner = Vector((x, 0.024 - 0.0565 * math.sqrt(1 - (x / 0.0535) ** 2), 0.004))
+            outer = Vector((x * (1 + 0.06 * abs(u)), front + 0.004 - 0.047 * (1 - abs(u) ** 3) ** 0.5, 0.004))
+            at = inner.lerp(outer, t)
+            at.z += 0.007 * (1 - (at.x / 0.0535) ** 2) * t ** 0.7
+            rows[-1].append(shape.verts.new(at))
+    for one, two in zip(rows, rows[1:]):
+        for i in range(24):
+            shape.faces.new((one[i], one[i + 1], two[i + 1], two[i]))
+    brim = solid("brim", shape)
+    modify(brim, "SOLIDIFY", thickness=0.0024, offset=0)
+    paint(brim, linear("1f6f38"))
+    return {"cap": [*parts, brim, blob((0, 0.019, 0.0615), (0.0045, 0.0045, 0.0026), CREAM, 14, 8)]}
+
+
+def curve_of_a_crown():
+    """Half its cut, from the open edge up to the button."""
+    return [(0.051, 0.0012), (0.054, 0.0012)] + [(0.054 * math.cos(a) ** 0.62, 0.0015 + 0.0595 * math.sin(a)) for a in (math.pi / 2 * i / 13 for i in range(1, 13))] + [(0, 0.061)]
+
+
+def spoon():
+    bowl = turned([(0, 0.0005), (0.006, 0.0008), (0.0115, 0.003), (0.0148, 0.0072), (0.015, 0.0082), (0.0142, 0.0082), (0.0108, 0.0044), (0.006, 0.0025), (0, 0.0021)], STEEL, sides=36)
+    moved(bowl, Matrix.Translation((0, -0.05, 0)) @ Matrix.Diagonal((1, 1.48, 1, 1)))
+    stem = tube([(0, -0.029, 0.0078), (0, -0.018, 0.0095), (0, 0.0, 0.0085), (0, 0.035, 0.006), (0, 0.06, 0.0062), (0, 0.0715, 0.0072)],
+                lambda t: 0.0032 + 0.0036 * max(0.0, t - 0.45) if t < 0.99 else 0.003, STEEL, 12, 0.5)
+    return {"spoon": [bowl, stem]}
 
 
 def slab(size, at, corner, steps, colour):

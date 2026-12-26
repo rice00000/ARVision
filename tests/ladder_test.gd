@@ -326,7 +326,7 @@ func test_the_desk_and_the_bookshelf_show_where_a_thing_goes() -> void:
 		expect(guides.values().all(func(other: Node3D) -> bool: return other == guide or other.scale.is_equal_approx(Vector3.ONE)), "only its own place")
 		var light: MeshInstance3D = trial.get("_light")
 		var off := (guide.position - light.position).abs()
-		var half := (light.mesh as BoxMesh).size * 0.5
+		var half := light.get_aabb().size * 0.5
 		expect(off[off.max_axis_index()] < 0.1 and int(off.x < half.x) + int(off.y < half.y) + int(off.z < half.z) >= 2,
 			"%s: a light behind that place: %s" % [def.title, off])
 		await shutdown()

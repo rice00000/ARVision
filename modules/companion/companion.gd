@@ -8,11 +8,11 @@ const PETS: Array[StringName] = [&"pet_cat", &"pet_dog", &"pet_panda"]
 ## The presents, in the order they are offered, two at a time: the easiest to recognise first.
 const PRESENTS: Array[StringName] = [&"toy_ball", &"bowl", &"bed", &"plant", &"lamp", &"toy_block", &"toy_drum",
 	&"toy_ring", &"toy_chest"]
-## Under the pet and its presents: dark and plain, so they stand out on any table.
+## Under the pet and its presents: a quiet mid tone with a pale edge, so they stand out on any table.
 const MAT := preload("res://content/pets/mat.glb")
 const MAT_AT := Vector3(0.0, 0.0, -0.07)
 ## Just above the mat, where shadows fall.
-const ON_MAT := 0.004
+const ON_MAT := 0.0055
 ## Where the last presents stand round the pet (its front is +Z), metres: two at its sides, two behind.
 const SPOTS: Array[Vector3] = [Vector3(-0.125, 0.0, -0.05), Vector3(0.125, 0.0, -0.05), Vector3(-0.085, 0.0, -0.16),
 	Vector3(0.085, 0.0, -0.16)]

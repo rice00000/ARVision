@@ -16,6 +16,7 @@ var radius: float
 var glow := 0.0
 var in_game := false
 var _pot: Node3D
+var _brew: Node3D
 var _table_pose: Transform3D
 var _table: Surface
 var _activity: Node3D
@@ -48,6 +49,8 @@ func update_glow(want: float, delta: float) -> void:
 	glow = move_toward(glow, want, delta * (3.0 if want > glow else 1.5))
 	_glow_light.albedo_color.a = glow * 0.35
 	_glow_quad.visible = is_lit()
+	if _brew != null and not in_game:   # still during a game: nothing else may move there
+		_brew.rotate_y(delta * Entry.BREW_TURNS)
 
 
 func begin_game(activity: Node3D, reach: float) -> void:
@@ -215,6 +218,7 @@ func _place(pose: Transform3D) -> void:
 
 func build(pot: Node3D, mouth: Vector3, eye: Vector3) -> void:
 	_pot = pot
+	_brew = pot.get_node(^"Cauldron/Brew") if pot != null else null
 	global_transform = pot.global_transform if pot != null else Transform3D(Basis.IDENTITY, mouth)
 	_table_pose = global_transform
 	_mouth_local = to_local(mouth)

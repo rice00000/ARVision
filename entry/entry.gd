@@ -22,13 +22,16 @@ const PEEK_LIFT := 0.06
 ## Tests enable direct cauldron taps with synthetic fingertips on desktop.
 @export var touch_cauldron_in_sim := false
 
-## The cauldron (CC0) and how wide it should be on the table, metres.
+## The cauldron and the room it takes on the table, metres.
 const Tidy := preload("res://trials/tidy/tidy_trial.gd")
 const GEAR := preload("res://entry/assets/gear.glb")
 const SOCKET := preload("res://entry/assets/socket.glb")
 const COG := preload("res://entry/assets/cog.glb")
-const CAULDRON := preload("res://entry/assets/cauldron-cream-sage.glb")
+const CAULDRON := preload("res://entry/assets/cauldron.glb")
 const CAULDRON_WIDTH := EntryLayout.CAULDRON_WIDTH
+## How fast its brew turns, radians a second.
+const BREW_TURNS := 0.12
+const MOUTH_RADIUS := 0.041   # the opening, metres (tools/models/cauldron.py)
 
 ## DEMO: the child stays seated. Everything to reach or look at closely sits inside
 ## this circle around the head (seen from above). TO TEST: comfortable reach and view.
@@ -70,9 +73,8 @@ var simulate_child := false
 const SETUP_STEPS := 4
 
 var _box := Node3D.new()            # the cauldron on the table
-var _rim := 0.15                    # height of the rim above the table, metres (measured)
 var _mouth := Vector3.ZERO          # centre of the opening (the brew's surface), world
-var _mouth_radius := 0.05           # radius of the opening, metres (measured)
+var _brew: Node3D                   # its surface
 var _orb := Onion.new()             # Onion (the guide); moves around
 var _handed_over := false           # the workshop has Onion and the cauldron now
 var _clock := 0.0
@@ -230,7 +232,6 @@ func _plan_and_build() -> void:
 	Tidy.shelf_frame = _layout.bench
 	Tidy.shelf_below = _layout.bench_below
 	_build_cauldron(_layout.cauldron)
-	_layout.set_rim_height(_rim)
 	_build_mechanism()
 	_build_gear()
 	_build_onion()
@@ -499,7 +500,7 @@ func _reveal() -> void:
 	# clear of Wei's bench in every phase) and answers the light with a warm puff when the band reaches it
 	# (CauldronPuff, from _ripple). Onion watches it, says its line as the puff fades, and then the shelf
 	# rises into the hub's ring (WorkshopController).
-	_attend(_box.global_position + Vector3.UP * (_rim + 0.1))
+	_attend(_box.global_position + Vector3.UP * (EntryLayout.CAULDRON_RIM + 0.1))
 	_puff = null
 	_puffed = false
 	_band_done = false
@@ -517,7 +518,7 @@ func _reveal() -> void:
 	# Story chat, Nov 18: Onion jumps in surprise, then leans closer, delighted.
 	_orb.actions.hop(_runner)
 	await _wait(0.35)
-	_attend(_box.global_position + Vector3.UP * (_rim + 0.1))
+	_attend(_box.global_position + Vector3.UP * (EntryLayout.CAULDRON_RIM + 0.1))
 	_orb.actions.lean_to(_runner, 0.2, 0.5)
 	await say(REVEAL_LINE)   # SCRIPT.md, approved Nov 17 (subtitle only until the voice is baked)
 	_orb.actions.lean_to(_runner, 0.0, 0.5)
@@ -1417,52 +1418,14 @@ func _build_cauldron(spot: Vector3) -> void:
 	_box.rotation.y = atan2(to_child.x, to_child.z)
 	var cauldron: Node3D = CAULDRON.instantiate()
 	_box.add_child(cauldron)
+	cauldron.name = "Cauldron"
 	ContactShadow.under(_box, CAULDRON_WIDTH)
-	_stand_upright(cauldron)
-	# Scale it to CAULDRON_WIDTH and stand it on the table, whatever the model's own units.
-	var bounds := _bounds(cauldron)
-	cauldron.scale *= CAULDRON_WIDTH / maxf(bounds.size.x, bounds.size.z)
-	bounds = _bounds(cauldron)
-	cauldron.global_position += Vector3(spot.x - bounds.get_center().x, spot.y - bounds.position.y, spot.z - bounds.get_center().z)
-	_rim = _bounds(cauldron).size.y
-	var brew := _brew(cauldron)
-	_mouth = spot + Vector3.UP * _rim if brew.size == Vector3.ZERO else brew.get_center()
-	_mouth_radius = CAULDRON_WIDTH * 0.25 if brew.size == Vector3.ZERO else minf(brew.size.x, brew.size.z) * 0.5
-	print("ENTRY cauldron: rim ", snappedf(_rim, 0.001), " m, opening radius ", snappedf(_mouth_radius, 0.001),
-			" m, ", snappedf(spot.y + _rim - _mouth.y, 0.001), " m below the rim")
+	_brew = cauldron.get_node(^"Brew")
+	_mouth = _brew.global_position
 	var target := Target.sphere(&"entry_cauldron", CAULDRON_WIDTH * 0.75)   # forgiving: the whole pot and a margin
-	target.position = Vector3.UP * _rim * 0.6
+	target.position = Vector3.UP * EntryLayout.CAULDRON_RIM * 0.6
 	_box.add_child(target)
 	_cauldron_target = target
-
-
-## The model lies on its side (its brew faces +Z): turn it so the brew faces up.
-func _stand_upright(cauldron: Node3D) -> void:
-	var brew := _brew(cauldron)
-	var all := _bounds(cauldron)
-	if brew.size == Vector3.ZERO or brew.size.y <= minf(brew.size.x, brew.size.z):
-		return   # already upright
-	var flat_z := brew.size.z < brew.size.x
-	var side := (brew.get_center() - all.get_center()).z if flat_z else (brew.get_center() - all.get_center()).x
-	if flat_z:
-		cauldron.rotate_x(-PI * 0.5 if side > 0.0 else PI * 0.5)
-	else:
-		cauldron.rotate_z(PI * 0.5 if side > 0.0 else -PI * 0.5)
-
-
-## The brew's surface ("SageBrew" material) in world space, or an empty box.
-func _brew(cauldron: Node3D) -> AABB:
-	for mesh: MeshInstance3D in cauldron.find_children("*", "MeshInstance3D", true, false):
-		for s in mesh.mesh.get_surface_count():
-			var material := mesh.mesh.surface_get_material(s)
-			if material == null or not material.resource_name.contains("Brew"):
-				continue
-			var points: PackedVector3Array = mesh.mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX]
-			var box := AABB(mesh.global_transform * points[0], Vector3.ZERO)
-			for point in points:
-				box = box.expand(mesh.global_transform * point)
-			return box
-	return AABB()
 
 
 ## The first visit's scene is loaded in the background from the moment the opening is built (a threaded request:
@@ -1530,6 +1493,8 @@ func _process(delta: float) -> void:
 	if _aiming:
 		_aim()
 	if not _handed_over:
+		if _brew != null:
+			_brew.rotate_y(delta * BREW_TURNS)
 		_box.rotation.x = sin(_clock * 31.0 + 1.0) * _rattle_amp * 0.6
 		_box.rotation.z = sin(_clock * 38.0) * _rattle_amp
 
@@ -1810,7 +1775,7 @@ func _emerge_gear() -> void:
 	_gear.scale = Vector3.ONE * GEAR_OUT_SCALE
 	_gear.rotation = Vector3.ZERO
 	var start := _mouth + Vector3.DOWN * (_gear_height * GEAR_OUT_SCALE + 0.012)
-	var clear := Vector3(_mouth.x, _box.global_position.y + _rim + 0.05, _mouth.z)
+	var clear := Vector3(_mouth.x, _box.global_position.y + EntryLayout.CAULDRON_RIM + 0.05, _mouth.z)
 	_gear.global_position = start
 	print("ENTRY gear: out of the cauldron, ", snappedf(_gear_height * GEAR_OUT_SCALE, 0.001), " m tall, to ", _away(_gear_rest), " m away")
 	var tween := _runner.create_tween()
@@ -1848,7 +1813,7 @@ func _gear_to_rest() -> void:
 
 ## The front of the cauldron's rim: where a tap goes.
 func _rim_point() -> Vector3:
-	return _box.global_position + Vector3.UP * _rim + _toward_child() * (CAULDRON_WIDTH * 0.35)
+	return _box.global_position + Vector3.UP * EntryLayout.CAULDRON_RIM + _toward_child() * (CAULDRON_WIDTH * 0.35)
 
 
 ## The simulated room (desktop and tests only) has loose props on its table: a cup, bottle, book
@@ -1904,7 +1869,7 @@ func _knock() -> void:
 ## Onion pops up out of the cauldron: a rounded rise with a small overshoot, then settles.
 func _pop() -> void:
 	_sounds.play(&"pop", _peek_spot())
-	HelloFx.pop(self, _mouth, _mouth_radius).add_to_group(&"entry_transient")   # a few soft bubbles (Effects, fx-2)
+	HelloFx.pop(self, _mouth, MOUTH_RADIUS).add_to_group(&"entry_transient")   # a few soft bubbles (Effects, fx-2)
 	var tween := _runner.create_tween()
 	tween.tween_property(_orb, "global_position", _peek_spot() + Vector3.UP * 0.01, 0.4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tween.tween_property(_orb, "global_position", _peek_spot(), 0.2).set_trans(Tween.TRANS_SINE)
@@ -2026,7 +1991,7 @@ func _ripple() -> void:
 			var to_pot := Vector2(_box.global_position.x - _ripple_origin.x, _box.global_position.z - _ripple_origin.z).length()
 			if to_pot <= table_radius:   # the band reaches the cauldron: it answers (Scene 6)
 				_puffed = true
-				_puff = CauldronPuff.play(self, _mouth, _mouth_radius)
+				_puff = CauldronPuff.play(self, _mouth, MOUTH_RADIUS)
 				_puff.add_to_group(&"entry_transient")
 	)
 	await _wait(RIPPLE_SECONDS)

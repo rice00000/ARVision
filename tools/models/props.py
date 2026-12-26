@@ -17,14 +17,14 @@ import bpy
 from mathutils import Euler, Matrix, Vector
 
 sys.path.insert(0, str(Path(__file__).parent))
-from clay import blob, box, join, linear, paint, ring, rounded, solid, turned
+from clay import blob, box, join, linear, material, paint, ring, rounded, solid, turned
 
 ROOT = Path(__file__).resolve().parents[2]
 PREVIEW = ROOT / "build" / "models"
 
 RED, ORANGE, YELLOW, GREEN = "e84a4a", "f28a3c", "ffc93c", "3fae5a"
 TEAL, BLUE = "1b8fa6", "4a78e0"
-CREAM, BROWN, NIGHT, PETROL = "fff0d8", "7a4326", "173a45", "2b6473"
+CREAM, BROWN, NIGHT = "fff0d8", "7a4326", "173a45"
 
 
 def ball():
@@ -81,9 +81,83 @@ def blocks():
             box((0.44, 0.44, 0.44), (0, 0, 0.66), RED, 0.05, (0, 0, -0.15))]
 
 
+def round_cloth(inner, outer, height, tone, colour, rings, sides):
+    """A round of cloth on the table, or a ring of it: from inner out to outer(a), its height and its tone (1 = the
+    colour) at (r, a)."""
+    shape = bmesh.new()
+    layer = shape.verts.layers.float_color.new("Color")
+    rows = []
+    for k in range(rings + 1):
+        rows.append([])
+        for i in range(sides if k or inner else 1):
+            a = 2 * math.pi * i / sides
+            r = inner + (outer(a) - inner) * k / rings
+            corner = shape.verts.new((r * math.cos(a), r * math.sin(a), height(r, a) if k < rings else 0.0))
+            corner[layer] = [c * tone(r, a) for c in linear(colour)[:3]] + [1]
+            rows[-1].append(corner)
+    for one, two in zip(rows, rows[1:]):
+        for i in range(sides):
+            shape.faces.new(dict.fromkeys((one[i % len(one)], two[i], two[(i + 1) % sides], one[(i + 1) % len(one)])))
+    mesh = bpy.data.meshes.new("cloth")
+    shape.to_mesh(mesh)
+    shape.free()
+    cloth = bpy.data.objects.new("cloth", mesh)
+    bpy.context.collection.objects.link(cloth)
+    mesh.color_attributes.active_color_index = mesh.color_attributes.render_color_index = 0
+    mesh.materials.append(material("soft"))
+    for face in mesh.polygons:
+        face.use_smooth = True
+    return cloth
+
+
 def mat():
-    """A flat cushion with a plump edge; dark and plain, so any pet and present stands out on any table."""
-    return [turned([(0, 0.004), (0.168, 0.004)][::-1], NIGHT, sides=64), ring(0.176, 0.011, (0, 0, 0.0075), PETROL, 0.7)]
+    """A cushion quilted in a flower, a twisted cord round it and a petal edge, in the cauldron's sage, terracotta and
+    cream. The middle is one quiet mid tone: the orange dog, the blue cat, the panda's black and its white all stand out."""
+    edge = 0.146
+
+    def petal(a):
+        return 0.066 + 0.066 * abs(math.cos(4 * a)) ** 0.75
+
+    def puff(r, a):
+        """0 in a seam, 1 on the plump of a patch: eight petals round a middle, and what lies between them."""
+        slope = (petal(a + 0.01) - petal(a - 0.01)) / 0.02 / max(r, 0.03)
+        seams = [abs(r - petal(a)) / math.sqrt(1 + slope * slope), abs(r - 0.036), edge + 0.002 - r]
+        if 0.036 < r < petal(a):
+            turn = a * 8 / (2 * math.pi) + 0.5
+            seams.append(abs(turn - round(turn)) * 2 * math.pi * r / 8)
+        return 1 - math.exp(-max(0.0, min(seams)) / 0.0065)
+
+    def scallop(a):
+        return 0.170 + 0.016 * abs(math.cos(9 * a)) ** 0.6
+
+    cushion = round_cloth(0, lambda a: edge, lambda r, a: 0.0010 + 0.0040 * puff(r, a), lambda r, a: 0.66 + 0.40 * puff(r, a), "6f9a74", 26, 112)
+    felt = round_cloth(edge, scallop, lambda r, a: 0.0034, lambda r, a: 0.62 + 0.38 * min(1.0, (r - edge) / 0.016), CREAM, 5, 180)
+    cord = bmesh.new()
+    turns, around, across = 46, 276, 6
+    rows = []
+    for i in range(around):
+        a = 2 * math.pi * i / around
+        rows.append([])
+        for k in range(across):
+            b = 2 * math.pi * k / across
+            thick = 0.0052 * (0.8 + 0.2 * abs(math.cos(b + turns * a / 2)) ** 0.7 * 1.25)   # two strands wound round each other
+            rows[-1].append(cord.verts.new(((edge + 0.004 + thick * math.cos(b)) * math.cos(a), (edge + 0.004 + thick * math.cos(b)) * math.sin(a), 0.0055 + thick * math.sin(b))))
+    for i in range(around):
+        for k in range(across):
+            cord.faces.new((rows[i][k], rows[(i + 1) % around][k], rows[(i + 1) % around][(k + 1) % across], rows[i][(k + 1) % across]))
+    cord = solid("cord", cord)
+    paint(cord, linear("c8693f"))
+    dark = Vector(linear("7d3a1f"))
+    for i, colour in enumerate(cord.data.color_attributes["Color"].data):
+        groove = 1 - abs(math.cos(2 * math.pi * (i % across) / across + turns * 2 * math.pi * (i // across) / around / 2))
+        colour.color = Vector(colour.color).lerp(dark, 0.85 * groove)
+    stitches = []
+    for i in range(54):   # along the petals
+        a = 2 * math.pi * (i + 0.5) / 54
+        r = scallop(a) - 0.0075
+        stitches.append(blob((0, 0, 0), (0.0012, 0.0042, 0.0008), "c8693f", 6, 3))
+        stitches[-1].data.transform(Matrix.Translation((r * math.cos(a), r * math.sin(a), 0.0032)) @ Matrix.Rotation(a, 4, "Z"))
+    return [cushion, felt, cord, *stitches]
 
 
 def net():

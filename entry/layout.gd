@@ -475,12 +475,6 @@ func _problems() -> float:
 	return -bad
 
 
-## Recompute dependent positions with the rim height measured on the model.
-func set_rim_height(height: float) -> void:
-	rim = height
-	_finish()
-
-
 ## Everything that follows from the cauldron, the panel and the bench.
 func _finish() -> void:
 	mechanism_yaw = _facing(mechanism)
