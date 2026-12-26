@@ -146,6 +146,7 @@ func test_an_early_throw_brings_the_ball_back_and_is_not_wrong() -> void:
 	await throw_ball(&"right", Vector3.RIGHT)
 	expect(ended.size() == 1 and ended[0][2].first_try, "a first try once it is thrown in time")
 	expect_eq(ended[0][2].early_throws, 1, "the early throw is kept")
+	expect_eq(ended[0][2].fumbles, 1, "as the hands, not an answer")
 
 
 func test_moves_round_the_lit_ball_are_free() -> void:

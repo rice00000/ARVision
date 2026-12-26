@@ -105,7 +105,7 @@ func _compact_step(seconds: float) -> void:
 		Events.tracking_recentered.emit()
 	elif _phase == 3 and seconds >= (1801.0 if _soak else 12.0):
 		_phase = 4
-		_trial.abandon()
+		_trial.abandon(&"stopped")
 		print("TRAJECTORY_QA_END ", _recorder.status_text(), " ", _recorder.file_path)
 		if _run_both:
 			_trial.queue_free()

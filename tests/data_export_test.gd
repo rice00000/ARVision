@@ -112,6 +112,34 @@ func test_a_first_visit_is_in_the_arm_it_was_in_before_the_pet_was_chosen() -> v
 	expect_eq(_column(export.sessions, "pet"), ["pet_dog", "", ""], "the one chosen")
 
 
+func test_two_visits_while_the_app_stays_open_are_two_rows() -> void:
+	var round_of := func(id: String) -> Array[Dictionary]:
+		return [{type = "trial_start", trial = "find", condition = CONDITION.merged({round_id = id})},
+			{type = "pick", data = {target = "ball", picked = "cone", correct = false, choices = 3, help = 0, seconds = 1.0}},
+			{type = "event", what = "round_abandoned", data = {seconds = 6.0, why = "stopped", fumbles = 2}}]
+	var lines: Array[Dictionary] = [{type = "session", mode = "play"}, {type = "event", what = "hub_opened", data = {pet_on = true, pet = "pet_dog"}}]
+	lines.append_array(round_of.call("r1"))
+	lines.append_array([{type = "event", what = "pet_present", data = {}}, {type = "event", what = "headset", data = {worn = false}},
+		{type = "event", what = "headset", data = {worn = true}}, {type = "event", what = "visit_closed", data = {}},
+		{type = "event", what = "data_export", data = {}}, {type = "event", what = "visit_restarted", data = {}}] as Array[Dictionary])
+	lines.append_array(round_of.call("r2"))
+	for i in lines.size():
+		lines[i].time = 60.0 * i
+	var visits := DataExport.visits_in(lines)
+	expect_eq(_column(visits, "minutes"), [7.0, 3.0], "to its goodbye, without the minute off the head; and the next")
+	expect_eq(_column(visits, "presents"), [1, 0], "presents of that visit")
+	expect_eq(_column(visits, "pet_arm"), ["on", "on"], "the arm goes on")
+	expect_eq([visits[0].until, visits[1].from], [600.0, 600.0], "one after the other")
+	var played := DataExport.rounds_in(lines)
+	expect_eq(_column(played, "outcome"), ["stopped", "stopped"], "how each ended")
+	expect_eq(_column(played, "fumbles"), [2, 2], "the hands' trouble apart from the answers")
+	expect_eq(_column(played, "pet_on"), [true, true], "with the pet")
+	var picks := DataExport.picks_in(lines, played)
+	expect_eq(_column(picks, "round_id"), ["r1", "r2"], "each pick in its round")
+	expect_eq(_column(picks, "try"), [1, 1], "counted from one")
+	expect_eq(_column(picks, "choices"), [3, 3], "what a guess was worth")
+
+
 func test_a_grown_up_trying_the_cup_is_not_the_child() -> void:
 	var lines: Array[Dictionary] = [{type = "event", what = "turn_to_fit", data = {event = "start"}, time = 1.0}, _fit("none", "wrong").merged({time = 9.0}),
 		{type = "event", what = "turn_to_fit", data = {event = "go_start"}, time = 10.0}, _fit("mirror", "fit").merged({time = 20.0})]
@@ -145,11 +173,15 @@ func test_hand_points_come_out_of_a_recording_in_metres() -> void:
 	Writer.append_message(block, Writer.COMPACT_CHANNEL, 0, 400000000, body)
 	Writer.append_message(block, Writer.EVENT_CHANNEL, 0, 500000000, JSON.stringify({event = "pause", paused = true}).to_utf8_buffer())
 	Writer.append_message(block, Writer.COMPACT_CHANNEL, 0, 600000000, body)   # whoever has the headset now
+	Writer.append_message(block, Writer.EVENT_CHANNEL, 0, 700000000, JSON.stringify({event = "pause", paused = false}).to_utf8_buffer())
+	Writer.append_message(block, Writer.COMPACT_CHANNEL, 0, 800000000, body)
+	Writer.append_message(block, Writer.EVENT_CHANNEL, 0, 900000000, JSON.stringify({event = "tutorial", on = true}).to_utf8_buffer())
+	Writer.append_message(block, Writer.COMPACT_CHANNEL, 0, 1000000000, body)   # the teaching hand
 	var writer := Writer.new()
 	var path := "user://test_movement_%d.mcap" % OS.get_process_id()
 	writer.open(path)
 	writer.close(block)
 	expect_eq(Array(DataExport.MovementTable.new().read(path, "P01,s1")),
-		["0.25", "15.1"].map(func(at: String) -> String: return "P01,s1,r1,find,0,%s,0.001,1.2,-0.35,,,,,,,,,,-0.3,0.064,0.0,-0.4,0.064,0.0,,," % at),
-		"two samples, timed from the round's start; what was not seen is empty")
+		["0.25", "15.1", "15.3"].map(func(at: String) -> String: return "P01,s1,r1,find,0,%s,0.001,1.2,-0.35,,,,,,,,,,-0.3,0.064,0.0,-0.4,0.064,0.0,,," % at),
+		"timed as the round is, pauses left out; what was not seen is empty")
 	DirAccess.remove_absolute(path)

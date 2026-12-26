@@ -1,11 +1,9 @@
 """Tidy up: a seated child takes each thing off the bench and holds it on its sticker."""
 
-import csv
 import math
-from pathlib import Path
 import unittest
 
-from support import Child, ConstraintError, SimCase, block, plan
+from support import Child, ConstraintError, SimCase, block, plan, research_log
 
 STICKERS = {"shadow": {}, "outline": {"outline": 1.0}, "size": {"match": 1.0}, "colour": {"match": 2.0}}
 
@@ -50,9 +48,9 @@ class TidyUp(SimCase):
         self.assertTrue(end["success"] and not end["data"]["first_try"])
         self.assertEqual(end["data"]["tries"], 1)
         self.assertEqual([p["correct"] for p in end["data"]["puts"]], [False, True, True, True])
-        with open(Path(sim.observe()["profile_dir"]) / "picks.csv", encoding="utf-8") as file:
-            picks = list(csv.DictReader(file))
-        self.assertEqual([p["correct"] for p in picks], ["0", "1", "1", "1"], "every put is a row in the CSV")
+        picks = [line["data"] for line in research_log.read(sim.observe()["log_path"]) if line["type"] == "pick"]
+        self.assertEqual([p["correct"] for p in picks], [False, True, True, True], "every put is logged")
+        self.assertEqual([p["choices"] for p in picks], [3, 3, 2, 1], "among the cubbies still free")
         self.assertNotEqual(picks[0]["target"], picks[0]["picked"], "the sticker it was held at, and the thing")
         said = [e["text"] for e in sim.events("said", since=started["seq"])]
         self.assertIn("That's not its shape. Look again!", said)

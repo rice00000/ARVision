@@ -96,6 +96,10 @@ func _setup(round_condition: TrialCondition) -> void:
 		say("Find the %s!" % _asked.kind)
 
 
+func choices() -> int:
+	return _things.size()
+
+
 func focus_point() -> Vector3:
 	return _board.global_position
 

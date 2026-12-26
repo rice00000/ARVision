@@ -16,6 +16,8 @@ var _round := ""
 var _trial := ""
 var _segment := 0
 var _paused := false
+var _taught := false   # the teaching hand plays
+var _held_at := 0      # since when the round's clock stands still, for either; 0 = it runs
 var _began := 0
 
 
@@ -60,7 +62,7 @@ func _read_chunk(chunk: PackedByteArray) -> void:
 			if channel == Writer.EVENT_CHANNEL:
 				_read_event(JSON.parse_string(records.slice(body, end).get_string_from_utf8()),
 					records.decode_u64(at + Writer.MESSAGE_LOG_TIME))
-			elif _round and not _paused:   # paused, it may be another child putting the headset on
+			elif _round and not _held_at:   # paused, it may be another child putting the headset on
 				_read_frame(records, body, end, records.decode_u64(at + Writer.MESSAGE_LOG_TIME), channel == Writer.FULL_CHANNEL)
 		at += Writer.RECORD_HEADER + size
 
@@ -69,6 +71,10 @@ func _read_event(event: Dictionary, time_ns: int) -> void:
 	match event.event:
 		"start", "pause":
 			_paused = event.paused
+			_hold(time_ns)
+		"tutorial":
+			_taught = event.on
+			_hold(time_ns)
 		"segment":
 			_segment = event.segment
 		"round_start":
@@ -77,6 +83,18 @@ func _read_event(event: Dictionary, time_ns: int) -> void:
 			_began = time_ns - roundi(event.get("elapsed", 0.0) * 1e9)   # recording can start in the middle of a round
 		"round_end":
 			_round = ""
+			_taught = false
+			_hold(time_ns)
+
+
+## The seconds count as [method Trial.seconds] does.
+func _hold(time_ns: int) -> void:
+	if _paused or _taught:
+		if not _held_at:
+			_held_at = time_ns
+	elif _held_at:
+		_began += time_ns - _held_at
+		_held_at = 0
 
 
 func _read_frame(bytes: PackedByteArray, at: int, end: int, time_ns: int, full: bool) -> void:

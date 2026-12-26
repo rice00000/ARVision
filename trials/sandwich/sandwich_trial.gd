@@ -139,6 +139,7 @@ func _physics_process(_delta: float) -> void:
 		return
 	var pointer := App.rig.pointer(_hand)
 	if not pointer.tracked():
+		fumbles += 1
 		_return_held()
 	elif _release_at < 0.0:
 		_things[_held].global_position = pointer.grip().origin + _offset
@@ -153,6 +154,7 @@ func _drop() -> void:
 	var offset := _stack.to_local(at) - Vector3.UP * _stack_height
 	_release()
 	if Vector2(offset.x, offset.z).length() > DROP_RADIUS or offset.y < -0.062 or offset.y > 0.155:
+		fumbles += 1
 		Events.play(&"slide", at)
 		_move(key, _homes[key])
 		_refresh_hint()
@@ -230,6 +232,7 @@ func _return_held() -> void:
 
 func _on_tracking(hand: StringName, tracked: bool) -> void:
 	if not tracked and hand == _hand:
+		fumbles += 1
 		_return_held()
 
 
@@ -257,6 +260,10 @@ func _clear() -> void:
 	_layers.clear()
 	_placed = 0
 	_take_at = 0.0
+
+
+func choices() -> int:
+	return _recipe.size() - _placed
 
 
 func focus_point() -> Vector3:

@@ -1,10 +1,8 @@
 """Play the object scene, switch to motion through the menu, and retain both saves."""
 
-import csv
-from pathlib import Path
 import unittest
 
-from support import Actor, Child, SimCase
+from support import Actor, Child, SimCase, research_log
 
 
 class Adventure(SimCase):
@@ -73,11 +71,9 @@ class Adventure(SimCase):
         self.assertEqual([e["data"]["step"] for e in ends], [s["before"] for s in steps], "each round plays the child's step")
         climbed = (steps[-1]["after"] - 1) / (steps[-1]["steps"] - 1)
         missed = sum(s["outcome"] != "right" for s in steps)
-        with open(Path(sim.observe()["profile_dir"]) / "picks.csv", encoding="utf-8") as file:
-            picks = list(csv.DictReader(file))
-        self.assertEqual({row["game"] for row in picks}, {"Tidy the shelf, level 1"}, "every put in the CSV")
+        picks = [line["data"] for line in research_log.read(sim.observe()["log_path"]) if line["type"] == "pick"]
         puts = self.reports(sim, "put")
-        self.assertEqual([row["correct"] == "1" for row in picks], [put["correct"] for put in puts], "a row per put")
+        self.assertEqual([pick["correct"] for pick in picks], [put["correct"] for put in puts], "a row per put")
 
         world = self.menu_at(sim, "Alchemy table")
         intro = "Point and pinch a card to play."

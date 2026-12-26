@@ -52,7 +52,6 @@ Children of `Main/Modules`; delete a node to unplug it. A trial that needs one l
 - **Detector:** CV, only while the session plan has a trial that `requires` it (a look takes a Quest about 0.3 s). Sim backend reads `RealObject`s with line of sight; headset backend runs YOLO on the Quest (`addons/yolo` Android plugin, `modules/cv/yolo11n.onnx`); remote backend posts frames to `tools/cv_server.py` (same model on a PC). Labels are COCO names in all.
 - **Magic:** gold sparkles on a right pick and a brief transparent trophy animation on a level win.
 - **CheckIns:** no-help check-ins; parked for maintenance, not in `main.tscn`. [Check-ins](check-ins.md).
-- **Picks:** one CSV row per pick (`Trial.pick()` → `Events.picked`), in `<save>/picks.csv`.
 - **Companion:** the child's pet and its presents, between the workshop's games. [The pet](pet.md).
 - **Handover:** asks whether the same child is back. [The pet](pet.md#whose-turn-is-it).
 - **Home:** the player menu, for the games outside the workshop.

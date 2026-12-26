@@ -130,7 +130,7 @@ func _physics_process(_delta: float) -> void:
 	for hand: StringName in _carried.keys():
 		var pointer := App.rig.pointer(hand)
 		if not pointer.tracked():
-			_return(hand)
+			_miss(hand)
 			continue
 		var thing := _carried[hand]
 		if not _release_at.has(hand):
@@ -145,6 +145,7 @@ func _put(hand: StringName) -> void:
 	var slot := _slot_at(_board.to_local(thing.global_position))
 	_let_go(hand)
 	if slot.is_empty():
+		fumbles += 1
 		Events.play(&"slide", thing.global_position)
 		_move(thing, _homes[thing])
 		_refresh_hint()
@@ -175,6 +176,10 @@ func _put(hand: StringName) -> void:
 		for placed in _things:
 			placed.collision_layer = 0
 		_all_placed()
+
+
+func choices() -> int:
+	return _things.size() - _placed.size()
 
 
 ## Return the open destination at this point in the furniture's local space.
@@ -241,7 +246,7 @@ func _all_placed() -> void:
 
 func _on_tracking(hand: StringName, tracked: bool) -> void:
 	if not tracked and _carried.has(hand):
-		_return(hand)
+		_miss(hand)
 
 
 func _notification(what: int) -> void:
@@ -265,6 +270,12 @@ func _let_go(hand: StringName) -> void:
 	_offsets.erase(hand)
 	_release_at.erase(hand)
 	_free_at[hand] = seconds() + TAKE_PAUSE
+
+
+## Lost from sight: no answer.
+func _miss(hand: StringName) -> void:
+	fumbles += 1
+	_return(hand)
 
 
 func _return(hand: StringName) -> void:

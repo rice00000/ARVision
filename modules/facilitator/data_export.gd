@@ -4,7 +4,7 @@ extends RefCounted
 ##
 ##   rounds.csv     one row per round, the same columns for every game
 ##   sessions.csv   one row per visit
-##   picks.csv      one row per pick (modules/picks/picks.gd)
+##   picks.csv      one row per pick (Trial.pick)
 ##   README.md      what the columns mean (docs/data.md)
 ##
 ## and with [member kind] "movement" movement.csv (head and hands during rounds), with "everything" raw/<save>/, that
@@ -20,14 +20,16 @@ const CHUNK := 1 << 20
 const BOM: PackedByteArray = [0xEF, 0xBB, 0xBF]
 const ROUND: Array[String] = ["child", "save", "day", "time", "session", "version", "device", "mode", "check_in", "trial",
 	"skill", "ladder", "level", "step", "steps", "round", "round_id", "outcome", "first_try", "first_answer_right",
-	"first_answer_seconds", "seconds", "answers", "wrong", "help_shown", "hints", "asked_help", "staff_hints", "view",
-	"size_scale", "eye_distance_m", "size_m", "size_deg"]
+	"first_answer_seconds", "first_answer_help", "first_answer_choices", "seconds", "answers", "wrong", "fumbles",
+	"help_shown", "hints", "asked_help", "staff_hints", "pet_on", "view", "size_scale", "eye_distance_m", "size_m", "size_deg"]
 const SESSION: Array[String] = ["child", "save", "day", "time", "session", "version", "device", "mode", "minutes",
-	"minutes_in_rounds", "rounds", "solved", "check_in_rounds", "pet_arm", "pet"]
-const PICK: Array[String] = ["child", "save", "time", "game", "round", "target", "picked", "correct", "seconds", "accuracy"]
+	"minutes_in_rounds", "rounds", "solved", "check_in_rounds", "pet_arm", "pet", "presents"]
+const PICK: Array[String] = ["child", "save", "time", "trial", "ladder", "step", "round_id", "try", "target", "picked", "correct",
+	"choices", "help", "seconds"]
 ## Column -> what the log calls it (Trial._measures).
 const MEASURES := {first_answer_right = "first_answer_right", first_answer_seconds = "first_answer_seconds",
-	seconds = "seconds", answers = "answers", wrong = "tries", hints = "hint", asked_help = "help_asked",
+	first_answer_help = "first_answer_help", first_answer_choices = "first_answer_choices",
+	seconds = "seconds", answers = "answers", wrong = "tries", fumbles = "fumbles", hints = "hint", asked_help = "help_asked",
 	eye_distance_m = "eye_distance"}
 const FIT_OUTCOMES := {fit = "solved", match = "solved", miss = "wrong", timeout = "timed_out", interrupted = "abandoned"}
 
@@ -194,50 +196,36 @@ func _read(save: Dictionary) -> void:
 		var day := floori((started + zone) / 86400.0)
 		if first_day == 0:
 			first_day = day
-		var same := {child = save.name, save = save.id, day = day - first_day + 1, session = _clock(started + zone),
-			version = head.get("version", ""), device = head.get("device", "")}
+		var who := {child = save.name, save = save.id}
+		var same := {day = day - first_day + 1, version = head.get("version", ""), device = head.get("device", "")}
+		same.merge(who)
 		var played := rounds_in(lines, path == live)
-		var minutes := 0.0
+		for pick in picks_in(lines, played):
+			pick.time = _clock(pick.time + zone)
+			pick.merge(who)
+			picks.append(pick)
+		for visit in visits_in(lines):
+			visit.session = _clock(visit.from + zone)
+			visit.time = visit.session
+			visit.minutes_in_rounds = 0.0
+			visit.rounds = 0
+			visit.solved = 0
+			visit.check_in_rounds = 0
+			visit.merge(same)
+			for row in played:
+				if not row.has("session") and row.time < visit.until:
+					row.session = visit.session
+					visit.mode = row.mode
+					visit.minutes_in_rounds += float(row.seconds if row.get("seconds") != null else 0.0) / 60.0
+					visit.rounds += 1
+					visit.solved += int(row.outcome == "solved")
+					visit.check_in_rounds += int(row.check_in)
+			visit.minutes_in_rounds = snappedf(visit.minutes_in_rounds, 0.1)
+			sessions.append(visit)
 		for row in played:
-			minutes += float(row.get("seconds") if row.get("seconds") != null else 0.0) / 60.0
 			row.time = _clock(row.time + zone)
 			row.merge(same)
 		rounds.append_array(played)
-		var arm: Variant = null
-		var changed := false
-		var pet: Variant = null
-		for line in lines:
-			match line.get("what"):
-				"hub_opened":
-					arm = "on" if line.data.pet_on else "off"
-					pet = line.data.pet
-				"pet_chosen":
-					pet = line.data.pet
-				"pet_turned":
-					changed = true
-		var visit := {time = _clock(started + zone), mode = played.back().mode if played else head.get("mode", ""),
-			minutes = snappedf((lines.back().time - started) / 60.0, 0.1), minutes_in_rounds = snappedf(minutes, 0.1),
-			rounds = played.size(), pet_arm = "changed" if changed else arm, pet = pet,
-			solved = played.filter(func(row: Dictionary) -> bool: return row.outcome == "solved").size(),
-			check_in_rounds = played.filter(func(row: Dictionary) -> bool: return row.check_in).size()}
-		visit.merge(same)
-		sessions.append(visit)
-	_read_picks(save)
-
-
-func _read_picks(save: Dictionary) -> void:
-	var file := FileAccess.open(save.folder + "/picks.csv", FileAccess.READ)
-	if file == null:
-		return   # no pick yet
-	var columns := file.get_csv_line()
-	while not file.eof_reached():
-		var cells := file.get_csv_line()
-		if cells.size() == columns.size():
-			var row := {}
-			for i in columns.size():
-				row[columns[i]] = cells[i]
-			row.merge({child = save.name, save = save.id}, true)   # the name it has now
-			picks.append(row)
 
 
 static func _lines(path: String) -> Array[Dictionary]:
@@ -254,6 +242,72 @@ static func _clock(at: float) -> String:
 	return Time.get_datetime_string_from_unix_time(int(at), true)
 
 
+# -- visits and picks ------------------------------------------------------------------------------------------
+
+## One row per visit of one log file: the app can stay open from one visit to the next. A visit's minutes end with its
+## goodbye, and leave out the time nobody wore the headset.
+static func visits_in(lines: Array[Dictionary]) -> Array[Dictionary]:
+	var visits: Array[Dictionary] = []
+	var visit := {}
+	var over := false
+	var off_since := 0.0   # 0 = worn
+	for line in lines:
+		var what: String = line.get("what", "")
+		if visits.is_empty() or what == "visit_restarted":
+			if visit:
+				visit.until = line.time
+			visit = {from = line.time, until = INF, mode = lines[0].get("mode", ""), minutes = 0.0, presents = 0,
+				pet = visit.get("pet"), pet_arm = visit.get("pet_now"), pet_now = visit.get("pet_now")}
+			visits.append(visit)
+			over = false
+		if not over:
+			visit.minutes = snappedf(((off_since if off_since else line.time) - visit.from - visit.get("off", 0.0)) / 60.0, 0.1)
+		match what:
+			"headset":
+				if line.data.worn and off_since:
+					visit.off = visit.get("off", 0.0) + line.time - maxf(off_since, visit.from)
+					off_since = 0.0
+				elif not line.data.worn:
+					off_since = line.time
+			"visit_closed":
+				over = true
+			"hub_opened":
+				visit.pet_now = "on" if line.data.pet_on else "off"
+				visit.pet = line.data.pet
+				if visit.pet_arm == null:
+					visit.pet_arm = visit.pet_now
+			"pet_chosen":
+				visit.pet = line.data.pet
+			"pet_present":
+				visit.presents += 1
+			"pet_turned":
+				visit.pet_now = "on" if line.data.on else "off"
+				visit.pet_arm = "changed"
+	return visits
+
+
+## One row per pick of one log file, with the round ([param played]) it was in.
+static func picks_in(lines: Array[Dictionary], played: Array[Dictionary]) -> Array[Dictionary]:
+	var rows: Array[Dictionary] = []
+	var at := -1
+	var starts := played.filter(func(row: Dictionary) -> bool: return row.has("round_id"))   # Turn to fit has no picks
+	var tries := 0
+	for line in lines:
+		match line.type:
+			"trial_start":
+				at += 1
+				tries = 0
+			"pick":
+				tries += 1
+				var row := {time = line.time}
+				row["try"] = tries
+				for column: String in ["trial", "ladder", "step", "round_id"]:
+					row[column] = starts[at][column]
+				row.merge(line.data)
+				rows.append(row)
+	return rows
+
+
 # -- rounds ----------------------------------------------------------------------------------------------------
 
 ## One row per round of one log file, in order. A round the log never ends was left (app closed, scene changed), or
@@ -267,6 +321,7 @@ static func rounds_in(lines: Array[Dictionary], still_open := false) -> Array[Di
 	var running := {}   # the round being played; empty between rounds
 	var shown := {}     # its settings at the first answer (the dots go another way after a wrong throw)
 	var fit := {}       # the same for Turn to fit
+	var pet_on: Variant = null
 	var trying := false   # a grown-up on its setup page: not the child's rounds
 	for line in lines:
 		var data: Dictionary = line.get("data", {})
@@ -275,7 +330,7 @@ static func rounds_in(lines: Array[Dictionary], still_open := false) -> Array[Di
 				size_scale = line.info.get("vision", {}).get("size_scale")
 			"trial_start":
 				running = _opened(line.condition, line.time)
-				running.merge({mode = mode, size_scale = line.condition.get("size_scale", size_scale)})
+				running.merge({mode = mode, pet_on = pet_on, size_scale = line.condition.get("size_scale", size_scale)})
 				rows.append(running)
 				shown = {}
 			"trial_end":
@@ -289,16 +344,21 @@ static func rounds_in(lines: Array[Dictionary], still_open := false) -> Array[Di
 				match line.what:
 					"round_abandoned":
 						if running:
-							_close(running, "abandoned", data)
+							_close(running, data.get("why", "abandoned"), data)
 							running = {}
 					"first_answer":
 						if running:
-							running.merge({first_answer_right = data.right, first_answer_seconds = data.seconds})
+							running.merge({first_answer_right = data.right, first_answer_seconds = data.seconds,
+								first_answer_help = data.get("help"), first_answer_choices = data.get("choices")})
 							shown = _settings(data.values)
 							running.merge(shown, true)
 					"facilitator":
 						if running and data.get("do") == "hint":
 							running.staff_hints += 1
+					"hub_opened":
+						pet_on = data.pet_on
+					"pet_turned":
+						pet_on = data.on
 					"session_mode":
 						mode = data.mode
 					"scene_changed":
@@ -312,12 +372,12 @@ static func rounds_in(lines: Array[Dictionary], still_open := false) -> Array[Di
 					"turn_to_fit_started":
 						fits += 1
 						fit = _turn_to_fit(data, line.time)
-						fit.merge({mode = mode, round = fits, outcome = "left"})
+						fit.merge({mode = mode, pet_on = pet_on, round = fits, outcome = "left"})
 						rows.append(fit)
 					"turn_to_fit_round" when not trying:
 						if fit.is_empty():   # older builds log no start
 							fits += 1
-							fit = {mode = mode, round = fits}
+							fit = {mode = mode, pet_on = pet_on, round = fits}
 							rows.append(fit)
 						fit.merge(_turn_to_fit(data, line.time - data.seconds))
 						fit.merge(_fit_result(data), true)

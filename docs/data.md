@@ -4,7 +4,7 @@
 
 | Download | What is in it |
 |---|---|
-| **Results** | `rounds.csv` (one row per round, every game; start here), `sessions.csv` (one row per visit; `pet_arm`: on, off = no rewards, changed = staff switched it during the visit; `pet`: which one, empty = none chosen yet), `picks.csv` (every pick) |
+| **Results** | `rounds.csv` (one row per round, every game; start here), `sessions.csv` (one row per visit), `picks.csv` (every pick) |
 | **Head and hands** | the same, and `movement.csv`: where the head, palms, index and thumb tips were during rounds |
 | **Everything** | the same, and `raw/<save>/`: progress, logs and [recordings](trajectory.md) (MCAP, opens in Foxglove). Take this after every visit as the backup |
 
@@ -27,26 +27,39 @@
 | `check_in` | 1 = no help, moves no level |
 | `trial`, `skill`, `ladder`, `level`, `step`, `steps` | the game and how hard: level 0–1, step on its [ladder](adaptive-levels.md) |
 | `round_id` | the same round in `movement.csv` |
-| `outcome` | solved, wrong (ended on a wrong answer), timed_out, abandoned (skipped, stopped or restarted by staff), left (app closed or scene changed; the first answer is kept), playing (still going on when you downloaded) |
+| `outcome` | solved, wrong (ended on a wrong answer), timed_out, skipped (staff), stopped (the ✕ or staff ended the game), restarted (staff moved the child to another step), left (app closed or scene changed; the first answer is kept), playing (still going on when you downloaded) |
 | `first_try` | solved with no wrong answer and no help of any kind; always 0 where `help_shown` is 1 |
 | `first_answer_right`, `first_answer_seconds` | the first answer, before any feedback. In games with several things, the first thing |
+| `first_answer_help` | help level when it was given; 0 = none yet |
+| `first_answer_choices` | how many answers there were to choose from, so chance = 1 / this; empty where it is not a choice among a few (butterflies, Turn to fit) |
 | `seconds` | the whole round, pauses left out |
-| `answers`, `wrong` | answers judged; accuracy = 1 − wrong / answers |
+| `answers`, `wrong` | answers judged; accuracy = 1 − wrong / answers. Do not compare it between games: chance differs |
+| `fumbles` | times the hands did not do it, so there was no answer: let go outside every place, hand lost from sight, ball let go too early. Fewer = better at using the hands, not at seeing |
 | `help_shown` | 1 = the step shows help from the start |
 | `hints`, `asked_help`, `staff_hints` | highest help level, whether the child raised a hand when help was possible (in the dots: once the ball is taken; `help_asked` in the log has every time), hints staff gave |
+| `pet_on` | 1 = the pet and its presents were on in this round |
 | `view`, `size_scale` | the filter and the [vision profile](vision-profile.md)'s size |
 | `eye_distance_m` | mean distance from the eyes to the middle of the task |
 | `size_m`, `size_deg` | the thing (or dot) and its visual angle at that distance; empty in games with no size setting |
-| `v_...` | the game's own settings: `v_coherence`, `v_things`, `v_clutter`, `v_seed`... as they were at the first answer (after a wrong throw the dots can go another way) |
+| `v_...` | the game's own settings: `v_coherence`, `v_things`, `v_clutter`, `v_seed`... as they were at the first answer (after a wrong throw the dots can go another way). In the dots `v_coherence_shown` is the share really going together at that throw (1 = help was on), `v_look_seconds` how long the child watched, `v_throw_degrees` how far off the throw was |
+
+## sessions.csv
+
+One row per visit, also when the app stays open from one to the next. `minutes`: to the goodbye, headset off left out. `pet_arm`: on, off = no rewards, changed = staff switched it during the visit (`pet_on` in `rounds.csv` has each round). `pet`: which one, empty = none chosen yet. `presents`: given in this visit.
+
+## picks.csv
+
+One row per thing chosen: `try` counts them in the round (`round_id`), `choices` = how many were left to choose from, `help` = the help level then. In the matching games the last thing has 1 choice: leave it out of accuracy.
 
 ## movement.csv
 
-`seconds` since the round began (12 a second; every frame when Hand recording is Full), then `_x _y _z` of each point in metres, measured from the child's eyes when the seat was set: x right, y up, z behind. A new `segment` = the seat was set again. Empty = the hand was not seen.
+`seconds` since the round began, on the same clock as `first_answer_seconds`: pauses and the teaching hand are left out (12 a second; every frame when Hand recording is Full), then `_x _y _z` of each point in metres, measured from the child's eyes when the seat was set: x right, y up, z behind. A new `segment` = the seat was set again. Empty = the hand was not seen.
 
 ## Reading it
 
 - Difficulty adapts, so raw accuracy stays near the same level by design. Compare rounds at the **same step or setting**, or the step reached. With Size at ×1.25 or more, steps 3–4 of Similar Shadows and 4–5 of Clutter Search are the same (the shelf holds nothing bigger); at ×2, steps 3–4 of Steady Flow and 1–2 of Mixed Flow. `v_size` and `v_dot_radius` show it.
 - A better game score can be practice with the game. Improvement in vision needs a control group and check-ins on new things. [Check-ins](check-ins.md) are parked now, so `check_in` is 1 only in session plans with probe blocks and Turn to fit's last question.
-- `first_answer_seconds` includes the reach or throw and the guide's words. It is not a button-press reaction time. The dots also log the seconds of dots before the throw (`look_seconds`, raw log).
+- A game the child has never played starts half as far up as they got on the others of its kind ([adaptive levels](adaptive-levels.md)), so the first steps of two games go together by design.
+- `first_answer_seconds` includes the reach or throw and the guide's words. It is not a button-press reaction time.
 - `size_deg` is geometry, not a calibrated display measurement. Quest 3 has no eye tracking.
 - Empty cell = not measured (older build or no answer), never 0.

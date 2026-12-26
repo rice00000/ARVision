@@ -124,6 +124,7 @@ func _setup(round_condition: TrialCondition) -> void:
 	_serial = _rounds_started
 	_coherence_start = float(_signal_dots) / _dots
 	round_condition.set_value(&"signal_dots", _signal_dots)
+	round_condition.set_value(&"coherence_shown", _coherence_start)
 	_draw()
 	instruct("Put your hand on the ball, watch the dots, and throw it the way most of them go.", false)
 	Events.trajectory_dynamic.emit(&"throw_ball", _ball.pose, {kind = "throw_ball", radius_m = _ball.radius(), compact = true})
@@ -135,6 +136,10 @@ func _setup(round_condition: TrialCondition) -> void:
 
 func focus_point() -> Vector3:
 	return _cloud.global_position
+
+
+func choices() -> int:
+	return _ways().size()
 
 
 ## Draws a new way for the dots, not shown yet.
@@ -199,6 +204,7 @@ func _on_armed() -> void:
 
 func _on_early(hand: StringName) -> void:
 	_early_throws += 1
+	fumbles += 1
 	_report(&"motion_early", {hand = hand, look_seconds = snappedf(seconds() - _seen_at, 0.001)})
 	say(EARLY_LINE)
 	_wait_again()
@@ -206,6 +212,7 @@ func _on_early(hand: StringName) -> void:
 
 func _on_dropped(hand: StringName, reason: StringName) -> void:
 	_drops += 1
+	fumbles += 1
 	_report(&"motion_dropped", {hand = hand, reason = reason})
 	_wait_again()
 
@@ -231,6 +238,8 @@ func _on_thrown(hand: StringName, way: Vector3) -> void:
 		coherence_shown = float(_signal_dots) / _dots, look_seconds = snappedf(seconds() - _seen_at, 0.001),
 		answer_seconds = snappedf(seconds() - _lit_at, 0.001)}
 	result.merge(log_stamp())
+	condition.set_value(&"look_seconds", result.look_seconds)
+	condition.set_value(&"throw_degrees", result.angle_degrees)
 	_attempts.append(result)
 	_report(&"motion_attempt", result)
 	if result.correct:
@@ -325,11 +334,11 @@ func finish(success: bool, extra: Dictionary = {}) -> void:
 		drops = _drops}).merged(log_stamp()))
 
 
-## The facilitator skipped the round (see [Trial]).
-func abandon() -> void:
+## Drops the round (see [Trial]).
+func abandon(why: StringName) -> void:
 	if is_running():
-		_log_interrupted(&"skipped")
-	super()
+		_log_interrupted(why)
+	super(why)
 
 
 ## A round that ended without being won. Its first attempt, if there was one, still counts.
@@ -391,6 +400,7 @@ func _notification(what: int) -> void:
 ## Help: every dot follows the flow.
 func _hint(_level: int) -> void:
 	_signal_dots = _dots
+	condition.set_value(&"coherence_shown", 1.0)
 	_cloud.set_signal_dots(_signal_dots)
 	if not _cloud.visible or _stage == Stage.SHOW:
 		return

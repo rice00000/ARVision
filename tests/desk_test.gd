@@ -144,6 +144,7 @@ func test_tracking_loss_pause_and_release_off_the_desk_are_unscored() -> void:
 	await _take(thing)
 	await _drop(App.head().global_position + Vector3(0, -0.1, -0.1))
 	expect_eq(trial.tries, 0, "off-desk drops and interrupted gestures are unscored")
+	expect_eq(trial.fumbles, 2, "but the hand lost from sight and the drop outside are counted; the menu is not")
 	expect_eq(picked.size(), 0, "no false picks")
 
 

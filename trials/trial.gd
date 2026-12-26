@@ -45,6 +45,9 @@ var condition: TrialCondition
 var tries := 0
 ## Answers judged this round, right or wrong.
 var answers := 0
+## Times this round the hands did not do what the child meant, so no answer came of it: let go outside every place,
+## the hand lost from sight, the ball let go too early.
+var fumbles := 0
 ## Highest hint level reached this round. 0 = solved unaided.
 var hint_level := 0
 ## The child asked for help this round (raised a hand), rather than help coming
@@ -66,7 +69,12 @@ var _hint_at := 0.0
 var _could_answer_at := 0.0
 var _instruction := ""
 var _tutorial_button: EntryButton
-var _tutorial_active := false
+## The teaching hand plays and the round's clock stands still.
+var _tutorial_active := false:
+	set(on):
+		if on != _tutorial_active:
+			_tutorial_active = on
+			Events.report(&"tutorial", {on = on})
 var _reminded := false
 
 
@@ -108,6 +116,7 @@ func begin(round_condition: TrialCondition) -> void:
 	Events.round_preparing.emit(condition)
 	tries = 0
 	answers = 0
+	fumbles = 0
 	hint_level = 0
 	help_asked = false
 	_celebrating = false
@@ -148,15 +157,16 @@ func finish(success: bool, extra: Dictionary = {}) -> void:
 	ended.emit(success, true)
 
 
-## Drops the round unscored (the facilitator skipped it).
-func abandon() -> void:
+## Drops the round unscored. [param why]: &"skipped", &"stopped" (the whole game), &"restarted" or &"left" (the scene
+## changed).
+func abandon(why: StringName) -> void:
 	if not _running:
 		return
 	_running = false
 	_hide_tutorial()
 	_teardown()
 	Events.report(&"round_abandoned", _measures().merged({trial = condition.trial, round = condition.round_index,
-		round_id = condition.round_id}))
+		round_id = condition.round_id, why = why}))
 	ended.emit(false, false)
 
 
@@ -228,7 +238,7 @@ func instruct(text: String, announce := true) -> void:
 func pick(target: String, what: String) -> void:
 	_note_first(what == target)
 	Events.picked.emit({trial = condition.trial, round = condition.round_index, target = target,
-		picked = what, correct = what == target, seconds = snappedf(_elapsed, 0.01)})
+		picked = what, correct = what == target, choices = choices(), help = hint_level, seconds = snappedf(_elapsed, 0.01)})
 
 
 ## Feedback at [param at]: &"good", &"bad" or &"hint".
@@ -237,6 +247,11 @@ func judge(kind: StringName, at: Vector3) -> void:
 		answers += 1
 		_note_first(kind == &"good")
 	Events.feedback.emit(kind, at)
+
+
+## How many answers there are to choose from now, so what a guess is worth; 0 = not a choice among a few. Override.
+func choices() -> int:
+	return 0
 
 
 ## Whether losing this round says the level is too hard, so the child moves down. Override when a round can be lost
@@ -307,14 +322,15 @@ func _on_tracking(_hand: StringName, _tracked: bool) -> void:
 ## What every round logs the same way, however it ended.
 func _measures() -> Dictionary:
 	var eye_distance := _eye_metre_seconds / _elapsed if _elapsed > 0.0 else _eye_distance()
-	return {seconds = snappedf(_elapsed, 0.001), answers = answers, tries = tries,
+	return {seconds = snappedf(_elapsed, 0.001), answers = answers, tries = tries, fumbles = fumbles,
 		first_answer_seconds = _first.get("seconds"), first_answer_right = _first.get("right"),
+		first_answer_help = _first.get("help"), first_answer_choices = _first.get("choices"),
 		hint = hint_level, help_asked = help_asked, eye_distance = snappedf(eye_distance, 0.001)}
 
 
 func _note_first(right: bool) -> void:
 	if _first.is_empty():
-		_first = {seconds = snappedf(_elapsed, 0.001), right = right}
+		_first = {seconds = snappedf(_elapsed, 0.001), right = right, help = hint_level, choices = choices()}
 		# At once: the round may never end (the battery dies).
 		Events.report(&"first_answer", _first.merged({trial = condition.trial, round_id = condition.round_id,
 			values = condition.to_log().values}))

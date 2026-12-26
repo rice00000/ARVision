@@ -150,7 +150,7 @@ func stop() -> void:
 func restart_round() -> void:
 	if trial and trial.is_running():
 		_again = true
-		trial.abandon()
+		trial.abandon(&"restarted")
 
 
 ## Ends the current block now; its running round is dropped unscored.
@@ -158,7 +158,7 @@ func skip_block() -> void:
 	won = false
 	_skip = true
 	if trial:
-		trial.abandon()
+		trial.abandon(&"stopped" if _stop else &"skipped")
 
 
 func _run_block(announce_plan: bool, show_round_dots: bool) -> void:

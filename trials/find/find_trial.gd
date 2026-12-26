@@ -99,6 +99,10 @@ func _scatter(surface: Surface, count: int, spacing: float, size: float) -> Arra
 			and rad_to_deg(absf(Vector2(forward.x, forward.z).angle_to(Vector2(ahead.x, ahead.z)))) < SPREAD)))
 
 
+func choices() -> int:
+	return _toys.size()
+
+
 func _on_selected(_hand: StringName, target: Target, _origin: Vector3, _direction: Vector3) -> void:
 	_pick(target)
 

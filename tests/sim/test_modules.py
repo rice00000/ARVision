@@ -54,7 +54,7 @@ class Unplugged(SimCase):
         self.assert_log_ok(sim)
 
     def test_everything_optional_unplugged(self):
-        sim = self.launch("demo", unplug=["Voice", "Feedback", "Detector", "Facilitator", "Magic", "Picks",
+        sim = self.launch("demo", unplug=["Voice", "Feedback", "Detector", "Facilitator", "Magic",
                                          "Companion", "Handover", "FrameRate", "Home", "Sound", "Music", "Trajectory"])
         self.assertEqual(sim.observe()["modules"], [])
         Child(sim, perception="strong", seed=4).play()

@@ -129,7 +129,7 @@ func test_all_data_downloads_as_one_whole_file() -> void:
 		row[columns[i]] = cells[i]
 	expect_eq([row.child, row.trial, row.outcome, row.first_try, row.staff_hints], ["P07", "find", "solved", "0", "1"], "the round")
 	expect(float(row.eye_distance_m) > 0.2 and float(row.size_deg) > 0.0, "with its size as seen")
-	expect(zip.read_file("picks.csv").get_string_from_utf8().contains("P07"), "the pick, under the name it has now")
+	expect(zip.read_file("picks.csv").get_string_from_utf8().contains("P07"), "the pick")
 	zip.close()
 	DirAccess.remove_absolute(_zip_path())
 	expect(await until(func() -> bool: return DirAccess.get_files_at(DataExport.FOLDER).is_empty()), "nothing left on the headset")

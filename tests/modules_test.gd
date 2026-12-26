@@ -1,5 +1,5 @@
 extends TestCase
-## The optional story and data modules: Magic's effects, and the Picks CSV.
+## The optional story and data modules: Magic's effects, and what a pick says.
 
 const FIND := preload("res://trials/find/find.tres")
 
@@ -60,30 +60,19 @@ func test_a_right_pick_sparkles_and_a_level_win_plays_a_clip() -> void:
 	expect(not magic.has_node(^"LevelCelebration"), "leaving clears the celebration")
 
 
-func test_every_pick_is_a_csv_row_with_its_time_and_the_running_accuracy() -> void:
-	var plan := plan_of(FIND, 2)
-	plan.title = "Find the toys, level 1"
-	await boot(plan)
+func test_every_pick_says_what_a_guess_was_worth() -> void:
+	await boot(plan_of(FIND, 1))
+	var picked := record(Events.picked)
 	App.session.run()
-	for round_index in 2:
-		await until(func() -> bool: return App.session.trial != null and App.session.trial.is_running())
-		if round_index == 0:
-			await wait(0.5)
-			await select((App.session.trial.get("_toys").keys()[1] as Target).global_position)
-		await select((App.session.trial.get("_target") as Target).global_position)
-	var file := FileAccess.open(Profile.path("picks.csv"), FileAccess.READ)
-	expect_eq(file.get_csv_line(), PackedStringArray(["time", "save", "game", "round", "target", "picked", "correct",
-		"seconds", "accuracy"]), "header")
-	var cells: Array[PackedStringArray] = []
-	while file.get_position() < file.get_length():
-		cells.append(file.get_csv_line())
-	expect_eq(cells.size(), 3, "a row per pick")
-	var save := String(Profile.id)
-	expect_eq(cells.map(func(row: PackedStringArray) -> Array: return [row[1], row[2], row[3], row[6], row[8]]),
-		[[save, "Find the toys, level 1", "1", "0", "0"], [save, "Find the toys, level 1", "1", "1", "50"],
-		[save, "Find the toys, level 1", "2", "1", "67"]], "save, game, round, correct, accuracy")
-	expect(cells[0][5] != cells[0][4] and cells[1][5] == cells[1][4], "picked against target")
-	expect(float(cells[0][7]) >= 0.5 and float(cells[1][7]) >= float(cells[0][7]), "seconds since the round began")
+	await until(func() -> bool: return App.session.trial != null and App.session.trial.is_running())
+	var toys: Dictionary = App.session.trial.get("_toys")
+	var count := toys.size()
+	await select((toys.keys()[1] as Target).global_position)
+	App.session.trial.escalate()
+	await select((App.session.trial.get("_target") as Target).global_position)
+	expect_eq(picked.map(func(args: Array) -> Array: return [args[0].correct, args[0].choices, args[0].help]),
+		[[false, count, 0], [true, count, 1]], "right or wrong, among how many, with how much help")
+	expect(picked[0][0].picked != picked[0][0].target and picked[1][0].picked == picked[1][0].target, "picked against target")
 
 
 func test_find_deduplicates_repeated_touches_within_cooldown() -> void:
@@ -92,6 +81,7 @@ func test_find_deduplicates_repeated_touches_within_cooldown() -> void:
 	plan.blocks[0].difficulty = 0.5
 	plan.title = "Find touch cooldown"
 	await boot(plan)
+	var picked := record(Events.picked)
 	App.session.run()
 	await until(func() -> bool: return App.session.trial != null and App.session.trial.is_running())
 	var trial := App.session.trial
@@ -117,13 +107,7 @@ func test_find_deduplicates_repeated_touches_within_cooldown() -> void:
 	# Touching the target immediately solves the round.
 	Events.touched.emit(&"right", target)
 	await frames(2)
-	var file := FileAccess.open(Profile.path("picks.csv"), FileAccess.READ)
-	file.get_csv_line() # header
-	var rows := 0
-	while file.get_position() < file.get_length():
-		file.get_csv_line()
-		rows += 1
-	expect_eq(rows, 4, "exactly one CSV row per deduplicated pick")
+	expect_eq(picked.size(), 4, "logged once each")
 
 
 func test_the_mix_puts_the_voice_over_the_sounds_over_the_piano() -> void:

@@ -225,8 +225,8 @@ func _profile_leaving() -> void:
 func _report(what: StringName, data: Dictionary) -> void:
 	if what == &"round_abandoned":
 		_round_end({scored = false})
-	elif what == &"scene_changed":
-		_event("scene_changed", data)
+	elif what in [&"scene_changed", &"tutorial"]:
+		_event(String(what), data)
 
 
 func _clear_objects() -> void:

@@ -149,7 +149,7 @@ func _clear_scene() -> void:
 	App.session = null
 	App.world = null
 	if trial:
-		trial.abandon()
+		trial.abandon(&"left")
 	for node in App.stage.get_children():
 		node.free()
 

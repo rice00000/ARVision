@@ -397,7 +397,7 @@ func _physics_process(_delta: float) -> void:
 		var thing := _carried[hand]
 		var pointer := App.rig.pointer(hand)
 		if not pointer.tracked():
-			_return(hand)
+			_miss(hand)
 			continue
 		if not _release_at.has(hand):
 			thing.global_transform = pointer.grip() * _grip_offset[hand]
@@ -407,12 +407,12 @@ func _physics_process(_delta: float) -> void:
 				_put(hand, cell)
 			else:
 				Events.play(&"slide", thing.global_position)
-				_return(hand)
+				_miss(hand)
 
 
 func _on_tracking(hand: StringName, tracked: bool) -> void:
 	if not tracked and _carried.has(hand):
-		_return(hand)
+		_miss(hand)
 
 
 func _notification(what: int) -> void:
@@ -421,7 +421,13 @@ func _notification(what: int) -> void:
 			_return(hand)
 
 
-## Outside the cubbies, on tracking loss or pause: put it back without scoring.
+## Let go outside the cubbies or lost from sight: no answer.
+func _miss(hand: StringName) -> void:
+	fumbles += 1
+	_return(hand)
+
+
+## Puts it back without scoring.
 func _return(hand: StringName) -> void:
 	var thing := _carried[hand]
 	_let_go(hand)
@@ -434,6 +440,10 @@ func _let_go(hand: StringName) -> void:
 	_grip_offset.erase(hand)
 	_release_at.erase(hand)
 	_free_at[hand] = seconds() + TAKE_PAUSE
+
+
+func choices() -> int:
+	return _things.size() if _match >= ODD_COLOUR else _things.size() - _placed.size()
 
 
 ## The free cubby with a sticker that [param point] (a thing's middle) is in, or within
