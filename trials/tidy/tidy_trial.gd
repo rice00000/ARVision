@@ -56,6 +56,8 @@ static var onion_voice := false
 ## The bench, metres from the eyes: the shelf's front, the bench's near edge. Its top lies on the work surface.
 const SHELF_AHEAD := 0.31
 const BENCH_NEAR := 0.11
+## A pinch this near a bit of junk means it.
+const JUNK_REACH := 0.035
 const PREFERRED_SETBACK := 0.08
 ## A cubby: width, height (taller, so the board above hides no sticker from eyes
 ## looking down), depth; the shelf has COLUMNS x ROWS of them. A card covers its
@@ -344,6 +346,17 @@ func _on_button(hand: StringName, action: StringName, pressed: bool) -> void:
 			distance = gap
 	if nearest:
 		_take(hand, nearest)
+	else:
+		_try_junk(pinch)
+
+
+## Junk taken for a toy: it stays, and the log counts it ([code]v_junk_pinched[/code]). No answer, so no try.
+func _try_junk(pinch: Vector3) -> void:
+	for junk in _junk:
+		if pinch.distance_to(junk.global_position) <= JUNK_REACH:
+			condition.set_value(&"junk_pinched", condition.value(&"junk_pinched", 0.0) + 1.0)
+			say("That is not a toy. Find the toys!")
+			return
 
 
 ## Keep the contact point: a thing never jumps to the centre of the hand.

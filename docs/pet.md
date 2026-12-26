@@ -22,7 +22,7 @@ The child looks after a pet by playing. What the pet needs is the practice, so t
 | Speaks | words | its own sounds only (`pet_<animal>_ask`, `_glad`), always before Onion's words |
 | In a game | there, with hints | gone |
 
-Onion has never looked after a pet, so it needs the child. If children on the headset watch only Onion, make them one character.
+Onion cannot look after a pet alone, so it needs the child. If children on the headset watch only Onion, make them one character.
 
 ## Whose turn is it?
 

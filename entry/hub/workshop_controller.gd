@@ -44,7 +44,7 @@ const READY := "Well, this one's ready for us!"
 const AWAKE: Dictionary[StringName, String] = {
 	&"shelf": "Oh! The shelf is ready, too.",
 	&"dots": "Oh! Looks like we've woken another one!",
-	&"stir": "Some shapes are hiding in here. I wonder if a little wind would help.",
+	&"stir": "Some shapes are hiding in here. Can you find them?",
 	&"butterflies": "The butterflies have returned. I wonder where they've been.",
 	&"odd_color": "Someone has mixed up the colours.",
 	&"turn_to_fit": "This one's a little different. We'll need something from your world.",
@@ -53,13 +53,13 @@ const AWAKE: Dictionary[StringName, String] = {
 const DOTS_AWAKE := "The Dots are awake. Shall we see what they're up to?"
 ## The pet (docs/pet.md).
 const HELLO_AGAIN := "Hello again!"
-const MEET := "Someone would like to live here. But I've never looked after a pet. Can you help me?"
-const WHO := "Who will you look after?"
-const YOURS := "This is your pet now. Hold out your hand, and it will hop on."
+const MEET := "Someone wants to live here. I can't do it alone. Can you help me?"
+const WHO := "Which one do you want?"
+const YOURS := "This is your pet now. Open your hand, and it will hop on."
 ## After a child's first game: what the pet's happy sound means.
 const MEANS_THANKS := "That means thank you!"
 ## Before the first present of a visit.
-const CHOOSE := "Now choose a present for your pet."
+const CHOOSE := "Now pick a present for your pet."
 const SLEEPY := "Your pet is sleepy now. It will be right here next time."
 const BREATH := 0.7             # seconds between Onion's lines (story chat: ~0.6-1 s)
 const LEFT_EARLY := "We can come back to these."

@@ -266,6 +266,13 @@ func test_clutter_scatters_junk_that_fits_no_sticker_among_the_things() -> void:
 	var lying := junk.map(func(bit: Node3D) -> float: return bit.position.y)
 	await wait(0.6)
 	expect(range(8).all(func(i: int) -> bool: return junk[i].position.y < lying[i] - 0.05), "it falls as the things do, so moving tells nothing")
+	var things: Array = trial.get("_things")
+	var alone: Node3D = junk.filter(func(bit: Node3D) -> bool: return things.all(func(thing: Target) -> bool:
+		return thing.global_position.distance_to(bit.global_position) > 0.09))[0]
+	await _tip_to(alone.global_position)
+	input.click(&"right", &"trigger_click")
+	await frames(2)
+	expect_eq([trial.condition.value(&"junk_pinched"), trial.tries, trial.fumbles], [1.0, 0, 0], "junk taken for a toy is counted, apart from tries")
 	expect_eq(trial.get("_things").size(), 3, "the things are still there")
 	var thing: Target = trial.get("_things")[0]
 	await _carry(trial, thing, _cell(trial, trial.get("_key")[thing]))
