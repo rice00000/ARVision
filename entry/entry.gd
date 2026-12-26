@@ -1055,12 +1055,7 @@ func _fingertip(side: StringName) -> Variant:
 	if not _cauldron_touches_enabled():
 		return null
 	if App.xr != null:
-		var joints := App.rig.tracked_hand(side).joints()
-		if joints == null or not joints.has_tracking_data:
-			return null
-		if (joints.get_hand_joint_flags(TrackedHand.INDEX) & XRHandTracker.HAND_JOINT_FLAG_POSITION_VALID) == 0:
-			return null
-		return App.rig.global_transform * joints.get_hand_joint_transform(TrackedHand.INDEX).origin
+		return App.rig.tracked_hand(side).joint_position(TrackedHand.INDEX)
 	var pointer := App.rig.pointer(side)
 	return pointer.tip() if pointer.tracked() else null
 
@@ -1109,23 +1104,20 @@ func _draw_hands() -> void:
 		var colour := Color(0.8, 0.95, 1.0, 0.7) if hand.has_joints() else Color(1.0, 0.6, 0.2, 0.8)
 		(outline.material_override as StandardMaterial3D).albedo_color = colour
 		(dots.multimesh.mesh.material as StandardMaterial3D).albedo_color = colour
-		var to_world := App.rig.global_transform
 		lines.clear_surfaces()
 		lines.surface_begin(Mesh.PRIMITIVE_LINES)
 		for finger: Array in FINGERS:
 			for k in finger.size() - 1:
-				if _joint_seen(joints, finger[k]) and _joint_seen(joints, finger[k + 1]):
-					lines.surface_add_vertex(to_world * joints.get_hand_joint_transform(finger[k]).origin)
-					lines.surface_add_vertex(to_world * joints.get_hand_joint_transform(finger[k + 1]).origin)
+				var from: Variant = hand.joint_position(finger[k])
+				var to: Variant = hand.joint_position(finger[k + 1])
+				if from != null and to != null:
+					lines.surface_add_vertex(from)
+					lines.surface_add_vertex(to)
 		lines.surface_end()
 		for joint in 25:
-			var shown := _joint_seen(joints, joint + 1)
-			var at := to_world * joints.get_hand_joint_transform(joint + 1).origin if shown else Vector3.ZERO
-			dots.multimesh.set_instance_transform(joint, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE if shown else Vector3.ZERO), at))
-
-
-func _joint_seen(joints: XRHandTracker, joint: int) -> bool:
-	return (joints.get_hand_joint_flags(joint) & XRHandTracker.HAND_JOINT_FLAG_POSITION_VALID) != 0
+			var at: Variant = hand.joint_position(joint + 1)
+			dots.multimesh.set_instance_transform(joint, Transform3D(Basis.IDENTITY, at) if at != null
+					else Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
 
 
 func _new_hand() -> Array:

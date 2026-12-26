@@ -282,39 +282,54 @@ func _exit_tree() -> void:
 	alive.erase(self)
 
 
-func _process(delta: float) -> void:
-	if _quiet or not visible:
-		return
+static func tracked_pointers() -> Array[Pointer]:
 	var pointers: Array[Pointer] = []
 	if App.rig:
 		for hand: StringName in [&"left", &"right"]:
 			var pointer := App.rig.pointer(hand)
 			if pointer and pointer.tracked():
 				pointers.append(pointer)
+	return pointers
+
+
+## The one bubble of [param pieces] a pinch would take now, or null, and [code]near[/code], how surely (0 to 1): the one a
+## ray hits, else the one nearest a hand.
+static func focus_of(pieces: Array[Impression], pointers: Array[Pointer]) -> Dictionary:
+	var focus: Impression
+	var best := 0.0
+	for impression in pieces:
+		if not impression.is_visible_in_tree():
+			continue
+		var score := 0.0
+		for pointer in pointers:
+			if pointer.aimed is UITarget:
+				continue
+			if pointer.aimed == impression.target:
+				score = 2.0 # A ray hit wins over proximity, which tops out at 1.0.
+				break
+			var gap := pointer.global_position.distance_to(impression.target.global_position)
+			score = maxf(score, clampf(inverse_lerp(NEAR_FROM, NEAR_FULL, gap), 0.0, 1.0))
+		if score > best:
+			best = score
+			focus = impression
+	return {piece = focus, near = minf(best, 1.0)}
+
+
+func _process(delta: float) -> void:
+	if _quiet or not visible:
+		return
+	var pointers := tracked_pointers()
 	var hand_near := false
 	for pointer in pointers:
 		if pointer.global_position.distance_to(global_position) < STAY_NEAR:
 			hand_near = true
 	var pieces := impressions
 	var focus: Impression
-	var best := 0.0
+	var strength := 0.0
 	if opened and not turning:
-		for impression in pieces:
-			if not impression.is_visible_in_tree():
-				continue
-			var score := 0.0
-			for pointer in pointers:
-				if pointer.aimed is UITarget:
-					continue
-				if pointer.aimed == impression.target:
-					score = 2.0 # A ray hit wins over proximity, which tops out at 1.0.
-					break
-				var gap := pointer.global_position.distance_to(impression.target.global_position)
-				score = maxf(score, clampf(inverse_lerp(NEAR_FROM, NEAR_FULL, gap), 0.0, 1.0))
-			if score > best:
-				best = score
-				focus = impression
-	var strength := minf(best, 1.0)
+		var found := focus_of(pieces, pointers)
+		focus = found.piece
+		strength = found.near
 	lit = focus
 	for impression in pieces:
 		var cue := strength if impression == lit else 0.0

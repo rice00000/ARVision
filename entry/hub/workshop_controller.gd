@@ -1094,27 +1094,16 @@ func _pause_game() -> void:
 		stop_game()
 
 
-## Lights the one pause bubble aimed at or nearest a hand (as the menu's), so the lit one is what a pinch takes.
-func _light_pause(bubbles: Array[Impression]) -> void:
-	var best := 0.0
-	_pause_lit = null
+## Lights the one pause bubble a pinch would take (as the menu's) and says how surely.
+func _light_pause(bubbles: Array[Impression]) -> float:
 	if _clock_real - _paused_at < PAUSE_GUARD:
-		bubbles = []   # still rising: nothing lit yet, so nothing lit ever ignores a pinch
+		_pause_lit = null   # still rising: nothing lit yet, so nothing lit ever ignores a pinch
+		return 0.0
+	var found := ImpressionRing.focus_of(bubbles, ImpressionRing.tracked_pointers())
+	_pause_lit = found.piece
 	for piece in bubbles:
-		var near := 0.0
-		for hand: StringName in [&"left", &"right"]:
-			var pointer := App.rig.pointer(hand)
-			if pointer == null or not pointer.tracked():
-				continue
-			if pointer.aimed == piece.target:
-				near = 1.0
-			var gap := pointer.global_position.distance_to(piece.target.global_position)
-			near = maxf(near, clampf(inverse_lerp(ImpressionRing.NEAR_FROM, ImpressionRing.NEAR_FULL, gap), 0.0, 1.0))
-		if near > best:
-			best = near
-			_pause_lit = piece
-	for piece in bubbles:
-		piece.set_near(best if piece == _pause_lit else 0.0)
+		piece.set_near(found.near if piece == _pause_lit else 0.0)
+	return found.near
 
 
 ## Raises ▶ · ✕ from the brew and waits, as long as it takes: &"resume" or &"stop". Runs while the world is paused.
@@ -1145,10 +1134,8 @@ func _ask_pause() -> StringName:
 	var labelled := {}
 	while _pause_answer == &"":
 		await get_tree().process_frame
-		_light_pause(bubbles)
-		for piece in bubbles:
-			if not labelled.get(piece, false) and _hand_near(piece.target, 0.12):
-				labelled[piece] = _label(piece.label(), true)
+		if _light_pause(bubbles) >= ImpressionRing.HOVER_AT and not labelled.get(_pause_lit, false):
+			labelled[_pause_lit] = _label(_pause_lit.label(), true)
 	_pause_lit = null
 	var popped := stop_bubble if _pause_answer == &"stop" else resume_bubble
 	popped.touched()
@@ -1162,14 +1149,6 @@ func _ask_pause() -> StringName:
 	stop_bubble = null
 	resume_bubble = null
 	return _pause_answer
-
-
-func _hand_near(target: Target, within: float) -> bool:
-	for side: StringName in [&"left", &"right"]:
-		var pointer := App.rig.pointer(side)
-		if pointer.aimed == target or pointer.global_position.distance_to(target.global_position) < within:
-			return true
-	return false
 
 
 # --- Help in the hub (design chat, Nov 18) ------------------------------------------------------------------

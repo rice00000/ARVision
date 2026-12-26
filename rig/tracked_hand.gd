@@ -115,6 +115,16 @@ func fingertip() -> Vector3:
 	return _world_pose(joints().get_hand_joint_transform(INDEX)).origin
 
 
+## Where [param joint] is, or null while the headset does not see it. Asks for nothing else of the hand, unlike
+## [method has_joints].
+func joint_position(joint: int) -> Variant:
+	var hand := joints()
+	if hand == null or not hand.has_tracking_data \
+			or not hand.get_hand_joint_flags(joint) & XRHandTracker.HAND_JOINT_FLAG_POSITION_VALID:
+		return null
+	return _world_pose(hand.get_hand_joint_transform(joint)).origin
+
+
 func pinch() -> Transform3D:
 	var hand := joints()
 	var pose := hand.get_hand_joint_transform(PALM)

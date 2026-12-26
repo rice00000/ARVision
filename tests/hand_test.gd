@@ -31,6 +31,7 @@ func test_touch_and_grip_use_real_joints_in_the_rigs_world_frame() -> void:
 		tracker.set_hand_joint_transform(TrackedHand.THUMB, Transform3D(Basis.IDENTITY, thumb))
 		var pointer := App.rig.pointer(side)
 		expect(pointer.tip().is_equal_approx(App.rig.global_transform * index), "%s touches with the actual index tip" % side)
+		expect(App.rig.tracked_hand(side).joint_position(TrackedHand.THUMB).is_equal_approx(App.rig.global_transform * thumb), "%s gives any joint in the same frame" % side)
 		palm.origin = (index + thumb) * 0.5
 		expect(pointer.grip().is_equal_approx(App.rig.global_transform * palm), "%s pinches between the fingertips with palm rotation" % side)
 

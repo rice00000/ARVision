@@ -20,7 +20,6 @@ extends RefCounted
 ##   (before log version 4 the answer was a sweep of the hand). Never pooled with each other.
 ## Describe, don't diagnose: this is for the adult, never shown to the child.
 
-const Z := 1.959964   # 95 %
 ## The groups, in the order the page offers them.
 const GROUPS: Array[String] = ["play", "pinned", "dev", "older"]
 const GROUP_TITLES := {play = "Play", pinned = "Pinned level", dev = "Dev", older = "Older logs"}
@@ -231,29 +230,10 @@ static func median_first_throw(rounds: Array) -> Dictionary:
 	for r: Dictionary in rounds:
 		if r.eligible and r.answer_s != null:
 			values.append(float(r.answer_s))
-	values.sort()
-	var n := values.size()
-	if n == 0:
-		return {median_s = null, n = 0}
-	var mid := n / 2
-	var median: float = values[mid] if n % 2 == 1 else (values[mid - 1] + values[mid]) / 2.0
-	return {median_s = snappedf(median, 0.001), n = n}
+	return MotionStatistics.median_seconds(values)
 
 
 # -- graph 3: accuracy versus coherence -----------------------------------------------
-
-## 95 % Wilson score interval for k successes out of n. [lo, hi] as proportions; [] when n = 0.
-## (As in tools/motion_lab/results.gd: sensible at small n and at 0/n or n/n.)
-static func wilson(k: int, n: int) -> Array:
-	if n <= 0:
-		return []
-	var p := float(k) / n
-	var z2 := Z * Z
-	var denom := 1.0 + z2 / n
-	var centre := (p + z2 / (2.0 * n)) / denom
-	var half := Z * sqrt(p * (1.0 - p) / n + z2 / (4.0 * n * n)) / denom
-	return [maxf(0.0, centre - half), minf(1.0, centre + half)]
-
 
 ## The 10 % band of a coherence (0..1): 0 = 0–9 %, ..., 9 = 90–100 %.
 static func band(coherence: float) -> int:
@@ -284,7 +264,7 @@ static func coherence_series(rounds: Array) -> Dictionary:
 		for b: int in bands:
 			var c: Dictionary = counts[task][b]
 			points.append({band = b, lo_pct = b * 10, hi_pct = 100 if b == 9 else b * 10 + 9, k = c.k, n = c.n,
-				accuracy = float(c.k) / c.n, ci = wilson(c.k, c.n)})
+				accuracy = float(c.k) / c.n, ci = MotionStatistics.wilson(c.k, c.n)})
 		out[task] = points
 	return out
 

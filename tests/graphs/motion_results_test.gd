@@ -88,11 +88,11 @@ func test_groups_are_kept_apart() -> void:
 
 
 func test_wilson_matches_the_lab() -> void:
-	var ci := MotionResults.wilson(3, 6)
+	var ci := MotionStatistics.wilson(3, 6)
 	expect(absf(ci[0] - 0.188) < 0.002 and absf(ci[1] - 0.812) < 0.002, "3/6: 19–81 %%, as the lab: %s" % [ci])
-	var all_right := MotionResults.wilson(2, 2)
+	var all_right := MotionStatistics.wilson(2, 2)
 	expect(all_right[1] == 1.0 and all_right[0] > 0.3 and all_right[0] < 0.4, "2/2 stays within 0–100 %%: %s" % [all_right])
-	expect(MotionResults.wilson(0, 0).is_empty(), "no interval with no rounds")
+	expect(MotionStatistics.wilson(0, 0).is_empty(), "no interval with no rounds")
 
 
 func test_coherence_is_binned_in_ten_percent_bands_per_task() -> void:

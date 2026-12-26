@@ -13,8 +13,6 @@ extends RefCounted
 ## * Pooling is recomputed from the records every time, de-duplicated by (record, attempt id), so
 ##   reopening the results can never count a trial twice.
 
-const Z := 1.959964   # 95 %
-
 
 static func is_eligible(a: Dictionary) -> bool:
 	return a.get("purpose", "") == "review" and a.get("status", "") == "answered" \
@@ -71,25 +69,7 @@ static func median_latency(block: Dictionary) -> Dictionary:
 	for row: Dictionary in outcome_rows(block):
 		if row.eligible and row.latency_s != null:
 			values.append(float(row.latency_s))
-	values.sort()
-	var n := values.size()
-	if n == 0:
-		return {median_s = null, n = 0}
-	var mid := n / 2
-	var median: float = values[mid] if n % 2 == 1 else (values[mid - 1] + values[mid]) / 2.0
-	return {median_s = snappedf(median, 0.001), n = n}
-
-
-## 95 % Wilson score interval for k successes out of n. [lo, hi] as proportions; [] when n = 0.
-static func wilson(k: int, n: int) -> Array:
-	if n <= 0:
-		return []
-	var p := float(k) / n
-	var z2 := Z * Z
-	var denom := 1.0 + z2 / n
-	var centre := (p + z2 / (2.0 * n)) / denom
-	var half := Z * sqrt(p * (1.0 - p) / n + z2 / (4.0 * n * n)) / denom
-	return [maxf(0.0, centre - half), minf(1.0, centre + half)]
+	return MotionStatistics.median_seconds(values)
 
 
 ## Accuracy-versus-coherence series for one dataset. [param records] are whole records (saved or
@@ -130,7 +110,7 @@ static func coherence_series(records: Array, dataset_id: String, only_block := "
 		for level: float in levels:
 			var b: Dictionary = series[key].by_level[level]
 			points.append({coherence_pct = level, k = b.k, n = b.n,
-				accuracy = float(b.k) / b.n, ci = wilson(b.k, b.n),
+				accuracy = float(b.k) / b.n, ci = MotionStatistics.wilson(b.k, b.n),
 				left = b.left, right = b.right, blocks = b.blocks})
 		if not points.is_empty():
 			out[key] = {label = series[key].label, points = points}

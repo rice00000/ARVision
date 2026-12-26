@@ -240,7 +240,7 @@ func test_synthetic_coherence_points_and_wilson_intervals() -> void:
 	_near(points[1].accuracy, 5.0 / 6.0, "about 83.3 %")
 	_near(points[1].ci[0], 0.4365, "Wilson low 5/6")
 	_near(points[1].ci[1], 0.9699, "Wilson high 5/6")
-	expect_eq(Results.wilson(0, 0), [], "no data, no interval")
+	expect_eq(MotionStatistics.wilson(0, 0), [], "no data, no interval")
 
 
 func test_repeated_blocks_pool_and_changed_conditions_split() -> void:
