@@ -211,7 +211,9 @@ progress { width: 100%; height: 6px; accent-color: var(--go); }
 </div>
 
 <div id="setup">
-  <details><summary>Look<span id="look_now"></span></summary><div>
+  <details><summary>Look and language<span id="look_now"></span></summary><div>
+    <h2>Spoken language</h2><div class="wrap" id="languages"></div>
+    <h2>Look</h2>
     <p id="own_view" class="quiet"></p>
     <div class="wrap" id="presets"></div>
     <h2>Filter</h2><div class="wrap" id="filters"></div>
@@ -468,7 +470,8 @@ async function readMore() {
   }));
 
   const l = m.look;
-  text("look_now", l.filter);
+  text("look_now", `${l.languages.find(x => x.id === l.language).title}, ${l.filter}`);
+  fill("languages", l.languages.map(x => button(x.title, "language", {to: x.id}, x.id === l.language)));
   text("own_view", l.own_view ? `This game: ${l.own_view}` : "");
   $("own_view").hidden = !l.own_view;
   fill("presets", l.presets.map(p => button(p, "preset", {to: p}, p === l.preset)));

@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Check the game's voice</title>
+<style>
+  :root { --ink: #1d2430; --soft: #5b6472; --line: #d9dde3; --page: #f6f7f5; --card: #fff; --good: #2f7d4f; --change: #b4531a; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--ink); font: 17px/1.5 system-ui, "Noto Sans Devanagari", "Nirmala UI", sans-serif; }
+  main { max-width: 780px; margin: 0 auto; padding: 24px 16px 120px; }
+  h1 { font-size: 28px; line-height: 1.2; margin: 0 0 12px; }
+  h2 { font-size: 21px; margin: 40px 0 4px; }
+  p { margin: 0 0 12px; }
+  .quiet { color: var(--soft); }
+  ul { margin: 0 0 16px; padding-left: 22px; }
+  .line { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px; margin: 10px 0; }
+  .line.good { border-color: var(--good); }
+  .line.change { border-color: var(--change); }
+  .english { color: var(--soft); }
+  .said { font-size: 22px; line-height: 1.5; margin: 2px 0 10px; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  button { min-height: 44px; padding: 8px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: inherit; font: inherit; font-size: 16px; cursor: pointer; }
+  button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 3px solid #2f6fd0; outline-offset: 1px; }
+  .good .yes { background: var(--good); border-color: var(--good); color: #fff; }
+  .change .no { background: var(--change); border-color: var(--change); color: #fff; }
+  .edit { display: none; margin-top: 12px; }
+  .change .edit { display: block; }
+  label { display: block; margin: 8px 0 2px; font-size: 15px; color: var(--soft); }
+  label.tick { display: flex; align-items: center; gap: 8px; min-height: 44px; color: var(--ink); font-size: 16px; }
+  .tick input { width: 20px; height: 20px; }
+  textarea, input[type=text] { width: 100%; padding: 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: inherit; font: inherit; }
+  textarea { font-size: 20px; }
+  footer { position: fixed; inset: auto 0 0; background: var(--card); border-top: 1px solid var(--line); padding: 10px 16px; }
+  footer div { max-width: 748px; margin: 0 auto; display: flex; gap: 12px; align-items: center; justify-content: space-between; }
+  #save { background: var(--ink); color: #fff; border-color: var(--ink); }
+</style>
+<main>
+  <h1>Check the game's voice</h1>
+  <p>These are the lines a friendly helper called Onion says in a seeing game. The players are children of 8 to 18 in India who have just gained sight. Many of them cannot read yet, so they only hear these lines.</p>
+  <p>For each line, listen and ask yourself:</p>
+  <ul>
+    <li>Would a child of eight from a village understand it the first time?</li>
+    <li>Does it mean the same as the English?</li>
+    <li>Does it fit both a girl and a boy?</li>
+    <li>Is the voice clear and natural?</li>
+  </ul>
+  <p>Press <b>Good</b> or <b>Change</b>. Your answers stay on this device, so you can stop and come back. At the end, press <b>Save my answers</b> and send back the small file it makes.</p>
+  <label for="reviewer">Your name</label>
+  <input type="text" id="reviewer" autocomplete="name">
+  <div id="groups"></div>
+</main>
+<footer><div><span id="count" role="status"></span><button id="save">Save my answers</button></div></footer>
+<script>
+const data = /*DATA*/null;
+const key = "speech_review_" + data.code;
+const kept = JSON.parse(localStorage.getItem(key) || '{"reviewer": "", "lines": {}}');
+const player = new Audio();
+const lines = data.groups.flatMap(group => group.lines);
+const make = (tag, words, name) => { const e = document.createElement(tag); if (words) e.textContent = words; if (name) e.className = name; return e; };
+
+// An answer belongs to the words it was given for: a page made after a correction asks about the new words again.
+for (const line of lines) {
+  const old = kept.lines[line.english];
+  line.answer = old && old.was === line.said ? old : {was: line.said, verdict: "", said: line.said, sound: false, note: ""};
+}
+
+function keep() {
+  kept.reviewer = document.getElementById("reviewer").value;
+  kept.lines = Object.fromEntries(lines.map(line => [line.english, line.answer]));
+  localStorage.setItem(key, JSON.stringify(kept));
+  document.getElementById("count").textContent = `${lines.filter(line => line.answer.verdict).length} of ${lines.length} checked`;
+}
+
+function play(words, sound) {
+  const b = make("button", "▶ " + words);
+  b.onclick = () => { player.src = "data:audio/mpeg;base64," + sound; player.play(); };
+  return b;
+}
+
+function field(tag, words, answer, name) {
+  const label = make("label", words), e = make(tag);
+  if (tag === "input") e.type = "text";
+  e.value = answer[name];
+  e.oninput = () => { answer[name] = e.value.trim(); keep(); };
+  label.append(e);
+  return label;
+}
+
+function card(line) {
+  const a = line.answer, box = make("section", "", "line " + a.verdict), sounds = make("div", "", "row"), verdict = make("div", "", "row"), edit = make("div", "", "edit");
+  const said = make("div", line.said, "said"), yes = make("button", "Good", "yes"), no = make("button", "Change", "no");
+  said.lang = data.code;
+  const choose = to => { a.verdict = a.verdict === to ? "" : to; box.className = "line " + a.verdict; keep(); };
+  yes.onclick = () => choose("good");
+  no.onclick = () => choose("change");
+  sounds.append(play(data.name, line.said_sound), play("English", line.english_sound));
+  verdict.append(yes, no);
+  const tick = make("label", "", "tick"), wrong = make("input");
+  wrong.type = "checkbox";
+  wrong.checked = a.sound;
+  wrong.onchange = () => { a.sound = wrong.checked; keep(); };
+  tick.append(wrong, "The words are right, but the voice says them wrongly");
+  edit.append(field("textarea", "Better words", a, "said"), tick, field("input", "Note (optional)", a, "note"));
+  box.append(make("div", line.english, "english"), said, sounds, verdict, edit);
+  return box;
+}
+
+for (const group of data.groups)
+  document.getElementById("groups").append(make("h2", group.title), make("p", group.about, "quiet"), ...group.lines.map(card));
+document.getElementById("reviewer").value = kept.reviewer;
+document.getElementById("reviewer").oninput = keep;
+document.getElementById("save").onclick = () => {
+  const answers = lines.filter(line => line.answer.verdict === "change").map(line => ({english: line.english, ...line.answer}));
+  const review = {code: data.code, reviewer: kept.reviewer, good: lines.filter(line => line.answer.verdict === "good").length, answers};
+  const link = make("a");
+  link.href = URL.createObjectURL(new Blob([JSON.stringify(review, null, 2)], {type: "application/json"}));
+  link.download = `speech_review_${data.code}.json`;
+  link.click();
+};
+keep();
+</script>
+</html>

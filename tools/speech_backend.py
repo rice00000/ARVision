@@ -44,7 +44,7 @@ def kokoro_synthesizer(settings):
     """Kokoro-82M (open weights, Apache 2.0; https://huggingface.co/hexgrad/Kokoro-82M).
     Same voice on every computer. Needs: python3 -m pip install kokoro soundfile, and espeak-ng.
     settings: {"voice": "af_heart", "speed": 1.0}; the voice's first letter picks the accent
-    (a = American, b = British English)."""
+    (a = American, b = British English, h = Hindi)."""
     try:
         import numpy
         import soundfile

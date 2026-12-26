@@ -59,7 +59,7 @@ var _actions: Dictionary[StringName, Callable] = {
 	&"hint": _hint, &"easier": _harder.bind(-1), &"harder": _harder.bind(1), &"stay": _stay.bind(true),
 	&"adapt": _stay.bind(false), &"skip": _skip, &"stop": _stop, &"play": _play, &"opening": _go.bind(&"opening"),
 	&"hub": _go.bind(&"hub"),
-	&"preset": _preset, &"filter": _filter, &"look": _look, &"look_reset": Vision.reset,
+	&"language": _language, &"preset": _preset, &"filter": _filter, &"look": _look, &"look_reset": Vision.reset,
 	&"child": _child, &"new_child": _new_child, &"rename": _rename, &"remove": _remove, &"restore": _restore,
 	&"same_child": _same_child, &"shared": _shared, &"pet": _pet,
 	&"goodbye": _goodbye, &"check_in": _check_in,
@@ -289,7 +289,7 @@ func _titles(from: Dictionary) -> Array:
 func _look_card() -> Dictionary:
 	var view := Vision.view
 	var spot := "off" if view.focus_radius <= 0.0 else "%d cm" % roundi(view.focus_radius * 100.0)
-	return {presets = vision_presets.map(func(preset: VisionPreset) -> String: return preset.label), preset = Vision.preset,
+	return {languages = _titles(BakedSpeech.languages()), language = Vision.language, presets = vision_presets.map(func(preset: VisionPreset) -> String: return preset.label), preset = Vision.preset,
 		filters = views.map(func(filter: View) -> String: return filter.title), filter = view.title,
 		values = [["contrast", "Contrast", "%.1f" % view.contrast], ["brightness", "Brightness", "%+d" % roundi(view.brightness)],
 			["saturation", "Colour", "%.2f" % view.saturation], ["dim", "Dim", "%.1f" % view.dim], ["focus_radius", "Spotlight", spot],
@@ -435,6 +435,12 @@ func _go(place: StringName) -> void:
 	_pause(false)
 	Entry.redo_next = place == &"opening"
 	Entry.go_to(place)
+
+
+func _language(asked: Dictionary) -> void:
+	var to := str(asked.get("to"))
+	if BakedSpeech.languages().has(to):
+		Vision.set_language(to)
 
 
 func _preset(asked: Dictionary) -> void:

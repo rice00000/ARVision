@@ -9,6 +9,7 @@ extends Node
 ## size_scale    times every axis tagged scaled_by = &"size" (TrialAxis)
 ## help_scale    times the wait for help: 0.5 = twice as soon
 ## time_scale    times TrialDef.time_limit
+## language      what the guide speaks: "en", or a translation in content/voice/
 ## [/codeblock]
 ##
 ## Every change is reported as vision_changed with before and after, and bumps
@@ -31,6 +32,7 @@ var view := _own(View.new()):
 var size_scale := 1.0
 var help_scale := 1.0
 var time_scale := 1.0
+var language := "en"
 ## The preset this profile started from; edits keep it. Empty = none.
 var preset := ""
 ## Number of changes since this save began.
@@ -46,13 +48,14 @@ func load_state(data: Dictionary) -> void:
 	size_scale = clampf(data.get("size_scale", 1.0), SIZE_RANGE.x, SIZE_RANGE.y)
 	help_scale = clampf(data.get("help_scale", 1.0), HELP_RANGE.x, HELP_RANGE.y)
 	time_scale = clampf(data.get("time_scale", 1.0), TIME_RANGE.x, TIME_RANGE.y)
+	language = data.get("language", language)   # a new child starts with the language in use
 	preset = data.get("preset", "")
 	revision = int(data.get("revision", 0))
 
 
 func to_log() -> Dictionary:
 	return {view = view.to_log(), size_scale = size_scale, help_scale = help_scale,
-		time_scale = time_scale, preset = preset, revision = revision}
+		time_scale = time_scale, language = language, preset = preset, revision = revision}
 
 
 ## How much axes tagged [param kind] grow for this child; 1 for any other kind.
@@ -88,7 +91,11 @@ func set_time_scale(value: float) -> void:
 	change(func() -> void: time_scale = clampf(value, TIME_RANGE.x, TIME_RANGE.y))
 
 
-## Back to no customisation.
+func set_language(value: String) -> void:
+	change(func() -> void: language = value)
+
+
+## Back to no customisation; the language stays.
 func reset() -> void:
 	change(func() -> void:
 		view = View.new()

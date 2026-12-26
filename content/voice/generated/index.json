@@ -1,5 +1,5 @@
 {
-  "fingerprint": "94347769755d996cec00cade0443dbfc93afb4add61545edc126aab14ae325aa",
+  "fingerprint": "8fc3e00c14586eb1b71931781561ae7db4b3abfea96a001eee8a224a67f96650",
   "clips": {
     "0": "res://content/voice/generated/89e11fe5c6b05d702fe71160.ogg",
     "1": "res://content/voice/generated/e03341765602c2c5374a4524.ogg",
@@ -416,5 +416,980 @@
     "yum your pet loves it": "res://content/voice/generated/33f81d7dc4dcacb1a699b10d.ogg",
     "zebra": "res://content/voice/generated/fcc8f345056f8e71b2fdc5b2.ogg",
     "zones": "res://content/voice/generated/a6b24ba364f23a2af293192c.ogg"
+  },
+  "translations": {
+    "hi": {
+      "name": "हिन्दी",
+      "lines": {
+        "oh hello there": [
+          "अरे! नमस्ते!",
+          "res://content/voice/generated/108179f174a2cf17dfea3ac5.ogg"
+        ],
+        "i'm onion by the way": [
+          "मेरा नाम ऑनियन है।",
+          "res://content/voice/generated/e674a072fd812d8fa960527f.ogg"
+        ],
+        "i was getting things ready": [
+          "मैं यहाँ तैयारी कर रही थी।",
+          "res://content/voice/generated/0d14357f077006a8ead1c5f2.ogg"
+        ],
+        "nearly ready": [
+          "बस, थोड़ा-सा बाकी है।",
+          "res://content/voice/generated/9d66f76236dff2d6f20c6c7d.ogg"
+        ],
+        "could you help me with something": [
+          "ज़रा मेरी मदद करो न!",
+          "res://content/voice/generated/32be75074b621f0d68e261c7.ogg"
+        ],
+        "the table's missing piece": [
+          "मेज़ का खोया हुआ हिस्सा!",
+          "res://content/voice/generated/e5ca7d02734389e0b1ba109d.ogg"
+        ],
+        "would you pick it up for me": [
+          "ज़रा इसे उठा दो।",
+          "res://content/voice/generated/ed17184a99de86013259a223.ogg"
+        ],
+        "pinch your fingers together and keep them closed": [
+          "अँगूठा और उँगली मिलाकर पकड़ो, और पकड़े रहो।",
+          "res://content/voice/generated/a386b428e56ab27e839f3448.ogg"
+        ],
+        "set it in here then open your fingers": [
+          "इसे यहाँ रखो, फिर उँगलियाँ खोल दो।",
+          "res://content/voice/generated/f44c4b879156171d2fb28514.ogg"
+        ],
+        "give the cauldron a little tap": [
+          "जादुई हाँडी को धीरे से छुओ।",
+          "res://content/voice/generated/7a4163bf93621c2d1cfdccf9.ogg"
+        ],
+        "it hasn't done that in ages": [
+          "ऐसा तो बहुत दिनों बाद हुआ!",
+          "res://content/voice/generated/55a9d0de84de99ec078b32c9.ogg"
+        ],
+        "let me help you": [
+          "आओ, मैं मदद करती हूँ।",
+          "res://content/voice/generated/ebdad076b5158182e03fcb1d.ogg"
+        ],
+        "oh i'd nearly forgotten about these": [
+          "अरे! इन्हें तो मैं भूल ही गई थी।",
+          "res://content/voice/generated/a2c54ac9e483cbfd30edc108.ogg"
+        ],
+        "finding their place is usually my job care to join me": [
+          "इन्हें सही जगह रखना मेरा काम है। चलो, साथ में करें!",
+          "res://content/voice/generated/8c32fa260c3fa15957374749.ogg"
+        ],
+        "pick whichever one you'd like to start with": [
+          "जो अच्छा लगे, उसी से शुरू करो।",
+          "res://content/voice/generated/233b15681450a4c4e23b9501.ogg"
+        ],
+        "go on pick this one up": [
+          "चलो, इसे उठाओ।",
+          "res://content/voice/generated/a765977f12d26abfb1937088.ogg"
+        ],
+        "the shapes on the shelf show where things go": [
+          "रैक पर बने आकार बताते हैं कि क्या कहाँ रखना है।",
+          "res://content/voice/generated/1ecb18b656d67048cd4fdc3d.ogg"
+        ],
+        "aha right where it belongs now who's next": [
+          "वाह! बिल्कुल सही जगह। अब किसकी बारी है?",
+          "res://content/voice/generated/7ca0905a349d6380ca239720.ogg"
+        ],
+        "there everything's found its place": [
+          "लो, सब कुछ अपनी जगह पर आ गया।",
+          "res://content/voice/generated/01df6f8f03ed405beb0b5ce0.ogg"
+        ],
+        "we can come back to these": [
+          "इन्हें हम बाद में कर लेंगे।",
+          "res://content/voice/generated/9d8a567a774738b7e6c285b2.ogg"
+        ],
+        "if there's a table in front of you put both hands flat on it": [
+          "अगर सामने मेज़ है, तो दोनों हथेलियाँ उस पर टिकाकर रखो।",
+          "res://content/voice/generated/f8e789acb91bc109f500b5a1.ogg"
+        ],
+        "put both hands flat on the table for a moment": [
+          "थोड़ी देर के लिए दोनों हथेलियाँ मेज़ पर टिकाकर रखो।",
+          "res://content/voice/generated/2a7df061389b00dfb4b6b326.ogg"
+        ],
+        "got it that's your table": [
+          "समझ गई। यह रही तुम्हारी मेज़।",
+          "res://content/voice/generated/ceb99029c44263b4f76bcd78.ogg"
+        ],
+        "welcome to the workshop": [
+          "हमारे जादुई कमरे में स्वागत है।",
+          "res://content/voice/generated/0e1e9f4448aaaf6b6293ad80.ogg"
+        ],
+        "hello again": [
+          "फिर से नमस्ते!",
+          "res://content/voice/generated/7438e0f38a5bbda2d9c58be3.ogg"
+        ],
+        "it's a bit particular this place things wake up when they're ready": [
+          "यह जगह थोड़ी अनोखी है। यहाँ चीज़ें अपने समय पर जागती हैं।",
+          "res://content/voice/generated/f1ae1a351d0a5fea15f896aa.ogg"
+        ],
+        "the room has a few surprises left in it": [
+          "इस कमरे में अभी और भी मज़ेदार चीज़ें छिपी हैं।",
+          "res://content/voice/generated/0842ded792b75fd0aa264f17.ogg"
+        ],
+        "there are more waiting": [
+          "अभी और भी बाकी हैं।",
+          "res://content/voice/generated/3b35a849243c514d20b97a8e.ogg"
+        ],
+        "tap the cauldron to find your games": [
+          "खेल देखने के लिए जादुई हाँडी को छुओ।",
+          "res://content/voice/generated/a5b12a126c5fe6a50208a324.ogg"
+        ],
+        "need a little reminder i'll show you": [
+          "याद नहीं? कोई बात नहीं, मैं दिखाती हूँ।",
+          "res://content/voice/generated/de7409fd9348c1ebe6dbe684.ogg"
+        ],
+        "point at the one you want then pinch": [
+          "जो चाहिए, उसकी तरफ़ इशारा करो, फिर अँगूठा और उँगली मिलाओ।",
+          "res://content/voice/generated/0909687bf23f138c16550891.ogg"
+        ],
+        "which one do you want": [
+          "तुम्हें कौन-सा चाहिए?",
+          "res://content/voice/generated/42b950001c1798d147ec84f4.ogg"
+        ],
+        "someone wants to live here i can't do it alone can you help me": [
+          "कोई यहाँ रहना चाहता है। मैं अकेले नहीं कर सकती। मेरी मदद करो न!",
+          "res://content/voice/generated/788382bff78604446cd6453a.ogg"
+        ],
+        "this is your pet now open your hand and it will hop on": [
+          "अब यह तुम्हारा नन्हा दोस्त है। हाथ खोलो, यह उस पर कूदकर आ जाएगा।",
+          "res://content/voice/generated/5e093728f915959556214503.ogg"
+        ],
+        "open your hand and your pet will hop on": [
+          "हाथ खोलो, तुम्हारा नन्हा दोस्त उस पर कूदकर आ जाएगा।",
+          "res://content/voice/generated/fbcc23d2e5005f873d3e4817.ogg"
+        ],
+        "that means thank you": [
+          "इसका मतलब है, शुक्रिया!",
+          "res://content/voice/generated/ae87084ae0afdcddfda31535.ogg"
+        ],
+        "now pick a present for your pet": [
+          "अब अपने नन्हे दोस्त के लिए एक तोहफ़ा चुनो।",
+          "res://content/voice/generated/296fdb3daaec87e657c219b3.ogg"
+        ],
+        "oh looks like we've woken another one": [
+          "अरे! लगता है, हमने एक और को जगा दिया!",
+          "res://content/voice/generated/7de3984c9d6cb891415181ac.ogg"
+        ],
+        "oh the shelf is ready too": [
+          "अरे! रैक भी तैयार है।",
+          "res://content/voice/generated/c9001ccc036879d71908c83c.ogg"
+        ],
+        "well this one's ready for us": [
+          "लो, यह तो हमारे लिए तैयार है!",
+          "res://content/voice/generated/f015dda2d40f62fc6d85cd68.ogg"
+        ],
+        "someone has mixed up the colours": [
+          "किसी ने सारे रंग आपस में मिला दिए हैं।",
+          "res://content/voice/generated/322811e615046b49167184d5.ogg"
+        ],
+        "some shapes are hiding in here can you find them": [
+          "यहाँ कुछ टुकड़े छिपे हैं। उन्हें ढूँढो!",
+          "res://content/voice/generated/e2c8235c808a6c1901910aa6.ogg"
+        ],
+        "the dots are awake shall we see what they're up to": [
+          "बिंदियाँ जाग गई हैं। चलो, देखें वे क्या कर रही हैं।",
+          "res://content/voice/generated/3665e32ab916cd6a35a369e8.ogg"
+        ],
+        "magic dots put your hand on the ball then throw it the way they go": [
+          "जादुई बिंदियाँ! गेंद पर हाथ रखो, फिर जिधर बिंदियाँ जा रही हैं, उधर फेंको।",
+          "res://content/voice/generated/feab289978c8e0747e7555c0.ogg"
+        ],
+        "the butterflies have returned i wonder where they've been": [
+          "तितलियाँ लौट आई हैं। पता नहीं, कहाँ घूम रही थीं।",
+          "res://content/voice/generated/e7d5e767734a1d02c045a079.ogg"
+        ],
+        "this one's a little different we'll need something from your world": [
+          "यह खेल थोड़ा अलग है। इसमें तुम्हारी दुनिया की एक चीज़ चाहिए।",
+          "res://content/voice/generated/18e94808948f7f8618d387a1.ogg"
+        ],
+        "your pet is sleepy now it will be right here next time": [
+          "तुम्हारे नन्हे दोस्त को नींद आ रही है। अगली बार वह यहीं मिलेगा।",
+          "res://content/voice/generated/47afea20c923ac55ef2604c9.ogg"
+        ],
+        "all done for today": [
+          "आज के लिए बस?",
+          "res://content/voice/generated/78f38177142334bc7fcf5f94.ogg"
+        ],
+        "when you're ready to finish lift the gear": [
+          "जब जाना हो, तो इस पहिये को उठा लेना।",
+          "res://content/voice/generated/fd7af754c7253e316bef20ad.ogg"
+        ],
+        "well i'll do my best": [
+          "ठीक है। मैं पूरी कोशिश करूँगी।",
+          "res://content/voice/generated/e5d73a489aef469f108c95c5.ogg"
+        ],
+        "have you been here before": [
+          "क्या हम पहले मिल चुके हैं?",
+          "res://content/voice/generated/56f8aa095a3f366c7c716a17.ogg"
+        ],
+        "is this your pet": [
+          "क्या यह तुम्हारा नन्हा दोस्त है?",
+          "res://content/voice/generated/4a188fa4d39e32f9f554ab4a.ogg"
+        ],
+        "yes": [
+          "हाँ!",
+          "res://content/voice/generated/c4bcddf8385dd81459b1f829.ogg"
+        ],
+        "no": [
+          "नहीं।",
+          "res://content/voice/generated/f3b3ced4287944b915ad83b6.ogg"
+        ],
+        "continue": [
+          "आगे बढ़ो",
+          "res://content/voice/generated/9b8de932652819e9d9298d88.ogg"
+        ],
+        "your pet can't find its toys can you find them": [
+          "तुम्हारे नन्हे दोस्त को अपने खिलौने नहीं मिल रहे। उन्हें ढूँढ दो!",
+          "res://content/voice/generated/7c091702f50f60254cb4cfb0.ogg"
+        ],
+        "your pet's toys are on the table can you put them away": [
+          "तुम्हारे नन्हे दोस्त के खिलौने मेज़ पर पड़े हैं। उन्हें रैक में रख दो!",
+          "res://content/voice/generated/95fa7a5f13e837a4c0026fa3.ogg"
+        ],
+        "your pet has a big shelf can you help to fill it": [
+          "तुम्हारे नन्हे दोस्त की रैक बहुत बड़ी है। चलो, इसे भर दें!",
+          "res://content/voice/generated/290b6e3cbf3b8ed8c39c5194.ogg"
+        ],
+        "your pet loves bright colours can you put each toy with its colour": [
+          "तुम्हारे नन्हे दोस्त को चटक रंग पसंद हैं। हर खिलौने को उसी के रंग पर रखो!",
+          "res://content/voice/generated/b0a07852255546129f1b0776.ogg"
+        ],
+        "big toys and small toys can you help your pet put them away": [
+          "कुछ खिलौने बड़े हैं, कुछ छोटे। इन्हें रखने में नन्हे दोस्त की मदद करो!",
+          "res://content/voice/generated/13df0cca5346c2acf15c59ef.ogg"
+        ],
+        "these shadows look almost the same can you help your pet": [
+          "ये परछाइयाँ लगभग एक जैसी हैं। नन्हे दोस्त की मदद करो!",
+          "res://content/voice/generated/2fbfca2788c1fa3a32b9a226.ogg"
+        ],
+        "one of your pet's blocks has a different colour can you find it": [
+          "एक टुकड़े का रंग बाकी सबसे अलग है। उसे ढूँढो!",
+          "res://content/voice/generated/495e4468a7fe05bfe7f4fe10.ogg"
+        ],
+        "now the colours look almost the same can you find the different one": [
+          "अब रंग लगभग एक जैसे हैं। जो अलग है, उसे ढूँढो!",
+          "res://content/voice/generated/0f62fa617d626ccbbf8b6e75.ogg"
+        ],
+        "put each toy on the same shape": [
+          "हर खिलौने को उसी के जैसे आकार पर रखो!",
+          "res://content/voice/generated/2ce23c085f03fe5512d2d919.ogg"
+        ],
+        "put each toy on the same colour": [
+          "हर खिलौने को उसी के रंग पर रखो!",
+          "res://content/voice/generated/0e87b4675d29032fc86b6d8f.ogg"
+        ],
+        "big toy big shape small toy small shape": [
+          "बड़ा खिलौना, बड़े आकार पर। छोटा खिलौना, छोटे आकार पर!",
+          "res://content/voice/generated/7f54f17150d0517847559091.ogg"
+        ],
+        "that is not a toy find the toys": [
+          "यह खिलौना नहीं है। खिलौने ढूँढो!",
+          "res://content/voice/generated/d1702f71e2ed069dc1dee22c.ogg"
+        ],
+        "it fits": [
+          "बिल्कुल सही बैठा!",
+          "res://content/voice/generated/fd859ea29a8392ab2bfe5106.ogg"
+        ],
+        "not the same shape look again": [
+          "आकार अलग है। फिर से देखो!",
+          "res://content/voice/generated/7e5ba1f604aa4d200200901a.ogg"
+        ],
+        "not the same colour look again": [
+          "रंग अलग है। फिर से देखो!",
+          "res://content/voice/generated/743a67d84a24e3d57d27fbef.ogg"
+        ],
+        "not the same size look again": [
+          "इसका नाप अलग है। फिर से देखो!",
+          "res://content/voice/generated/07ed5ad1e969ad178bd09608.ogg"
+        ],
+        "look at the whole shape turn it in your hand": [
+          "पूरा आकार देखो। इसे हाथ में घुमाओ।",
+          "res://content/voice/generated/94df93d72ac3aeb40dfafef6.ogg"
+        ],
+        "two colours are the same which one is different": [
+          "दो का रंग एक जैसा है। अलग रंग वाला कौन-सा है?",
+          "res://content/voice/generated/8218c12c1131efa6a02b2eb6.ogg"
+        ],
+        "two are the same colour pinch the other one": [
+          "दो का रंग एक जैसा है। जो अलग है, उसे अँगूठे और उँगली से पकड़ो!",
+          "res://content/voice/generated/8e2e696a504173eeb1b4b92d.ogg"
+        ],
+        "two are the same colour pinch the other one to finish open menu and choose end practice": [
+          "दो का रंग एक जैसा है। जो अलग है, उसे अँगूठे और उँगली से पकड़ो! खत्म करने के लिए, खेलों की सूची खोलो और अभ्यास बंद करो।",
+          "res://content/voice/generated/dc567d1ec2600f2437d1673b.ogg"
+        ],
+        "look again which colour is different": [
+          "फिर से देखो। किसका रंग अलग है?",
+          "res://content/voice/generated/8794e91617e0529ac3dd2ce1.ogg"
+        ],
+        "yes now put it in this box": [
+          "हाँ! अब इसे इस डिब्बे में रखो।",
+          "res://content/voice/generated/1fd9dbf272462c0d546302e6.ogg"
+        ],
+        "look put it in the yellow box": [
+          "देखो! इसे पीले डिब्बे में रखो।",
+          "res://content/voice/generated/84ad057864a1ada43b233f2c.ogg"
+        ],
+        "all tidy everything is back home": [
+          "सब ठीक से लग गया! हर चीज़ अपने घर पहुँच गई।",
+          "res://content/voice/generated/45d34d0e599f0efb62d29e85.ogg"
+        ],
+        "every toy has its own place now": [
+          "अब हर खिलौने की अपनी जगह है।",
+          "res://content/voice/generated/56ba114baa2e4202e2f0c849.ogg"
+        ],
+        "now your pet can find everything": [
+          "अब नन्हे दोस्त को सब कुछ मिल जाएगा।",
+          "res://content/voice/generated/e0172e26d40a91ba4cc3f2e5.ogg"
+        ],
+        "your pet's toys are home again": [
+          "नन्हे दोस्त के खिलौने फिर से घर आ गए।",
+          "res://content/voice/generated/bc3f4ab6c9fcdcbaab5754ff.ogg"
+        ],
+        "your pet loves these colours": [
+          "नन्हे दोस्त को ये रंग बहुत पसंद आए।",
+          "res://content/voice/generated/653bc29fee7347823622b868.ogg"
+        ],
+        "your pet's blocks match now": [
+          "अब सब टुकड़ों का रंग एक जैसा है।",
+          "res://content/voice/generated/340c7bc078ebd9a341f05fdd.ogg"
+        ],
+        "your pet could not find it but you did": [
+          "नन्हे दोस्त को नहीं मिला, पर तुमने ढूँढ लिया!",
+          "res://content/voice/generated/c3ca6943624fe37de305fc34.ogg"
+        ],
+        "your pet is so happy you looked": [
+          "तुमने इतने ध्यान से देखा, नन्हा दोस्त बहुत खुश है।",
+          "res://content/voice/generated/45808e97f37c4967d1cb54ff.ogg"
+        ],
+        "that was hard your pet is glad you helped": [
+          "यह मुश्किल था! तुम्हारी मदद से नन्हा दोस्त बहुत खुश है।",
+          "res://content/voice/generated/1468454204e4b784d32a834e.ogg"
+        ],
+        "your pet has a friend who wants to study can you get the desk ready": [
+          "नन्हे दोस्त का एक साथी पढ़ना चाहता है। उसकी मेज़ तैयार कर दो!",
+          "res://content/voice/generated/e2711e38ea9b8fda8de1c332.ogg"
+        ],
+        "put each thing on its picture pinch it move it open your fingers": [
+          "हर चीज़ को उसकी तस्वीर पर रखो। अँगूठे और उँगली से पकड़ो, ले जाओ, फिर उँगलियाँ खोल दो।",
+          "res://content/voice/generated/82ef5e6a834d26c36626a6ef.ogg"
+        ],
+        "put each thing on the same shape pinch it move it open your fingers": [
+          "हर चीज़ को उसी के जैसे आकार पर रखो। अँगूठे और उँगली से पकड़ो, ले जाओ, फिर उँगलियाँ खोल दो।",
+          "res://content/voice/generated/fb4b9fd4b21c98a2d8d7e0da.ogg"
+        ],
+        "all tidy now a friend can study here": [
+          "सब तैयार! अब साथी यहाँ पढ़ सकता है।",
+          "res://content/voice/generated/5039d4b73067f1127f598fca.ogg"
+        ],
+        "the desk is ready time to learn": [
+          "मेज़ तैयार है। चलो, पढ़ाई शुरू!",
+          "res://content/voice/generated/dc8776ab9361709a25a1ae4b.ogg"
+        ],
+        "your pet's friend can study now": [
+          "अब नन्हे दोस्त का साथी पढ़ सकता है।",
+          "res://content/voice/generated/2f636c8fd037882ca19ad1e7.ogg"
+        ],
+        "your pet is hungry can you make a sandwich": [
+          "नन्हे दोस्त को भूख लगी है। उसके लिए सैंडविच बनाओ!",
+          "res://content/voice/generated/df3b76946f4ef4572ce21a91.ogg"
+        ],
+        "make the same sandwich start at the bottom": [
+          "वैसा ही सैंडविच बनाओ। सबसे नीचे से शुरू करो।",
+          "res://content/voice/generated/ba8d48a308710abb6e495f43.ogg"
+        ],
+        "look at the other sandwich start at the bottom what comes next": [
+          "दूसरे सैंडविच को देखो। नीचे से शुरू करो। अब आगे क्या आएगा?",
+          "res://content/voice/generated/56e9d84143ccf8292bd02085.ogg"
+        ],
+        "not that one look at the other sandwich what comes next": [
+          "यह नहीं। दूसरे सैंडविच को देखो। अब आगे क्या आएगा?",
+          "res://content/voice/generated/3360d5d2b711657567f38034.ogg"
+        ],
+        "look at what you made": [
+          "वाह! देखो, तुमने कितना अच्छा बनाया!",
+          "res://content/voice/generated/dd724324fa9af90df206bfcb.ogg"
+        ],
+        "yum your pet loves it": [
+          "वाह, मज़ेदार! नन्हे दोस्त को बहुत पसंद आया।",
+          "res://content/voice/generated/4a8ddde7a0d5cb1d75cae21b.ogg"
+        ],
+        "your pet's shapes are all mixed up can you find the right ones": [
+          "नन्हे दोस्त के टुकड़े आपस में मिल गए हैं। सही वाले ढूँढ दो!",
+          "res://content/voice/generated/ce162aafa2f2bda852271b3e.ogg"
+        ],
+        "look at the shape up here pinch the same one down there": [
+          "यहाँ ऊपर वाला टुकड़ा देखो। नीचे वैसा ही टुकड़ा अँगूठे और उँगली से पकड़ो!",
+          "res://content/voice/generated/e991e1768228a292cc70d57d.ogg"
+        ],
+        "this one only shows you pinch the same one down here": [
+          "यह तो सिर्फ़ दिखाने के लिए है। यहाँ नीचे वैसा ही पकड़ो!",
+          "res://content/voice/generated/2f1f332604c4bf45e073b332.ogg"
+        ],
+        "wave your hand to move them": [
+          "इन्हें हटाने के लिए हाथ हिलाओ।",
+          "res://content/voice/generated/338f38af50b0d2aaa85af3d2.ogg"
+        ],
+        "find the circle": [
+          "गोला ढूँढो!",
+          "res://content/voice/generated/eb282f6a4afef54963480650.ogg"
+        ],
+        "find the square": [
+          "चौकोर ढूँढो!",
+          "res://content/voice/generated/73ae0ad69ee99d7c76dcd1db.ogg"
+        ],
+        "find the triangle": [
+          "तिकोना ढूँढो!",
+          "res://content/voice/generated/16e62133920a9c927365aab7.ogg"
+        ],
+        "find the star": [
+          "तारा ढूँढो!",
+          "res://content/voice/generated/fc570b6e3ae8a8acdc449467.ogg"
+        ],
+        "find the heart": [
+          "दिल ढूँढो!",
+          "res://content/voice/generated/02d154a98205b44ebce902fa.ogg"
+        ],
+        "find the moon": [
+          "चाँद ढूँढो!",
+          "res://content/voice/generated/6024521da742d708b685f62c.ogg"
+        ],
+        "that's the circle": [
+          "यह गोला है।",
+          "res://content/voice/generated/663510cd94d8eef7766347cf.ogg"
+        ],
+        "that's the square": [
+          "यह चौकोर है।",
+          "res://content/voice/generated/c2a11add0155df29e5b430cd.ogg"
+        ],
+        "that's the triangle": [
+          "यह तिकोना है।",
+          "res://content/voice/generated/e7df021d142378cbe683bf09.ogg"
+        ],
+        "that's the star": [
+          "यह तारा है।",
+          "res://content/voice/generated/ccf2f0252ce965c7d04ab73c.ogg"
+        ],
+        "that's the heart": [
+          "यह दिल है।",
+          "res://content/voice/generated/3581ad067d356da5334e2da4.ogg"
+        ],
+        "that's the moon": [
+          "यह चाँद है।",
+          "res://content/voice/generated/d108a286ad4220e66291d289.ogg"
+        ],
+        "look the circle is moving pinch it": [
+          "देखो, गोला हिल रहा है। इसे अँगूठे और उँगली से पकड़ो!",
+          "res://content/voice/generated/c531543905f7390edaf31acf.ogg"
+        ],
+        "look the square is moving pinch it": [
+          "देखो, चौकोर हिल रहा है। इसे अँगूठे और उँगली से पकड़ो!",
+          "res://content/voice/generated/bf958839e7c609209aa5e380.ogg"
+        ],
+        "look the triangle is moving pinch it": [
+          "देखो, तिकोना हिल रहा है। इसे अँगूठे और उँगली से पकड़ो!",
+          "res://content/voice/generated/f83001bf76fb2bd887bce264.ogg"
+        ],
+        "look the star is moving pinch it": [
+          "देखो, तारा हिल रहा है। इसे अँगूठे और उँगली से पकड़ो!",
+          "res://content/voice/generated/a1e298e66dbf050d83891f96.ogg"
+        ],
+        "look the heart is moving pinch it": [
+          "देखो, दिल हिल रहा है। इसे अँगूठे और उँगली से पकड़ो!",
+          "res://content/voice/generated/b822d4a2fb2ee85321c2f76e.ogg"
+        ],
+        "look the moon is moving pinch it": [
+          "देखो, चाँद हिल रहा है। इसे अँगूठे और उँगली से पकड़ो!",
+          "res://content/voice/generated/aa71fc50993e205ecfb9bce6.ogg"
+        ],
+        "your pet has its shapes back": [
+          "नन्हे दोस्त को अपने सारे टुकड़े वापस मिल गए।",
+          "res://content/voice/generated/66ecf3bcc7198487caaec416.ogg"
+        ],
+        "your pet loves butterflies can you catch some": [
+          "नन्हे दोस्त को तितलियाँ बहुत पसंद हैं। कुछ तितलियाँ पकड़ो!",
+          "res://content/voice/generated/28402ac1033a584a790e97d8.ogg"
+        ],
+        "butterflies are flying all around you catch them with your net": [
+          "तुम्हारे चारों ओर तितलियाँ उड़ रही हैं! उन्हें जाल से पकड़ो।",
+          "res://content/voice/generated/259bd03abe5932e4e10ea9b8.ogg"
+        ],
+        "now the butterflies fly both ways can you catch them for your pet": [
+          "अब कुछ तितलियाँ इधर और कुछ उधर उड़ रही हैं। नन्हे दोस्त के लिए उन्हें पकड़ो!",
+          "res://content/voice/generated/6d434b4a006708a983595822.ogg"
+        ],
+        "now they fly both ways look which way each one flies": [
+          "अब कुछ इधर और कुछ उधर उड़ रही हैं! देखो, कौन-सी किधर जा रही है।",
+          "res://content/voice/generated/1e42f2fc7055f00a34cbc579.ogg"
+        ],
+        "so many butterflies can you catch some for your pet": [
+          "इतनी सारी तितलियाँ! नन्हे दोस्त के लिए कुछ पकड़ो!",
+          "res://content/voice/generated/7192d3aaaef16b578809a372.ogg"
+        ],
+        "so many butterflies most of them fly the same way swing your net to meet them": [
+          "इतनी सारी तितलियाँ! ज़्यादा तितलियाँ एक ही तरफ़ उड़ रही हैं। उनके सामने से जाल चलाओ।",
+          "res://content/voice/generated/51d3b16e8061438899a679e3.ogg"
+        ],
+        "the butterflies are very busy today can you catch some for your pet": [
+          "आज तितलियाँ बहुत तेज़ उड़ रही हैं। नन्हे दोस्त के लिए कुछ पकड़ो!",
+          "res://content/voice/generated/1516e3dd577d4f0363c2cf76.ogg"
+        ],
+        "pick up the net in front of you": [
+          "सामने रखा जाल उठाओ।",
+          "res://content/voice/generated/217c776e908f520399bcab22.ogg"
+        ],
+        "catch the butterflies swing your net to meet them": [
+          "तितलियाँ पकड़ो! उनके सामने से जाल चलाओ।",
+          "res://content/voice/generated/8264187f7ad8def517b9c9a7.ogg"
+        ],
+        "which way do most of them fly swing your net to meet them": [
+          "ज़्यादा तितलियाँ किधर उड़ रही हैं? उनके सामने से जाल चलाओ।",
+          "res://content/voice/generated/c8bf9f4a1e96cdc8d6dcb557.ogg"
+        ],
+        "it flew away look do it like this": [
+          "वह उड़ गई! देखो, ऐसे करो।",
+          "res://content/voice/generated/74f61d246ce0a80fc788de4b.ogg"
+        ],
+        "they flew away look which way most of them fly": [
+          "वे उड़ गईं! देखो, ज़्यादा तितलियाँ किधर जा रही हैं।",
+          "res://content/voice/generated/f9fec239672c05db69e876ff.ogg"
+        ],
+        "now they all fly the same way look do it like this": [
+          "अब सब एक ही तरफ़ उड़ रही हैं। देखो, ऐसे करो।",
+          "res://content/voice/generated/f1a903916cf2ae670282b29f.ogg"
+        ],
+        "now they fly slowly look do it like this": [
+          "अब वे धीरे-धीरे उड़ रही हैं। देखो, ऐसे करो।",
+          "res://content/voice/generated/834322967915095741232d79.ogg"
+        ],
+        "got them": [
+          "पकड़ लीं!",
+          "res://content/voice/generated/7128090ac2f8d3eb569ba71c.ogg"
+        ],
+        "just one more": [
+          "बस एक और!",
+          "res://content/voice/generated/1b950ad32a3d199026129442.ogg"
+        ],
+        "you caught them all let them fly free": [
+          "तुमने सब पकड़ लीं! अब उन्हें उड़ने दो।",
+          "res://content/voice/generated/c6ebce2c028562e17c143b26.ogg"
+        ],
+        "off they go they'll be back": [
+          "वे चली गईं। फिर आएँगी।",
+          "res://content/voice/generated/21d5cb1b1397096bc882eb2b.ogg"
+        ],
+        "they never do take the shortest way around": [
+          "ये कभी सीधे रास्ते से नहीं जातीं।",
+          "res://content/voice/generated/8b914a934abb6875f004707c.ogg"
+        ],
+        "now your pet wants to chase them too": [
+          "अब नन्हा दोस्त भी उनके पीछे भागना चाहता है।",
+          "res://content/voice/generated/46653b5bb40e1ddaae8abceb.ogg"
+        ],
+        "your pet loved watching you": [
+          "नन्हे दोस्त को तुम्हें देखकर बहुत मज़ा आया!",
+          "res://content/voice/generated/3514ef7c289c15406c9535ba.ogg"
+        ],
+        "your pet loved the butterflies": [
+          "नन्हे दोस्त को तितलियाँ बहुत पसंद आईं।",
+          "res://content/voice/generated/d8e767b342b5590869ada6db.ogg"
+        ],
+        "your pet has never seen so many butterflies": [
+          "नन्हे दोस्त ने इतनी तितलियाँ कभी नहीं देखीं।",
+          "res://content/voice/generated/68035b849308d3722139092e.ogg"
+        ],
+        "there is a magic wall in front of your pet can you break it": [
+          "नन्हे दोस्त के सामने एक जादुई दीवार है। उसे तोड़ दो!",
+          "res://content/voice/generated/2784118c99dbf5d6b0e72800.ogg"
+        ],
+        "magic dots throw the ball the way they go and the spell wall cracks": [
+          "जादुई बिंदियाँ! जिधर वे जा रही हैं, उधर गेंद फेंको, तो जादुई दीवार टूटेगी!",
+          "res://content/voice/generated/3cc5709ad0edefae634ed326.ogg"
+        ],
+        "put your hand on the ball watch the dots throw it the way most dots go": [
+          "गेंद पर हाथ रखो। बिंदियाँ देखो। जिधर ज़्यादा बिंदियाँ जा रही हैं, गेंद उधर फेंको।",
+          "res://content/voice/generated/2566244e792b350633b7e19b.ogg"
+        ],
+        "put your hand on the ball and watch the dots throw it the way most of them go": [
+          "गेंद पर हाथ रखो और बिंदियाँ देखो। जिधर ज़्यादा बिंदियाँ जा रही हैं, गेंद उधर फेंको।",
+          "res://content/voice/generated/e757ca6d2c03ae5bc50c5eb3.ogg"
+        ],
+        "put your hand on the ball": [
+          "गेंद पर हाथ रखो।",
+          "res://content/voice/generated/bf3c9121c5c06fe5ed24983b.ogg"
+        ],
+        "throw it the way the dots go": [
+          "जिधर बिंदियाँ जा रही हैं, उधर फेंको।",
+          "res://content/voice/generated/3980343473b2090749468369.ogg"
+        ],
+        "throw": [
+          "फेंको!",
+          "res://content/voice/generated/9a54a2c6e28e6ab54edc7296.ogg"
+        ],
+        "wait until the ball lights up then throw": [
+          "रुको, जब गेंद चमके, तब फेंको।",
+          "res://content/voice/generated/7c757783ad331a5a735f3643.ogg"
+        ],
+        "not that way they went this way try again": [
+          "उस तरफ़ नहीं। वे इस तरफ़ गई थीं। फिर से करो।",
+          "res://content/voice/generated/7dce231d3179991fcac00302.ogg"
+        ],
+        "now every dot goes the same way watch then throw": [
+          "अब सारी बिंदियाँ एक ही तरफ़ जा रही हैं। देखो, फिर फेंको।",
+          "res://content/voice/generated/c909e350893ff9f3be565327.ogg"
+        ],
+        "now some dots go the other way throw the ball with the bigger group": [
+          "अब कुछ बिंदियाँ दूसरी तरफ़ जा रही हैं। जिधर ज़्यादा बिंदियाँ जा रही हैं, गेंद उधर फेंको।",
+          "res://content/voice/generated/ff4ad979e28a1a3e12553dba.ogg"
+        ],
+        "yes now they all go together": [
+          "हाँ! अब सब साथ-साथ जा रही हैं।",
+          "res://content/voice/generated/256147021df6c4b006651bef.ogg"
+        ],
+        "yes the wall is cracking": [
+          "हाँ! दीवार टूट रही है।",
+          "res://content/voice/generated/0a0d5c818b1d2a87d751072b.ogg"
+        ],
+        "yes you broke the wall": [
+          "हाँ! तुमने दीवार तोड़ दी!",
+          "res://content/voice/generated/6fdd99d1fb9269c523c1f1dc.ogg"
+        ],
+        "your pet loved that": [
+          "नन्हे दोस्त को बहुत मज़ा आया!",
+          "res://content/voice/generated/28792b2ef1f47f24f52850f5.ogg"
+        ],
+        "a hand on the ball": [
+          "एक हाथ गेंद पर।",
+          "res://content/voice/generated/b2970edfa6bfae30b6726708.ogg"
+        ],
+        "now throw it any way you like": [
+          "अब इसे फेंको। जिधर मन करे!",
+          "res://content/voice/generated/0bc4aeff95dcd4f9a9b94cf0.ogg"
+        ],
+        "good throw now watch the dots and throw it the way they go": [
+          "बढ़िया! अब बिंदियाँ देखो, और जिधर वे जा रही हैं, उधर फेंको।",
+          "res://content/voice/generated/9b5d0d0a5fdfbcba137b8167.ogg"
+        ],
+        "the dots go this way so we throw it this way": [
+          "बिंदियाँ इस तरफ़ जा रही हैं, तो हम गेंद भी इसी तरफ़ फेंकेंगे।",
+          "res://content/voice/generated/418eed1a815a12567e08c8cf.ogg"
+        ],
+        "your turn put your hand on the ball": [
+          "अब तुम्हारी बारी! गेंद पर हाथ रखो।",
+          "res://content/voice/generated/ed421cf5807080727e63f4dc.ogg"
+        ],
+        "yes that's the way": [
+          "हाँ! ऐसे ही।",
+          "res://content/voice/generated/fea325b27a4d4043b947982e.ogg"
+        ],
+        "look they went this way let's try again": [
+          "देखो, वे इस तरफ़ गई थीं। चलो, फिर से करें।",
+          "res://content/voice/generated/5659b6f9d706f24f43c2ab7b.ogg"
+        ],
+        "you broke the wall now some dots will wander off go the way most of them go": [
+          "तुमने दीवार तोड़ दी! अब कुछ बिंदियाँ इधर-उधर जाएँगी। जिधर ज़्यादा बिंदियाँ जाएँ, उधर फेंको।",
+          "res://content/voice/generated/dff2b765e6bbcac92fb4e157.ogg"
+        ],
+        "so many little dots it all looks a bit jumbled doesn't it": [
+          "इतनी सारी छोटी-छोटी बिंदियाँ। सब उलझा-उलझा लगता है, है न?",
+          "res://content/voice/generated/08107ddbcc097cd9266be700.ogg"
+        ],
+        "but look some of them are moving together": [
+          "पर देखो, इनमें से कुछ साथ-साथ चल रही हैं।",
+          "res://content/voice/generated/374ed74212bd3976d7e89ea0.ogg"
+        ],
+        "watch which way they go": [
+          "देखो, वे किधर जा रही हैं।",
+          "res://content/voice/generated/6ab34bafa78d7dc78f1a9b9e.ogg"
+        ],
+        "take your time watch them for a moment": [
+          "आराम से। थोड़ी देर इन्हें देखो।",
+          "res://content/voice/generated/2a084f3b9ca44ac3400fef00.ogg"
+        ],
+        "have another look which way are they moving": [
+          "फिर से देखो। वे किधर जा रही हैं?",
+          "res://content/voice/generated/f3c44ca56ea35d751442cb65.ogg"
+        ],
+        "they were going this way let's try again": [
+          "वे इस तरफ़ जा रही थीं। चलो, फिर से करें।",
+          "res://content/voice/generated/5b5da94ca4a6d90edbb34803.ogg"
+        ],
+        "there you did that": [
+          "देखा! यह तुमने किया।",
+          "res://content/voice/generated/a01b8f266448b84869a6d0d2.ogg"
+        ],
+        "this way turn to your alchemy table": [
+          "इस तरफ़! अपनी जादुई मेज़ की तरफ़ मुड़ो।",
+          "res://content/voice/generated/c793023362c8741d2af9193d.ogg"
+        ],
+        "a spell wall point and pinch a card to play": [
+          "जादुई दीवार! खेलने के लिए किसी तस्वीर की तरफ़ इशारा करो और अँगूठा-उँगली मिलाओ।",
+          "res://content/voice/generated/c46db451043624381eec50e8.ogg"
+        ],
+        "your pet wants to see your cup can you turn it to look the same": [
+          "नन्हा दोस्त तुम्हारा कप देखना चाहता है। कप को घुमाओ, ताकि वह वैसा ही दिखे!",
+          "res://content/voice/generated/e64d0d39aa25577a6078793e.ogg"
+        ],
+        "this shadow is looking for its cup": [
+          "यह परछाई अपना कप ढूँढ रही है।",
+          "res://content/voice/generated/153af6d8826fcd8f190446e7.ogg"
+        ],
+        "hold the cup up where i can see it": [
+          "कप को ऊपर उठाकर पकड़ो, ताकि मैं उसे देख सकूँ।",
+          "res://content/voice/generated/d95aaaa22e3c2fdfb37438e4.ogg"
+        ],
+        "turn the cup slowly until it fits": [
+          "कप को धीरे-धीरे घुमाओ, जब तक वह परछाई जैसा न दिखे।",
+          "res://content/voice/generated/e12f0ec5b97936beebe5f9bd.ogg"
+        ],
+        "now just look at the cup press the button when it fits": [
+          "अब बस कप को देखो। जब वह परछाई जैसा दिखे, तो बटन दबाओ।",
+          "res://content/voice/generated/c9cb1b6fc0e010eca443d3c0.ogg"
+        ],
+        "hold it still which shadow is it making": [
+          "इसे हिलाओ मत। इसकी परछाई कौन-सी है?",
+          "res://content/voice/generated/1ec9ec600bdb69fecb42c0f4.ogg"
+        ],
+        "your pet likes your cup": [
+          "नन्हे दोस्त को तुम्हारा कप पसंद आया।",
+          "res://content/voice/generated/6486c835fa446d01f92fcf16.ogg"
+        ],
+        "need help put your hand up high and i'll help": [
+          "मदद चाहिए? हाथ ऊपर उठाओ, मैं मदद करूँगी।",
+          "res://content/voice/generated/fb0e871c61cb8cebb20ceda5.ogg"
+        ],
+        "last one": [
+          "बस, यह आख़िरी है!",
+          "res://content/voice/generated/a4700480bb53abfba27c1235.ogg"
+        ],
+        "to play again point at the yellow ball and pinch": [
+          "फिर से खेलने के लिए, पीली गेंद की तरफ़ इशारा करो और अँगूठा-उँगली मिलाओ।",
+          "res://content/voice/generated/c1de9ba301e562ca07dffbaf.ogg"
+        ],
+        "hi let's play a seeing game": [
+          "नमस्ते! चलो, देखने वाला खेल खेलें।",
+          "res://content/voice/generated/a9546231925d31b54c5efe6d.ogg"
+        ],
+        "all done great work today": [
+          "हो गया। आज तुमने बहुत अच्छा किया!",
+          "res://content/voice/generated/4f8a7728f2f6c32748da6220.ogg"
+        ],
+        "it's been lovely having you here": [
+          "तुम्हारे साथ बहुत अच्छा लगा।",
+          "res://content/voice/generated/20061ed89042f21e5d54cb5a.ogg"
+        ],
+        "i'll have everything ready for your next visit": [
+          "अगली बार के लिए मैं सब तैयार रखूँगी।",
+          "res://content/voice/generated/42565fa922c89e285ced9f20.ogg"
+        ],
+        "point and pinch a card to play pinch an arrow to see more levels": [
+          "खेलने के लिए किसी तस्वीर की तरफ़ इशारा करो और अँगूठा-उँगली मिलाओ। बाकी खेल देखने के लिए तीर के निशान पर ऐसा ही करो।",
+          "res://content/voice/generated/6316a6c2972d6d7700ff303a.ogg"
+        ],
+        "check in time let's see what your eyes can do today no help this time just try your best": [
+          "चलो, देखें आज तुम्हारी आँखें क्या-क्या देख पाती हैं। इस बार मदद नहीं मिलेगी। बस अपनी पूरी कोशिश करो।",
+          "res://content/voice/generated/4f55b2a35388adc9b34cb236.ogg"
+        ],
+        "new shapes put each one on its shadow": [
+          "नए आकार! हर एक को उसकी परछाई पर रखो।",
+          "res://content/voice/generated/9a90ffae4885244b0ccc68e3.ogg"
+        ],
+        "now find the block with the different colour": [
+          "अब अलग रंग वाला टुकड़ा ढूँढो।",
+          "res://content/voice/generated/e4657ab5adb703c190758cf5.ogg"
+        ],
+        "thank you that helps us see how your eyes are growing": [
+          "शुक्रिया! इससे हमें पता चलता है कि तुम्हारी नज़र कितनी बेहतर हो रही है।",
+          "res://content/voice/generated/ffa2e36b9fc884236cf5e471.ogg"
+        ],
+        "menu": [
+          "खेलों की सूची",
+          "res://content/voice/generated/552ce730ebfe52982e62815a.ogg"
+        ],
+        "close": [
+          "बंद करो",
+          "res://content/voice/generated/bf232f674d8da36ea37fb2c8.ogg"
+        ],
+        "cancel": [
+          "रहने दो",
+          "res://content/voice/generated/47c942ca338d13d90e14998a.ogg"
+        ],
+        "stop": [
+          "खेल रोको",
+          "res://content/voice/generated/1a447ed102644257e58cef19.ogg"
+        ],
+        "games": [
+          "खेल",
+          "res://content/voice/generated/3ec4f27c24d678a8eed9aa42.ogg"
+        ],
+        "play again": [
+          "फिर से खेलो",
+          "res://content/voice/generated/836077f93a7073a13b967488.ogg"
+        ],
+        "keep playing": [
+          "आगे खेलो",
+          "res://content/voice/generated/321ab87113720f563b02ad21.ogg"
+        ],
+        "replay tutorial": [
+          "फिर से सीखो",
+          "res://content/voice/generated/154d33c1a78198548b6cdcda.ogg"
+        ],
+        "choose a game": [
+          "एक खेल चुनो।",
+          "res://content/voice/generated/1818bf942d61c5f0dbb1b91b.ogg"
+        ],
+        "return to your game": [
+          "अपने खेल पर वापस जाओ।",
+          "res://content/voice/generated/bade83d1472228747acb2be3.ogg"
+        ],
+        "back to the game menu": [
+          "खेलों की सूची पर वापस जाओ।",
+          "res://content/voice/generated/6b42e7bf6181f893c0c852a6.ogg"
+        ],
+        "stop this game": [
+          "यह खेल बंद करो",
+          "res://content/voice/generated/0f4d949967fc786349b1af21.ogg"
+        ],
+        "stop this game and go back to the levels": [
+          "यह खेल बंद करके वापस जाओ।",
+          "res://content/voice/generated/3df50c13f0dfabf70e78939b.ogg"
+        ],
+        "end practice and return to the levels": [
+          "अभ्यास बंद करके वापस जाओ।",
+          "res://content/voice/generated/9362f8a15f31e7410d398aee.ogg"
+        ],
+        "point and pinch to open the game menu": [
+          "खेलों की सूची खोलने के लिए इसकी तरफ़ इशारा करो और अँगूठा-उँगली मिलाओ।",
+          "res://content/voice/generated/63b6cbff4d2622109a8d0cc2.ogg"
+        ],
+        "point and pinch to keep playing or choose a game": [
+          "आगे खेलने के लिए इसकी तरफ़ इशारा करो और अँगूठा-उँगली मिलाओ, या कोई और खेल चुनो।",
+          "res://content/voice/generated/433d1c081bf4c113532fc81f.ogg"
+        ],
+        "scroll up": [
+          "ऊपर",
+          "res://content/voice/generated/e3b8105f4080cce52be3391e.ogg"
+        ],
+        "scroll down": [
+          "नीचे",
+          "res://content/voice/generated/f9679e953e7bf1d9df679199.ogg"
+        ],
+        "the dots": [
+          "जादुई बिंदियाँ",
+          "res://content/voice/generated/994b3615066c370d969859d7.ogg"
+        ],
+        "butterflies": [
+          "तितलियाँ",
+          "res://content/voice/generated/b43d8730e8d3cbfeaebf7c91.ogg"
+        ],
+        "odd color": [
+          "अलग रंग",
+          "res://content/voice/generated/c4fe6ce326e8efa41ad792d1.ogg"
+        ],
+        "hidden shapes": [
+          "छिपे टुकड़े",
+          "res://content/voice/generated/971bb0f307a4ed814ea4ff3f.ogg"
+        ],
+        "turn to fit": [
+          "कप घुमाओ",
+          "res://content/voice/generated/8645dc898a75eb625cc56805.ogg"
+        ],
+        "everyday objects": [
+          "रोज़ की चीज़ें",
+          "res://content/voice/generated/0741d2320cb1b742dee1189a.ogg"
+        ],
+        "find objects": [
+          "चीज़ें ढूँढो",
+          "res://content/voice/generated/6cc39aa710c16bf352f0a84a.ogg"
+        ],
+        "alchemy table": [
+          "जादुई मेज़",
+          "res://content/voice/generated/8531fe3d0f692e5498bc67f2.ogg"
+        ],
+        "spell wall": [
+          "जादुई दीवार",
+          "res://content/voice/generated/1b2fbf218312e9de293ec634.ogg"
+        ],
+        "tidy the shelf": [
+          "रैक सजाओ",
+          "res://content/voice/generated/6238a173e62b21850005125a.ogg"
+        ],
+        "tidy the shelf level 1": [
+          "रैक सजाओ, पहला भाग",
+          "res://content/voice/generated/ec67785aecb9ed6c7da58c4d.ogg"
+        ],
+        "tidy the shelf level 2": [
+          "रैक सजाओ, दूसरा भाग",
+          "res://content/voice/generated/7dd4c66b570453c08a4a3886.ogg"
+        ],
+        "tidy the shelf level 4": [
+          "रैक सजाओ, चौथा भाग",
+          "res://content/voice/generated/b48aaf20c7187741b2477f14.ogg"
+        ],
+        "tidy the shelf level 5": [
+          "रैक सजाओ, पाँचवाँ भाग",
+          "res://content/voice/generated/eeae2bc67a0aae52b41dac67.ogg"
+        ],
+        "tidy the shelf level 6": [
+          "रैक सजाओ, छठा भाग",
+          "res://content/voice/generated/7cce093245cbb59dfb42c66b.ogg"
+        ],
+        "odd color level 1": [
+          "अलग रंग, पहला भाग",
+          "res://content/voice/generated/4838c7f9b956792f784d4e05.ogg"
+        ],
+        "odd color level 2": [
+          "अलग रंग, दूसरा भाग",
+          "res://content/voice/generated/92253f4afb9b417e297b6b6b.ogg"
+        ],
+        "ready to study": [
+          "पढ़ने की मेज़",
+          "res://content/voice/generated/11531a7b5f9f608b850125b0.ogg"
+        ],
+        "bookshelf match": [
+          "किताबों की रैक",
+          "res://content/voice/generated/f1a47861c5430a46c8bb83a2.ogg"
+        ],
+        "make a sandwich": [
+          "सैंडविच बनाओ",
+          "res://content/voice/generated/d3954992272bf222babab6ee.ogg"
+        ],
+        "catch the butterflies": [
+          "तितलियाँ पकड़ो",
+          "res://content/voice/generated/73e04e2051054984affb87ee.ogg"
+        ],
+        "catch the butterflies level 1": [
+          "तितलियाँ पकड़ो, पहला भाग",
+          "res://content/voice/generated/4fcae3be46c64008ec8dc561.ogg"
+        ],
+        "catch the butterflies level 2": [
+          "तितलियाँ पकड़ो, दूसरा भाग",
+          "res://content/voice/generated/b84c5dee373d55e3a98fa21a.ogg"
+        ],
+        "catch the butterflies level 3": [
+          "तितलियाँ पकड़ो, तीसरा भाग",
+          "res://content/voice/generated/f45b736b04773e6543266b6b.ogg"
+        ],
+        "catch the butterflies level 4": [
+          "तितलियाँ पकड़ो, चौथा भाग",
+          "res://content/voice/generated/df049118c4288830e2d80ec0.ogg"
+        ],
+        "break the spell wall": [
+          "जादुई दीवार तोड़ो",
+          "res://content/voice/generated/ba47804688a4d00441d7c869.ogg"
+        ],
+        "break the wall level 1": [
+          "दीवार तोड़ो, पहला भाग",
+          "res://content/voice/generated/37ba644cc307949ffd64906b.ogg"
+        ],
+        "break the wall level 2": [
+          "दीवार तोड़ो, दूसरा भाग",
+          "res://content/voice/generated/92c3dc12ecfc0940b3219d61.ogg"
+        ]
+      }
+    }
   }
 }

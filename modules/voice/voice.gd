@@ -32,6 +32,7 @@ var fixed_elevation := NAN
 const FONT_SIZE := 72
 const PIXEL := 0.0006
 const BOLDER := 0.35
+const HINDI := preload("res://content/voice/fonts/hindi.tres")
 const PLATE := preload("res://modules/voice/subtitle_plate.gdshader")
 const PLATE_PAD := Vector2(0.028, 0.016)   # metres round the text
 const GLIDE := 0.45   # seconds to glide to a new place after the head turned far
@@ -70,6 +71,7 @@ func _ready() -> void:
 	_label.visible = false
 	var font := FontVariation.new()
 	font.base_font = ThemeDB.fallback_font
+	font.fallbacks = [HINDI]
 	font.variation_embolden = BOLDER
 	_label.font = font
 	var plate := ShaderMaterial.new()
@@ -192,13 +194,13 @@ func plate_size() -> Vector2:
 
 func _say(text: String) -> void:
 	_end_line(false)   # a newer line cuts off the one playing
-	_label.text = text
-	_fit_plate(text)
+	_label.text = BakedSpeech.shown(text, Vision.language)
+	_fit_plate(_label.text)
 	var was_up := _label.visible
 	_label.visible = true
 	if not was_up or turned_away() > recentre_degrees:
 		_place()   # a new line: placed where the child looks; a line right after another keeps its place
-	var stream := BakedSpeech.stream(text)
+	var stream := BakedSpeech.stream(text, Vision.language)
 	_player.stream = stream
 	var spoken := 0.0
 	if stream != null:

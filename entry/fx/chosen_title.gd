@@ -6,6 +6,7 @@ extends Node3D
 ## moves while it is up. Big and high-contrast for low vision; the name is also spoken (the sound label).
 
 const FONT := preload("res://entry/assets/fonts/luckiest_guy.woff2")
+const HINDI := preload("res://content/voice/fonts/hindi.tres")
 const CREAM := Color(0.97, 0.93, 0.82)
 const INK := Color(0.10, 0.09, 0.09)
 const FLARE := 0.15
@@ -45,7 +46,7 @@ var _sounds: Sounds
 static func show_over(parent: Node, name: String, at: Vector3, eye: Vector3) -> ChosenTitle:
 	var title := ChosenTitle.new()
 	title.name = "chosen_title"
-	title.text = name
+	title.text = BakedSpeech.shown(name, Vision.language)
 	parent.add_child(title)
 	title.global_position = at
 	title.look_at(eye, Vector3.UP, true)   # square to the child's eyes (from above it would read squashed)
@@ -57,7 +58,10 @@ static func show_over(parent: Node, name: String, at: Vector3, eye: Vector3) -> 
 func _build() -> void:
 	var outline := FONT_SIZE / 5
 	var shadow := FONT_SIZE / 14
-	var size := FONT.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE)
+	var font := FontVariation.new()
+	font.base_font = FONT
+	font.fallbacks = [HINDI]
+	var size := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE)
 	var pad := outline + shadow + 8
 	var view := SubViewport.new()
 	view.name = "letters"
@@ -68,7 +72,7 @@ func _build() -> void:
 	add_child(view)
 	var label := Label.new()
 	label.text = text
-	label.add_theme_font_override(&"font", FONT)
+	label.add_theme_font_override(&"font", font)
 	label.add_theme_font_size_override(&"font_size", FONT_SIZE)
 	label.add_theme_color_override(&"font_color", CREAM)
 	label.add_theme_color_override(&"font_outline_color", INK)

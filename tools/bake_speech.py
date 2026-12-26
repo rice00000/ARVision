@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 CONFIG = ROOT / "content/voice/speech.tts"
 OUT = ROOT / "content/voice/generated"
 INDEX = OUT / "index.json"
+TRANSLATIONS = {path.stem: path for path in sorted((ROOT / "content/voice").glob("*.json"))}   # hi.json -> "hi"
 STRING = r'"(?:\\.|[^"\\])*"'
 LITERAL = re.compile(r'#[^\n]*|' + STRING)
 # Everything that reaches the voice: say / instruct, Onion.line and the hub's spoken labels (Megan, Nov 18: every
@@ -107,7 +108,7 @@ def collect(config):
 
     def add(text):
         for part in re.split(r'%[-+0-9.]*[sdf]', text):
-            key = " ".join(re.sub(r"(?:[^\w']|_)+", " ", part.lower()).split())
+            key = key_of(part)
             if key:
                 phrases.setdefault(key, part.strip())
 
@@ -135,13 +136,22 @@ def collect(config):
     return dict(sorted(phrases.items()))
 
 
+def key_of(text):
+    return " ".join(re.sub(r"(?:[^\w']|_)+", " ", text.lower()).split())
+
+
+def lines_of(translation):
+    """English line -> its translation, over all groups."""
+    return {english: said for group in translation["groups"] for english, said in group["lines"].items()}
+
+
 def digest(value):
     return hashlib.sha256(json.dumps(value, ensure_ascii=False, sort_keys=True).encode()).hexdigest()
 
 
 def write_json(path, value):
     temporary = path.with_suffix(path.suffix + ".tmp")
-    temporary.write_text(json.dumps(value, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    temporary.write_text(json.dumps(value, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
     temporary.replace(path)
 
 
@@ -172,8 +182,19 @@ def bake(check, report):
     settings = {"format": "ogg-vorbis-mono-q0-v1", "voices": config["voices"]}
     clips = {key: "res://content/voice/generated/" + digest([settings, text])[:24] + ".ogg"
              for key, text in phrases.items()}
-    pending = [key for key, path in clips.items() if not (ROOT / path[6:]).exists()]
-    fingerprint = digest([settings, phrases])
+    wanted = [(config["voices"], text, clips[key]) for key, text in phrases.items()]
+    translations = {}
+    for code, path in TRANSLATIONS.items():
+        translation = json.loads(path.read_text(encoding="utf-8"))
+        voice = {"kokoro": translation["voice"]}
+        lines = {}
+        for english, said in lines_of(translation).items():
+            clip = "res://content/voice/generated/" + digest([settings["format"], voice, said])[:24] + ".ogg"
+            lines[key_of(english)] = [said, clip]
+            wanted.append((voice, said, clip))
+        translations[code] = {"name": translation["name"], "lines": lines}
+    pending = [one for one in wanted if not (ROOT / one[2][6:]).exists()]
+    fingerprint = digest([settings, phrases, translations])
     previous = json.loads(INDEX.read_text(encoding="utf-8")) if INDEX.exists() else {}
     fresh = not pending and previous.get("fingerprint") == fingerprint
     if check:
@@ -183,32 +204,34 @@ def bake(check, report):
     OUT.mkdir(parents=True, exist_ok=True)
     if pending:
         import soundfile as sf
-        speak = synthesizer(config["voices"])
-        for done, key in enumerate(pending, 1):
+        speakers = {}
+        for done, (voice, text, clip) in enumerate(pending, 1):
+            if digest(voice) not in speakers:
+                speakers[digest(voice)] = synthesizer(voice)
             report(state="generating", done=done, total=len(pending))
             descriptor, name = tempfile.mkstemp(prefix=".speech-", suffix=".tmp", dir=OUT)
             os.close(descriptor)
             temporary = Path(name)
             encoded = temporary.with_suffix(".ogg.tmp")
             try:
-                speak(phrases[key], temporary)
+                speakers[digest(voice)](text, temporary)
                 audio, rate = sf.read(temporary, dtype="float32", always_2d=True)
                 if len(audio) == 0:
-                    raise RuntimeError("Empty speech audio: " + phrases[key])
+                    raise RuntimeError("Empty speech audio: " + text)
                 # Maximum Vorbis compression; WAV is only a synthesis intermediate.
                 sf.write(encoded, audio.mean(axis=1), rate, format="OGG", subtype="VORBIS", compression_level=1.0)
-                encoded.replace(ROOT / clips[key][6:])
+                encoded.replace(ROOT / clip[6:])
             finally:
                 temporary.unlink(missing_ok=True)
                 encoded.unlink(missing_ok=True)
     if not fresh:
-        write_json(INDEX, {"fingerprint": fingerprint, "clips": clips})
-        active = {Path(path).name for path in clips.values()}
+        write_json(INDEX, {"fingerprint": fingerprint, "clips": clips, "translations": translations})
+        active = {Path(clip).name for _, _, clip in wanted}
         for path in OUT.iterdir():
             if path.suffix in (".wav", ".ogg") and path.name not in active:
                 path.unlink()
                 path.with_suffix(path.suffix + ".import").unlink(missing_ok=True)
-    report(state="ready", generated=len(pending), total=len(clips))
+    report(state="ready", generated=len(pending), total=len(wanted))
 
 
 def main():
@@ -239,7 +262,7 @@ def main():
     seen, due = None, 0.0
     while True:
         config = json.loads(CONFIG.read_text(encoding="utf-8"))
-        sources = [CONFIG, *(p for d in config["say_sources"] for p in (ROOT / d).rglob("*.gd")),
+        sources = [CONFIG, *TRANSLATIONS.values(), *(p for d in config["say_sources"] for p in (ROOT / d).rglob("*.gd")),
                    *(p for d in config["resource_roots"] for p in (ROOT / d).rglob("*.tres"))]
         stamp = [(str(p), p.stat().st_mtime_ns) for p in sorted(sources)]
         if stamp != seen:
