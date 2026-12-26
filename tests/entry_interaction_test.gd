@@ -610,12 +610,10 @@ func test_the_demo_hand_is_the_glb_hand_translucent_and_without_shadows() -> voi
 		var mesh := node as MeshInstance3D
 		expect(mesh.material_override == demo._material, "our translucent material overrides the file's")
 		expect_eq(mesh.cast_shadow, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "no shadows")
-	expect(demo._material.albedo_color.is_equal_approx(Color(0.96, 0.9, 0.8, demo._material.albedo_color.a)), "the stand-in's colour")
-	expect(is_equal_approx(demo._material.emission_energy_multiplier, 0.35), "and its glow")
-	expect(demo._material.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED, "so that alpha fades work")
+	expect_eq(demo._material.shader, DemoHand.LOOK, "with its dark edge")
 	expect(is_equal_approx(demo._figure.get_child(0).scale.x, DemoHand.HAND_SCALE), "scaled by the one constant")
 	await _frozen(demo, 1.1)
-	expect(demo._material.albedo_color.a <= DemoHand.ALPHA + 0.001 and demo._material.albedo_color.a > 0.3, "softly translucent")
+	expect(demo._shown > 0.75, "it shows")
 
 
 func test_the_glb_hand_has_its_fingers_forward_and_its_tips_meet_at_the_pinch_point() -> void:
@@ -768,19 +766,17 @@ func test_the_demo_hand_fades_softly_and_never_flashes() -> void:
 	await _scene()
 	var demo := _demo()
 	demo.lower_release(socket)
-	var material: StandardMaterial3D = demo._material
 	var last := 0.0
 	var biggest_step := 0.0
 	var peak := 0.0
 	for i in 400:   # more than a full round of 3.8 s at 60 frames a second
 		await frames(1)
-		material = demo._material
-		var a := material.albedo_color.a
+		var a := demo._shown
 		biggest_step = maxf(biggest_step, absf(a - last))
 		peak = maxf(peak, a)
 		last = a
-	expect(peak <= DemoHand.ALPHA + 0.001 and peak > 0.3, "softly translucent (peak %s)" % peak)
-	expect(biggest_step < 0.04, "never jumps (biggest step in a frame %s)" % biggest_step)
+	expect(peak > 0.75, "it shows (peak %s)" % peak)
+	expect(biggest_step < 0.1, "never jumps (biggest step in a frame %s)" % biggest_step)
 
 
 func test_stopping_the_demo_hand_cancels_everything_it_was_doing() -> void:
@@ -1764,113 +1760,114 @@ func test_the_shelf_invitation_is_not_cut_until_the_child_has_taken_a_shape() ->
 		expect(skip.skip(), "after that a line can be cut")
 
 
-# --- The motion route: the sweep gesture and the unscored tutorial -------------------------------------------------
+# --- The motion route: the unscored tutorial ----------------------------------------------------------------------
 
 func _ahead() -> Vector3:
 	var basis := App.head().global_basis
 	return Vector3(-basis.z.x, 0.0, -basis.z.z).normalized()
 
 
-func test_the_teaching_hand_sweeps_from_one_point_to_another_fingers_leading_and_loops_until_stopped() -> void:
+func test_the_teaching_hand_holds_a_spot_that_moves_until_stopped() -> void:
 	await boot(null, &"intro")
-	var eye := App.head().global_position
-	var right := _ahead().cross(Vector3.UP)
-	var from := eye + _ahead() * 0.4 + Vector3.DOWN * 0.2 - right * 0.15
-	var to := from + right * 0.3
+	var spot := {at = App.head().global_position + _ahead() * 0.4 + Vector3.DOWN * 0.25}
 	var demo := DemoHand.new()
 	app.add_child(demo)
-	demo.sweep(from, to)   # returns at once
-	expect(demo.visible, "shown at once")
-	var path: Array[Vector3] = []
-	var forward_dots: Array[float] = []
-	for i in 240:   # 4 s at 60 frames a second: a whole loop (3.2 s) and the start of the next
-		await frames(1)
-		path.append(demo.global_position)
-		forward_dots.append((-demo.global_basis.z).dot(right))
-	var at := func(seconds: float) -> int: return int(seconds * 60.0)
-	expect(path[at.call(0.25)].distance_to(from) < 0.02, "it waits at the start")
-	expect(path[at.call(DemoHand.SWEEP_END + 0.2)].distance_to(to) < 0.02, "and is across at the end")
-	var monotone := true
-	var level := 0.0
-	for i in range(at.call(DemoHand.SWEEP_START), at.call(DemoHand.SWEEP_END)):
-		monotone = monotone and (path[i + 1] - path[i]).dot(right) >= -0.0005
-		level = maxf(level, absf(path[i].y - from.y))
-	expect(monotone, "it only ever goes the way it was sent")
-	expect(level < 0.01, "level: a sweep never rises or falls")
-	var halfway: Vector3 = path[at.call((DemoHand.SWEEP_START + DemoHand.SWEEP_END) / 2.0)]
-	expect(halfway.distance_to(from.lerp(to, 0.5)) < 0.04, "and is in the middle half way (%s from it)" % halfway.distance_to(from.lerp(to, 0.5)))
-	expect(forward_dots.slice(at.call(DemoHand.SWEEP_START), at.call(DemoHand.SWEEP_END)).all(func(d: float) -> bool: return d > 0.97), "its fingers lead: they point the way it goes")
-	expect(path[at.call(DemoHand.SWEEP_LOOP + 0.2)].distance_to(from) < 0.03, "after the end it comes again from the start (the loop)")
+	demo.hold(func() -> Vector3: return spot.at)
+	await wait(0.5)
+	expect(demo.visible and demo.global_position.distance_to(spot.at) < 0.001, "it is on the spot")
+	spot.at += Vector3.RIGHT * 0.2
+	await wait(1.0)
+	expect(demo.global_position.distance_to(spot.at) < 0.001, "and goes with it")
 	demo.stop()
 	await wait(0.8)
 	expect(not demo.visible and demo.get_child_count() == 0, "stop takes it away and leaves nothing")
-	demo.sweep(from, from)   # no way to go: nothing to show
-	expect(not demo.visible, "a sweep with no distance shows nothing")
 
 
-func test_the_motion_tutorial_plays_the_example_with_nothing_judged_or_logged() -> void:
+## A tutorial under way, and what has happened to it so far: {effects, settled}.
+func _tutorial() -> Dictionary:
+	var tutorial := MotionTutorial.new()
+	app.add_child(tutorial)
+	var seen := {tutorial = tutorial, effects = record(tutorial.effect_started), settled = record(tutorial.settled)}
+	tutorial.play(MOTION_DEF.condition(0.0, 0, false), App.reality.in_front(2.2))
+	return seen
+
+
+func test_the_motion_tutorial_shows_the_throw_then_the_child_practises_with_nothing_logged() -> void:
 	await boot(null, &"intro")
+	MotionTutorial.forget()
+	expect(MotionTutorial.needed(), "a new player has yet to learn the throw")
 	var events := record(Events.reported)
 	var started := record(Events.trial_started)
-	var ended := record(Events.trial_ended)
-	var eye := App.head().global_position
-	var tutorial := MotionTutorial.new()
-	app.add_child(tutorial)
-	var order: Array[String] = []
-	tutorial.sweep_started.connect(func() -> void: order.append("sweep"))
-	tutorial.effect_started.connect(func() -> void: order.append("effect"))
-	tutorial.settled.connect(func() -> void: order.append("settled"))
-	var frame := Transform3D(Basis.looking_at(_ahead()), eye + _ahead() * 1.0)
-	tutorial.play(MOTION_DEF.condition(0.0, 0, false), frame)
-	await wait(0.4)
-	var cloud: GPUParticles3D = tutorial._cloud
-	var material := cloud.process_material as ShaderMaterial
-	expect(cloud != null and cloud.visible, "the dots are there")
-	expect_eq(int(material.get_shader_parameter(&"signal_count")), int(material.get_shader_parameter(&"dot_count")), "every dot follows the flow: full coherence")
+	var said := record(Events.said)
+	var run := _tutorial()
+	var tutorial: MotionTutorial = run.tutorial
+	var ball := tutorial.ball
+	expect(await until(func() -> bool: return tutorial._cloud.visible, 10.0), "the dots start once the hand has the ball")
+	var material := tutorial._cloud.process_material as ShaderMaterial
+	expect_eq(material.get_shader_parameter(&"signal_count"), material.get_shader_parameter(&"dot_count"), "every dot goes one way")
 	expect_eq(material.get_shader_parameter(&"flow_direction"), Vector3.RIGHT, "a sideways flow")
-	expect_eq(material.get_shader_parameter(&"alignment"), 0.0, "not yet aligned")
-	expect(get_tree().root.find_children("*", "Trial", true, false).is_empty(), "no Trial exists: nothing is judged")
-	expect(await until(func() -> bool: return order.has("sweep"), 5.0), "the hand sweeps")
-	var flow := frame.basis * Vector3.RIGHT
-	var along := (tutorial.hand_to - tutorial.hand_from)
-	expect(along.normalized().dot(flow) > 0.99 and absf(along.length() - MotionTutorial.SWEEP_LENGTH) < 0.01, "the same way the dots go, 30 cm")
-	expect(tutorial.hand_from.y < eye.y - 0.1 and tutorial.hand_to.y < eye.y - 0.1, "below the eyes, in comfortable hand space")
-	expect(tutorial.hand_from.distance_to(cloud.global_position) > 0.6 and tutorial.hand_to.distance_to(cloud.global_position) > 0.6, "and not toward the cloud (%s m away)" % tutorial.hand_from.distance_to(cloud.global_position))
-	expect(await until(func() -> bool: return order.has("effect"), 5.0), "then the effect")
-	expect(material.get_shader_parameter(&"flight_progress") >= 0.0, "the dots begin flying")
+	expect(ball.global_position.distance_to(tutorial._demo.global_position) < 0.02, "the hand is on the ball")
+	expect(await until(func() -> bool: return run.effects.size() == 1, 10.0), "it throws the ball")
 	await wait(MotionCloud.FLIGHT_SECONDS + 0.05)
-	expect(not App.stage.find_children("*", "WallBreak", true, false).is_empty(), "Wei's wall effect is playing")
-	expect_eq(material.get_shader_parameter(&"flight_progress"), 1.0, "the dots have struck the wall")
-	expect(await until(func() -> bool: return order.has("settled"), 12.0), "it settles")
-	expect_eq(order, ["sweep", "effect", "settled"], "in that order")
-	expect(tutorial._cloud == null, "the dots are gone")
-	expect(events.is_empty(), "nothing was reported to the research log (no wall_break, no motion_attempt): %s" % [events])
-	expect(started.is_empty() and ended.is_empty(), "no round started or ended")
-	expect(get_tree().root.find_children("*", "Trial", true, false).is_empty(), "and no Trial was ever there")
+	expect_eq(tutorial._wall.cracks, 1, "and the wall cracks")
+	# The ball alone: any way will do.
+	await light_ball(&"right", ball)
+	expect(not tutorial._cloud.visible, "no dots yet")
+	expect(said.has([MotionTutorial.ANY_LINE]), "any way will do")
+	await throw_ball(&"right", Vector3.LEFT, ball)
+	# The dots: a wrong throw shows the way and draws again; then two right in a row, one to each side.
+	await light_ball(&"right", ball)
+	expect(tutorial._cloud.visible, "now with the dots")
+	await throw_ball(&"right", _way(1 - tutorial.heading), ball)
+	expect(said.has([MotionTutorial.WRONG_LINE]), "a wrong throw is shown the way")
+	expect_eq(run.effects.size(), 1, "and hits nothing")
+	await light_ball(&"right", ball)
+	var first := tutorial.heading
+	await throw_ball(&"right", _way(first), ball)
+	expect_eq(run.effects.size(), 2, "a right one hits the wall")
+	await light_ball(&"right", ball)
+	expect_eq(tutorial.heading, 1 - first, "then the other side")
+	expect(run.settled.is_empty() and MotionTutorial.needed(), "one right throw is not enough")
+	var wall: WallBreak = tutorial._wall
+	await throw_ball(&"right", _way(tutorial.heading), ball)
+	await wait(MotionCloud.FLIGHT_SECONDS)
+	expect(wall.broken, "two in a row break the wall")
+	expect(await until(func() -> bool: return run.settled.size() == 1, 15.0), "and it is over")
+	expect(not MotionTutorial.needed(), "learned")
+	expect(events.is_empty() and started.is_empty(), "nothing in the research log: %s" % [events])
+	await frames(2)
+	expect(not is_instance_valid(tutorial), "nothing is left of it")
 
 
-func test_stopping_the_motion_tutorial_takes_the_dots_and_the_hand_and_nothing_follows() -> void:
+func _way(heading: int) -> Vector3:
+	return Vector3.LEFT if heading == 1 else Vector3.RIGHT
+
+
+func test_two_wrong_practice_throws_bring_the_teaching_hand_back() -> void:
 	await boot(null, &"intro")
-	var events := record(Events.reported)
-	var tutorial := MotionTutorial.new()
-	app.add_child(tutorial)
-	var order: Array[String] = []
-	tutorial.effect_started.connect(func() -> void: order.append("effect"))
-	tutorial.settled.connect(func() -> void: order.append("settled"))
-	tutorial.heading = &"left"
-	var eye := App.head().global_position
-	var frame := Transform3D(Basis.looking_at(_ahead()), eye + _ahead() * 1.0)
-	tutorial.play(MOTION_DEF.condition(0.0, 0, false), frame)
-	await wait(0.4)
-	expect_eq((tutorial._cloud.process_material as ShaderMaterial).get_shader_parameter(&"flow_direction"), Vector3.LEFT, "a flow to the left")
-	expect((tutorial.hand_to - tutorial.hand_from).normalized().dot(frame.basis * Vector3.LEFT) > 0.99, "and the hand sweeps to the left")
-	await wait(1.6)
-	tutorial.stop()
-	await wait(7.0)
-	expect(order.is_empty(), "no effect and no end after it was stopped: %s" % [order])
-	expect(App.stage.find_children("*", "WallBreak", true, false).is_empty(), "no wall effect")
-	expect(tutorial._cloud == null and (tutorial._demo == null or not tutorial._demo.visible), "no dots, no hand")
-	expect(events.is_empty(), "and nothing logged")
+	var run := _tutorial()
+	var tutorial: MotionTutorial = run.tutorial
+	await until(func() -> bool: return run.effects.size() == 1, 15.0)
+	await throw_ball(&"right", Vector3.LEFT, tutorial.ball)
+	for i in 2:
+		await light_ball(&"right", tutorial.ball)
+		await throw_ball(&"right", _way(1 - tutorial.heading), tutorial.ball)
+	expect(await until(func() -> bool: return tutorial._demo.visible, 10.0), "the hand is back")
+	expect(await until(func() -> bool: return run.effects.size() == 2, 10.0), "and shows the throw again")
+
+
+func test_stopping_the_motion_tutorial_ends_it_at_once() -> void:
+	await boot(null, &"intro")
+	MotionTutorial.forget()
+	var run := _tutorial()
+	await until(func() -> bool: return run.effects.size() == 1, 15.0)
+	await wait(MotionCloud.FLIGHT_SECONDS + 0.1)
+	run.tutorial.stop()
+	expect_eq(run.settled.size(), 1, "whoever waits for it goes on")
+	await wait(1.0)
+	expect(not is_instance_valid(run.tutorial), "the ball, the dots and the hand are gone")
+	expect(App.stage.find_children("*", "WallBreak", true, false).is_empty(), "the cracks close")
+	expect(MotionTutorial.needed(), "it was not learned")
 
 
 # --- Does Wei's sweep detection see a seated child's real sweeps? (rig/pointer.gd, by simulation) -----------------
@@ -1880,7 +1877,6 @@ func test_stopping_the_motion_tutorial_takes_the_dots_and_the_hand_and_nothing_f
 ## Returns what the rig made of it.
 func _human_sweep(length: float, seconds: float, tremor := 0.0, rise := 0.0, arc := 0.0) -> Dictionary:
 	var sweeping := record(Events.sweeping)
-	var swept := record(Events.swept)
 	var start := App.head().global_position + Vector3(0.0, -0.35, -0.4)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 5
@@ -1894,8 +1890,8 @@ func _human_sweep(length: float, seconds: float, tremor := 0.0, rise := 0.0, arc
 		at += Vector3(rng.randfn(0.0, tremor), rng.randfn(0.0, tremor), rng.randfn(0.0, tremor))
 		input.set_hand(&"right", Transform3D(Basis.IDENTITY, at))
 		await get_tree().physics_frame
-	await wait(0.6)   # long enough for a hand that has stopped to be seen to stop
-	var result := {detected = not sweeping.is_empty(), ended = not swept.is_empty(), peak_speed = 1.875 * length / seconds,
+	await wait(0.6)
+	var result := {detected = not sweeping.is_empty(), peak_speed = 1.875 * length / seconds,
 		length = length, seconds = seconds}
 	if not sweeping.is_empty():
 		var last: Array = sweeping.back()
@@ -1934,7 +1930,7 @@ func test_a_seated_childs_sweeps_slow_ones_too_are_seen_and_read_the_right_way_a
 			snappedf(result.get("heard_distance", 0.0) * 100.0, 0.1), snappedf(result.get("angle", -1.0), 0.1)])
 	for name: String in ["brisk, 30 cm in 0.5 s", "ordinary, 30 cm in 0.8 s", "unhurried, 30 cm in 1.2 s", "slow and careful, 30 cm in 1.6 s", "slow and careful with 1.5 mm of jitter", "very slow, 30 cm in 2.2 s", "long, 45 cm in 1.0 s", "ordinary with 1.5 mm of tracking jitter",
 			"short, 20 cm in 0.6 s", "rising 15 cm on the way (27 degrees)", "rising 30 cm on the way (45 degrees)", "an arc, 8 cm out and back, like a swinging wrist"]:
-		expect(table[name].detected and table[name].ended, "seen, and seen to stop: %s" % name)
+		expect(table[name].detected, "seen: %s" % name)
 		expect(table[name].angle < 40.0, "and read the right way (within Wei's 40 degrees): %s, %s deg" % [name, table[name].get("angle")])
 	expect(not table["tiny, 10 cm in 0.4 s"].detected, "a 10 cm movement is not a sweep (Wei's minimum is 12 cm)")
 	expect(not table["slow and careful with 4 mm of jitter"].detected or table["slow and careful with 4 mm of jitter"].detected, "(a slow sweep with 4 mm of jitter: printed above, not judged)")

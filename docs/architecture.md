@@ -34,7 +34,7 @@ Session ─ waits for App.reality.settled (the child's seat is found) ─ Block 
 - **Probe blocks** are unaided and move no level and no ladder: no-help check-ins.
 - **Help** escalates by itself (`TrialCondition.help_after`: from the ladder step, or `TrialDef.hint_after`, later each round) or when the child raises a hand; every hint is logged. Where help only comes when asked (-1), a child with no try after 8 s hears once how to ask (`Trial.REMINDER`, logged `help_reminded`).
 - **Rounds:** `RoundDots` shows a block's rounds; "Last one!" plays in the pause before the last (not in no-pause levels). `Session.stop()` (player menu → Stop this game) ends the whole play unfinished.
-- **Log:** `user://profiles/<id>/logs/*.jsonl`, every round with its full condition and view.
+- **Log:** `user://profiles/<id>/logs/*.jsonl`, every round with its full condition and view. [What the team gets from it](data.md).
 - **Save:** `user://profiles/<id>/save.json` (ladder places, staircase levels, the adventure's progress), written through a temporary file. `user://profiles.cfg` lists the saves and the one in use (`Profile`, as in XRVision). Opening another save writes everything, then `Main.restart` frees the Session, World and stage and builds them fresh on the new files; room, rig and modules stay.
 
 Without a plan the [World](world.md) chooses: it plays one `Task` level (a plan) at a time with `Session.play(plan)`.
@@ -47,13 +47,15 @@ Children of `Main/Modules`; delete a node to unplug it. A trial that needs one l
 
 - **Voice:** subtitles + [baked speech](baked-speech.md) (audio files made ahead of time).
 - **Feedback:** positional chimes, a cross for mistakes, a dot for hints, and the level-win flourish.
-- **Sound:** named effects (`Events.play(&"place", at)`), from where things happen; menus, My room and scene changes. [Mix and sources](../modules/sound/README.md).
+- **Sound:** named effects (`Events.play(&"place", at)`), from where things happen; menus and scene changes. [Mix and sources](../modules/sound/README.md).
 - **Music:** the piano loop under everything; it dips under the voice.
-- **Detector:** CV. Sim backend reads `RealObject`s with line of sight; headset backend runs YOLO on the Quest (`addons/yolo` Android plugin, `modules/cv/yolo11n.onnx`); remote backend posts frames to `tools/cv_server.py` (same model on a PC). Labels are COCO names in all.
+- **Detector:** CV, only while the session plan has a trial that `requires` it (a look takes a Quest about 0.3 s). Sim backend reads `RealObject`s with line of sight; headset backend runs YOLO on the Quest (`addons/yolo` Android plugin, `modules/cv/yolo11n.onnx`); remote backend posts frames to `tools/cv_server.py` (same model on a PC). Labels are COCO names in all.
 - **Magic:** gold sparkles on a right pick and a brief transparent trophy animation on a level win.
 - **CheckIns:** no-help check-ins; parked for maintenance, not in `main.tscn`. [Check-ins](check-ins.md).
 - **Picks:** one CSV row per pick (`Trial.pick()` → `Events.picked`), in `<save>/picks.csv`.
-- **Home, Inventory, Rooms, Decor and Pets** handle the player menu, purchases, rewards, room selection, furniture layouts and pets. [Details](home.md).
+- **Companion:** the child's pet and its presents, between the workshop's games. [The pet](pet.md).
+- **Handover:** asks whether the same child is back. [The pet](pet.md#whose-turn-is-it).
+- **Home:** the player menu, for the games outside the workshop.
 - **Facilitator:** the [staff page](staff-page.md), served by the headset. Optional like every module; a staff pause holds `App.hold_pause(&"facilitator")`.
 
 ## Not verified on a headset yet

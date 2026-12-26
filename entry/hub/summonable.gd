@@ -36,7 +36,7 @@ func leave() -> void:
 
 ## The level the next go plays (the hub sets it, from the game's own row); null = [method recommended].
 var level: TaskLevel
-## The level the last go played: the hub gives its stones (Wei's [code]TaskProgress.complete[/code]).
+## The level the last go played: the hub marks it done ([method TaskProgress.complete]).
 var played_level: TaskLevel
 
 
@@ -45,7 +45,7 @@ func place() -> Place:
 	return null
 
 
-## Wei's task this game's levels live in, or null (no stones by level).
+## Wei's task this game's levels live in, or null.
 func task() -> Task:
 	return null
 
@@ -90,9 +90,14 @@ func recommended() -> TaskLevel:
 	return least
 
 
+## The level the next go plays.
+func next_level() -> TaskLevel:
+	return level if level != null else recommended()
+
+
 ## What the next go plays (and forgets the hub's pick).
 func take_level() -> TaskLevel:
-	var next := level if level != null else recommended()
+	var next := next_level()
 	level = null
 	played_level = next
 	return next

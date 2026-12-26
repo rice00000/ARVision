@@ -13,11 +13,11 @@
 [sub_resource type="Resource" id="wall_1"]
 script = ExtResource("3_block")
 trial = ExtResource("4_motion")
-rounds = 8
+rounds = 9
 ladder = ExtResource("ladder_steady_flow")
-intro = "Magic dots! Sweep your hand the way they flow, then hold still. Get it right and the spell wall cracks!"
+intro = "Magic dots! Throw the ball the way they go, and the spell wall cracks!"
 ray = false
-pause_between = 3.0
+pause_between = 2.5
 
 [sub_resource type="Resource" id="level_1"]
 script = ExtResource("2_plan")
@@ -31,17 +31,19 @@ script = ExtResource("5_level")
 id = &"steady_flow"
 project = &"flow"
 title = "Steady Flow"
+wish = "A spell wall is in your pet's way. Can you break it?"
+thanks = "Your pet loved seeing the wall crack."
 picture = ExtResource("pic_steady_flow")
 plan = SubResource("level_1")
 
 [sub_resource type="Resource" id="wall_2"]
 script = ExtResource("3_block")
 trial = ExtResource("4_motion")
-rounds = 8
+rounds = 9
 ladder = ExtResource("ladder_mixed_flow")
-intro = "Magic dots! Sweep your hand the way they flow, then hold still. Get it right and the spell wall cracks!"
+intro = "Magic dots! Throw the ball the way they go, and the spell wall cracks!"
 ray = false
-pause_between = 3.0
+pause_between = 2.5
 
 [sub_resource type="Resource" id="level_2"]
 script = ExtResource("2_plan")

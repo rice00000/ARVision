@@ -82,18 +82,6 @@ static func disc(parent: Node3D, radius: float, height: float, at: Vector3, mat:
 	return display(parent, mesh, at, mat)
 
 
-static func label(parent: Node3D, text: String, at: Vector3, pixels: float) -> Label3D:
-	var lettering := Label3D.new()
-	lettering.text = text
-	lettering.font_size = 42
-	lettering.pixel_size = pixels
-	lettering.modulate = CREAM
-	lettering.outline_size = 0
-	parent.add_child(lettering)
-	lettering.position = at
-	return lettering
-
-
 static func counter(parent: Node3D, wells: Array[Vector3], plate: Vector3) -> void:
 	var dark := material(DEEP)
 	slab(parent, Vector3(0.669, 0.039, 0.459), 0.022, Vector3(0, -0.0275, -0.233), dark)
@@ -102,7 +90,8 @@ static func counter(parent: Node3D, wells: Array[Vector3], plate: Vector3) -> vo
 	for across: float in [-0.28, 0.28]:
 		for depth: float in [-0.08, -0.40]:
 			box(parent, Vector3(0.04, 0.57, 0.045), Vector3(across, -0.32, depth), dark)
-	slab(parent, Vector3(0.326, 0.003, 0.327), 0.014, Vector3(-0.169, 0.0013, -0.199), dark)
+	var one_row := wells.size() <= 2
+	slab(parent, Vector3(0.326, 0.003, 0.165 if one_row else 0.327), 0.014, Vector3(-0.169, 0.0013, wells[0].z if one_row else -0.199), dark)
 	var rim := material(Color("#54827a"))
 	var well := material(Color("#244c4a"))
 	for at in wells:
@@ -111,8 +100,6 @@ static func counter(parent: Node3D, wells: Array[Vector3], plate: Vector3) -> vo
 	var dish: Node3D = PLATE.instantiate()
 	parent.add_child(dish)
 	dish.position = plate
-	label(parent, "PREP", Vector3(-0.166, 0.002, -0.023), 0.00029).rotation.x = -PI * 0.5
-	label(parent, "BUILD", Vector3(0.165, 0.002, -0.023), 0.00029).rotation.x = -PI * 0.5
 
 
 static func sample(parent: Node3D, recipe: Array[String]) -> void:
@@ -121,12 +108,10 @@ static func sample(parent: Node3D, recipe: Array[String]) -> void:
 	body.rotation.x = -0.69
 	body.position = Vector3(0, 0.036, 0.048)
 	var dark := material(DEEP)
-	var bronze := material(Color("#c6a36f"))
 	slab(parent, Vector3(0.212, 0.014, 0.133), 0.014, Vector3(0, 0.007, -0.021), dark)
+	slab(body, Vector3(0.221, 0.010, 0.329), 0.020, Vector3(0, 0.149, -0.036), material(CREAM)).rotation.x = PI * 0.5
 	slab(body, Vector3(0.207, 0.012, 0.315), 0.013, Vector3(0, 0.149, -0.034), dark).rotation.x = PI * 0.5
-	box(body, Vector3(0.181, 0.003, 0.012), Vector3(0, 0.297, -0.035), bronze)
 	box(parent, Vector3(0.196, 0.028, 0.008), Vector3(0, 0.025, 0.047), dark).rotation.x = -0.30
-	label(parent, "SAMPLE", Vector3(0, 0.025, 0.053), 0.00044).rotation.x = -0.30
 	var bottom := 0.033
 	var layers: Array[String] = ["bread"]
 	layers.append_array(recipe)

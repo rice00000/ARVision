@@ -22,6 +22,8 @@ const FILE := "save.json"
 
 var _data: Dictionary = {}
 var _queued := false
+## What the file holds now, so an event that changes nothing writes nothing.
+var _written := ""
 
 
 func _ready() -> void:
@@ -56,13 +58,16 @@ func _flush() -> void:
 func write() -> void:
 	for node in get_tree().get_nodes_in_group(GROUP):
 		_capture(node)
+	var text := JSON.stringify(JSON.from_native({version = VERSION, nodes = _data}), "\t")
+	if text == _written:
+		return
 	var path := _path()
 	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
 	var file := FileAccess.open(path + ".tmp", FileAccess.WRITE)
 	if file == null:
 		push_error("[Save] Cannot open temporary save: %s" % path)
 		return
-	file.store_string(JSON.stringify(JSON.from_native({version = VERSION, nodes = _data}), "\t"))
+	file.store_string(text)
 	file.flush()
 	var error := file.get_error()
 	file.close()
@@ -70,6 +75,8 @@ func write() -> void:
 		error = DirAccess.rename_absolute(path + ".tmp", path)
 	if error != OK:
 		push_error("[Save] Could not replace save (%s): %s" % [error_string(error), path])
+		return
+	_written = text
 
 
 ## Re-reads the file and puts every saveable back to what it says, dropping
@@ -87,6 +94,7 @@ func _path() -> String:
 
 func _read() -> void:
 	_data = {}
+	_written = ""
 	if not FileAccess.file_exists(_path()):
 		return
 	var encoded: Variant = JSON.parse_string(FileAccess.get_file_as_string(_path()))

@@ -612,6 +612,17 @@ class JointActor:
         if not res.get("matched"):
             self.wait(0.50, stop_on=stop_on)
 
+    def hold(self, side, point):
+        self.face(point)
+        pinch_local = self.template.local_pinch_mid(side, pinch=0.0, scale=self.hand_scale)
+        palm, rot = self.solve_palm_for_contact(side, point, pinch_local)
+        self.move_hand(side, palm, end_rot=rot, at=point)
+
+    def throw(self, side, way, seconds=0.25):
+        hand = self._hand(self._state, side)
+        self.move_hand(side, add(hand.palm_pos, way), end_rot=hand.palm_rot, seconds=seconds)
+        self.wait(0.05)
+
     def help(self, side="right"):
         down = self._hand(self._state, side).palm_pos
         x = self.body.profile.shoulder_half_width * (-1 if side == "left" else 1)

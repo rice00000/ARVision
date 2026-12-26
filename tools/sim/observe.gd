@@ -112,7 +112,7 @@ static func world() -> Dictionary:
 			var entry: Array = world.menu.get("_buttons")[button]
 			buttons.append({id = button.id, position = button.global_position, normal = button.global_basis.z,
 				current = entry[1] == world.current(entry[0]), done = App.main.progress.is_done(entry[0], entry[1]),
-				title = (button.get_node(^"Look/Title") as Label3D).text, reward = App.main.progress.reward(entry[0], entry[1])})
+				title = (button.get_node(^"Look/Title") as Label3D).text})
 		var scroll := []
 		for control: UITarget in world.menu.find_children("level_scroll_*", "UITarget", false, false):
 			scroll.append({id = control.id, position = control.global_position, enabled = control.collision_layer != 0})

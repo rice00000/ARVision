@@ -10,7 +10,7 @@ trial = ExtResource("3_motion")
 rounds = 2
 probe = true
 difficulty = 0.2
-intro = "Magic dots! Sweep your hand the way they flow."
+intro = "Magic dots! Put your hand on the ball, then throw it the way they go."
 ray = false
 pause_between = 1.0
 

@@ -31,7 +31,7 @@ class Perception:
     freeze: float           # chance a round gets no answer at all (it times out)
     touch: float            # chance of touching a toy in reach instead of pointing
     search: float           # seconds of looking per toy
-    fumble: float           # chance a sweep is too small to count
+    fumble: float           # chance the ball is thrown before it lights up
     colour_gap: float       # hue difference (fraction of the wheel) told apart half the time
 
 
@@ -111,9 +111,9 @@ class Policy:
         threshold = p.motion_threshold + (p.depth_cost if plane == "depth" else 0.0)
         return guess + (p.accuracy - guess) * logistic((coherence - threshold) / p.motion_slope)
 
-    def wrong_heading(self, heading, competing):
+    def wrong_heading(self, heading, competing, lateral):
         opposite = {"right": "left", "left": "right", "toward": "away", "away": "toward"}[heading]
-        if competing and self.chance(0.7):
+        if lateral or competing and self.chance(0.7):
             return opposite
         return self.rng.choice([h for h in HEADINGS if h != heading])
 

@@ -1,6 +1,6 @@
 extends TestCase
-## The 3D motion task (trials/motion): the sweep classifier, then rounds played
-## through SimInput. Particles do not simulate headless, so the shader is
+## The 3D motion task (trials/motion): which side a throw means, then rounds played with
+## the ball through SimInput. Particles do not simulate headless, so the shader is
 ## checked by the parameters the trial sets, not by pixels.
 
 const MotionTrial := preload("res://trials/motion/motion_trial.gd")
@@ -8,21 +8,17 @@ const RANDOM := preload("res://trials/motion/motion.tres")
 const COMPETING := preload("res://trials/motion/motion_competing.tres")
 const WALL := preload("res://trials/motion/motion_demo.tres")
 const HEADINGS := [&"right", &"left", &"toward", &"away"]
-## A wrong sweep counts once its hand has stopped this long (Pointer.sweep_stop_seconds and a margin).
-const SETTLE := 0.55
+const RIGHT := {&"direction": 1.0}
 
-# -- the classifier -----------------------------------------------------------
+# -- the side of a throw ------------------------------------------------------
 
-func test_classifier_judges_the_level_direction() -> void:
-	for flow: Vector3 in MotionTrial.FLOWS:
-		var result := _classify(flow * 0.2, flow)
-		expect(result.correct, "a sweep along %s is right" % flow)
-		expect(is_zero_approx(result.angle_degrees), "no angle error along %s" % flow)
-		expect(not _classify(-flow * 0.2, flow).correct, "the opposite sweep is wrong")
-	expect(_classify(Vector3(0.2, 0.0, 0.15), Vector3.RIGHT).correct, "a 37 degree drift is within tolerance")
-	expect(not _classify(Vector3(0.2, 0.0, 0.18), Vector3.RIGHT).correct, "a 42 degree drift is not")
-	expect(not _classify(Vector3(0.0, 0.0, 0.2), Vector3.RIGHT).correct, "a sweep at right angles is wrong")
-	expect(is_zero_approx(_classify(Vector3(0.2, 0.15, 0.0), Vector3.RIGHT).angle_degrees), "rising on the way does not count")
+func test_a_throw_means_the_nearest_side_the_dots_can_go() -> void:
+	for i in 4:
+		expect_eq(_side(MotionTrial.FLOWS[i] * 0.2, 4), i, "along %s" % MotionTrial.FLOWS[i])
+	expect_eq(_side(Vector3(0.2, 0.1, -0.15), 2), 0, "a forward, rising throw to the right is still right")
+	expect_eq(_side(Vector3(0.0, 0.0, -0.2), 2), -1, "straight ahead is no side when the dots go right or left")
+	expect_eq(_side(Vector3(0.05, 0.2, 0.0), 2), -1, "a hand raised for help is no side")
+	expect_eq(_side(Vector3(-0.05, -0.2, 0.05), 4), -1, "a hand dropped to the lap is no side")
 
 
 # -- the task definitions -----------------------------------------------------
@@ -75,159 +71,175 @@ func test_direction_is_random_across_rounds_when_not_pinned() -> void:
 	expect_eq(load("res://trials/motion/motion_demo.tres").condition(0.0, 0, false).value(&"direction"), 5.0, "the tech demo is lateral")
 
 
-func test_sweeps_as_the_round_starts_are_not_answers() -> void:
-	await boot(plan_of(RANDOM, 1, false, 0.0, null, {&"direction": 1.0}))
+func test_nothing_counts_before_the_ball_is_taken() -> void:
+	await boot(plan_of(RANDOM, 1, false, 0.0, null, RIGHT))
 	var ended := record(Events.trial_ended)
 	var reports := record(Events.reported)
 	App.session.run()
 	await until(_round_is.bind(0))
 	var trial := App.session.trial
-	var frame: Transform3D = trial.get("_frame")
-	var start := App.head().global_position + Vector3(0.2, -0.4, -0.4)
-	input.set_hand(&"right", Transform3D(Basis.IDENTITY, start))
-	await frames(2)
-	await _glide(&"right", start, start + frame.basis.x * 0.25, 0.3) # a hand settling, 0.3 s into the round
-	await _glide(&"right", start + frame.basis.x * 0.25, start, 0.3) # and back
-	await wait(SETTLE)
-	expect(trial.is_running() and ended.is_empty(), "not judged, right as it was")
-	expect_eq(trial.tries, 0, "no try, wrong as the way back was")
+	expect(not trial.get_node(^"Cloud").visible, "no dots yet")
+	var start := App.head().global_position + Vector3(0.0, -0.3, -0.4)
+	for i in 3: # waving from side to side, through the ball
+		await glide(&"right", start + Vector3.LEFT * 0.3, start + Vector3.RIGHT * 0.3, 0.4)
+		await glide(&"right", start + Vector3.RIGHT * 0.3, start + Vector3.LEFT * 0.3, 0.4)
+	expect(trial.is_running() and trial.tries == 0 and ended.is_empty(), "waving answers nothing")
+	expect_eq(_ball().state, ThrowBall.State.WAITING, "and does not take the ball")
 	expect(not reports.any(func(args: Array) -> bool: return String(args[0]).begins_with("motion_")), "nothing logged")
-	await _sweep(&"right", Vector3.RIGHT)
-	expect_eq(ended.size(), 1, "the same sweep once the round is under way")
 
 
-func test_wrong_sweeps_count_tries_and_the_flow_stays() -> void:
-	await boot(plan_of(RANDOM, 1, false, 0.0, null, {&"direction": 1.0}))
+func test_a_ball_nobody_takes_is_spoken_of() -> void:
+	await boot(plan_of(RANDOM, 1, false, 0.0, null, RIGHT))
+	var said := record(Events.said)
+	App.session.run()
+	await until(_round_is.bind(0))
+	await wait(MotionTrial.REMIND_GRAB_FIRST + 0.1)
+	expect_eq(said.count([MotionTrial.GRAB_LINE]), 1, "what to do, as the first round starts")
+	await wait(MotionTrial.REMIND_GRAB_EVERY + 0.1)
+	expect_eq(said.count([MotionTrial.GRAB_LINE]), 2, "and again when nothing happens")
+	await light_ball(&"right")
+	expect_eq(said.back(), [MotionTrial.THROW_LINE], "then when to throw")
+	await wait(MotionTrial.REMIND_GRAB_EVERY + 0.1)
+	expect_eq(said.count([MotionTrial.GRAB_LINE]), 2, "not once it is in the hand")
+
+
+func test_a_resting_hand_takes_the_ball_and_a_closing_one_at_once() -> void:
+	await boot(plan_of(RANDOM, 1, false, 0.0, null, RIGHT))
+	App.session.run()
+	await until(_round_is.bind(0))
+	var ball := _ball()
+	input.set_hand(&"left", Transform3D(Basis.IDENTITY, ball.global_position))
+	await wait(ThrowBall.REST_SECONDS * 0.5)
+	expect_eq(ball.state, ThrowBall.State.WAITING, "not yet")
+	await wait(ThrowBall.REST_SECONDS * 0.6)
+	expect(ball.held() and ball.hand == &"left", "a hand resting on it takes it, no pinch")
+	expect(App.session.trial.get_node(^"Cloud").visible, "and the dots start")
+	App.session.restart_round()
+	await until(func() -> bool: return ball.state == ThrowBall.State.WAITING)
+	input.set_hand(&"left", Transform3D(Basis.IDENTITY, ball.global_position + Vector3.LEFT * 0.5))
+	input.set_hand(&"right", Transform3D(Basis.IDENTITY, ball.global_position))
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	input.press(&"right", &"trigger_click", true)
+	await wait(0.1)
+	expect(ball.held() and ball.hand == &"right", "closing on it takes it at once")
+	input.press(&"right", &"trigger_click", false)
+	await wait(0.1)
+	expect(ball.held(), "and it stays when the pinch drops")
+
+
+func test_an_early_throw_brings_the_ball_back_and_is_not_wrong() -> void:
+	await boot(plan_of(RANDOM, 1, false, 0.0, null, RIGHT))
+	var ended := record(Events.trial_ended)
+	var reports := record(Events.reported)
+	App.session.run()
+	await until(_round_is.bind(0))
+	var trial := App.session.trial
+	var seed_before: int = trial.condition.value(&"seed")
+	await take_ball(&"right")
+	await throw_now(&"right", Vector3.LEFT)
+	expect_eq(trial.tries, 0, "no try, wrong way as it went")
+	expect_eq(reports.filter(func(args: Array) -> bool: return args[0] == &"motion_early").size(), 1, "logged as early")
+	expect(await until(func() -> bool: return _ball().state == ThrowBall.State.WAITING), "the ball is back")
+	expect(_ball().global_position.distance_to(trial.get("_home")) < 0.001, "at its place")
+	expect(trial.get_node(^"Cloud").visible and trial.condition.value(&"seed") == seed_before, "the same dots go on")
+	await throw_ball(&"right", Vector3.RIGHT)
+	expect(ended.size() == 1 and ended[0][2].first_try, "a first try once it is thrown in time")
+	expect_eq(ended[0][2].early_throws, 1, "the early throw is kept")
+
+
+func test_moves_round_the_lit_ball_are_free() -> void:
+	await boot(plan_of(RANDOM, 1, false, 0.0, null, RIGHT))
+	var ended := record(Events.trial_ended)
+	App.session.run()
+	await until(_round_is.bind(0))
+	await light_ball(&"right")
+	var at := App.rig.hand(&"right").global_position
+	var right: Vector3 = (App.session.trial.get("_frame") as Transform3D).basis.x
+	await glide(&"right", at, at - right * 0.14, 0.15) # a wind-up the wrong way
+	await glide(&"right", at - right * 0.14, at + right * 0.1, 0.2)
+	expect(ended.is_empty() and App.session.trial.tries == 0, "nothing said yet")
+	await glide(&"right", at + right * 0.1, at + right * 0.25, 0.15)
+	expect(ended.size() == 1 and ended[0][2].first_try, "the way it leaves is the answer")
+	var attempt: Dictionary = ended[0][2].attempts[0]
+	expect(attempt.side == &"right" and attempt.hand == &"right", "logged with its side and hand")
+	expect(attempt.look_seconds > attempt.answer_seconds and attempt.look_seconds > ThrowBall.LOOK_SECONDS, "and its times")
+
+
+func test_a_wrong_throw_shows_the_way_and_draws_a_new_one() -> void:
+	await boot(plan_of(RANDOM, 1, false, 1.0, null, RIGHT))
 	var ended := record(Events.trial_ended)
 	var feedback := record(Events.feedback)
 	App.session.run()
 	await until(_round_is.bind(0))
 	var trial := App.session.trial
 	var seed_before: int = trial.condition.value(&"seed")
-	await _sweep(&"right", Vector3.LEFT)
-	expect(trial.is_running(), "a wrong sweep keeps the round going")
-	expect_eq(trial.tries, 1, "counted as a try")
+	await throw_ball(&"right", Vector3.LEFT)
+	expect(trial.is_running() and trial.tries == 1, "a try, and the round goes on")
 	expect_eq(feedback.back()[0], &"bad", "bad feedback")
-	await _sweep(&"left", Vector3.BACK)
-	expect_eq(trial.tries, 2, "a sweep at right angles is wrong too")
-	expect_eq(trial.condition.value(&"seed"), seed_before, "same stimulus on retries")
-	await _sweep(&"right", Vector3.RIGHT)
-	expect_eq(ended.size(), 1, "the right sweep ends the round")
+	expect_eq(_material().get_shader_parameter(&"signal_count"), 328, "every dot shows the way they went")
+	var at := App.rig.hand(&"right").global_position
+	await glide(&"right", at, at + Vector3.RIGHT * 0.6, 0.4)
+	expect(trial.is_running() and trial.tries == 1, "going back the other way answers nothing")
+	expect(await until(func() -> bool: return _ball().state == ThrowBall.State.WAITING), "the ball comes back")
+	expect(not trial.get_node(^"Cloud").visible, "the dots are gone until it is taken")
+	expect(trial.condition.value(&"seed") != seed_before, "and are drawn again")
+	expect_eq(_material().get_shader_parameter(&"signal_count"), 49, "at the same coherence")
+	await throw_ball(&"left", Vector3.RIGHT)
 	var data: Dictionary = ended[0][2]
-	expect(ended[0][1], "eventually right")
+	expect(ended[0][1] and data.tries == 1, "right on the second")
 	expect_eq(feedback.back()[0], &"good", "good feedback")
-	expect_eq(data.tries, 2, "two tries")
 	expect_eq(data.first_attempt_correct, false, "the first attempt was wrong")
-	expect_eq(data.attempts.map(func(attempt: Dictionary) -> bool: return attempt.correct), [false, false, true] as Array, "every attempt is kept")
-	expect(data.first_onset_seconds < data.response_onset_seconds, "onset of the first attempt differs from the last")
-	expect(data.gesture_seconds > 0.1 and data.gesture_seconds < 0.25, "judged a moment into the sweep: %s s" % data.gesture_seconds)
+	expect_eq(data.attempts.map(func(attempt: Dictionary) -> bool: return attempt.correct), [false, true] as Array, "every attempt is kept")
+	expect_eq(data.attempts.map(func(attempt: Dictionary) -> StringName: return attempt.side), [&"left", &"right"] as Array, "with the side it went")
 
 
-func test_the_right_way_wins_at_once() -> void:
-	await boot(plan_of(RANDOM, 1, false, 0.0, null, {&"direction": 1.0}))
-	var ended := record(Events.trial_ended)
-	App.session.run()
-	await until(_round_is.bind(0))
-	await wait(MotionTrial.ARM_SECONDS)
-	var frame: Transform3D = App.session.trial.get("_frame")
-	var start := App.head().global_position + Vector3(0.2, -0.4, -0.4)
-	input.set_hand(&"right", Transform3D(Basis.IDENTITY, start))
-	await frames(2)
-	await _glide(&"right", start, start + frame.basis.x * 0.15, 0.15)
-	expect_eq(ended.size(), 1, "won while the hand is still moving")
-	var streak: MeshInstance3D = App.session.trial.get_node(^"RightTrail").get_child(0)
-	expect(streak.visible, "a streak shows the sweep")
-	expect(ended[0][2].attempts[0].distance_metres < 0.15, "after %s m" % ended[0][2].attempts[0].distance_metres)
-
-
-func test_a_wrong_sweep_counts_once_the_hand_stops() -> void:
-	await boot(plan_of(RANDOM, 1, false, 0.0, null, {&"direction": 1.0}))
-	var feedback := record(Events.feedback)
-	App.session.run()
-	await until(_round_is.bind(0))
-	var trial := App.session.trial
-	await wait(MotionTrial.ARM_SECONDS)
-	var frame: Transform3D = trial.get("_frame")
-	var start := App.head().global_position + Vector3(0.2, -0.4, -0.4)
-	input.set_hand(&"right", Transform3D(Basis.IDENTITY, start))
-	await frames(2)
-	await _glide(&"right", start, start - frame.basis.x * 0.3, 0.3)
-	expect(trial.tries == 0 and feedback.is_empty(), "nothing while the hand moves")
-	await wait(SETTLE)
-	expect_eq(trial.tries, 1, "a try once it has stopped")
-	expect_eq(feedback.back()[0], &"bad", "bad feedback")
-
-
-func test_a_wind_up_the_other_way_counts_nothing() -> void:
-	await boot(plan_of(RANDOM, 1, false, 0.0, null, {&"direction": 1.0}))
-	var ended := record(Events.trial_ended)
+func test_a_throw_to_no_side_is_no_answer() -> void:
+	await boot(plan_of(WALL, 1, false, 0.0))
 	var reports := record(Events.reported)
 	App.session.run()
 	await until(_round_is.bind(0))
-	await wait(MotionTrial.ARM_SECONDS)
-	var frame: Transform3D = App.session.trial.get("_frame")
-	var start := App.head().global_position + Vector3(0.2, -0.4, -0.4)
-	var back := start - frame.basis.x * 0.4
-	input.set_hand(&"right", Transform3D(Basis.IDENTITY, start))
-	await frames(2)
-	await _glide(&"right", start, back, 0.4) # far back the wrong way, then straight on the right way
-	await _glide(&"right", back, start, 0.4)
-	expect_eq(ended.size(), 1, "the sweep the right way wins")
-	var data: Dictionary = ended[0][2]
-	expect(data.first_try and data.tries == 0, "the wind-up is no try")
-	expect_eq(data.windups, 1, "but it is counted")
-	expect_eq(reports.filter(func(args: Array) -> bool: return args[0] == &"motion_windup").size(), 1, "and logged")
-
-
-func test_a_sweep_bending_into_the_right_way_is_no_wind_up() -> void:
-	await boot(plan_of(RANDOM, 1, false, 0.0, null, {&"direction": 1.0}))
-	var ended := record(Events.trial_ended)
-	App.session.run()
-	await until(_round_is.bind(0))
-	await wait(MotionTrial.ARM_SECONDS)
-	var frame: Transform3D = App.session.trial.get("_frame")
-	var start := App.head().global_position + Vector3(0.2, -0.4, -0.4)
-	var bend := start + frame.basis * Vector3(cos(deg_to_rad(50.0)), 0.0, -sin(deg_to_rad(50.0))) * 0.13
-	input.set_hand(&"right", Transform3D(Basis.IDENTITY, start))
-	await frames(2)
-	await _glide(&"right", start, bend, 0.16) # an arm's arc: 50 degrees off at first
-	await _glide(&"right", bend, bend + frame.basis.x * 0.2, 0.25)
-	expect_eq(ended.size(), 1, "won once the sweep so far goes the right way")
-	expect_eq(ended[0][2].windups, 0, "one sweep, no wind-up")
-
-
-func test_small_or_vertical_moves_are_no_sweeps() -> void:
-	await boot(plan_of(RANDOM, 1, false, 0.0, null, {&"direction": 1.0}))
-	var ended := record(Events.trial_ended)
-	var feedback := record(Events.feedback)
-	var reports := record(Events.reported)
-	var said := record(Events.said)
-	App.session.run()
-	await until(_round_is.bind(0))
 	var trial := App.session.trial
-	var spoken := said.size()
-	await _sweep(&"right", Vector3.RIGHT, 0.08)
-	await _sweep(&"right", Vector3.UP, 0.3)
-	await _sweep(&"left", Vector3.LEFT, 0.08)
-	expect(trial.is_running() and trial.tries == 0, "the round goes on, no tries")
-	expect(feedback.is_empty() and said.size() == spoken, "nothing judged, nothing said")
-	expect(not reports.any(func(args: Array) -> bool: return String(args[0]).begins_with("motion_")), "nothing logged")
-	await _sweep(&"right", Vector3.RIGHT)
-	expect_eq(ended[0][2].first_attempt_correct, true, "the first sweep wins")
+	for way: Vector3 in [Vector3.UP, Vector3.DOWN, Vector3.FORWARD]:
+		await throw_ball(&"right", way)
+		expect(trial.is_running() and trial.tries == 0, "%s answers nothing" % way)
+	var dropped := reports.filter(func(args: Array) -> bool: return args[0] == &"motion_dropped")
+	expect_eq(dropped.map(func(args: Array) -> StringName: return args[1].reason), [&"no_side", &"no_side", &"no_side"] as Array, "logged")
+
+
+func test_a_lost_round_is_too_hard_only_for_a_child_who_can_throw() -> void:
+	await boot(plan_of(RANDOM, 4, false, 0.0, null, RIGHT))
+	App.session.run()
+	await until(_round_is.bind(0))
+	expect(not _lose(), "never took the ball")
+	await until(_round_is.bind(1))
+	await take_ball(&"right")
+	await throw_now(&"right", Vector3.LEFT)
+	expect(not _lose(), "only threw early")
+	await until(_round_is.bind(2))
+	await light_ball(&"right")
+	expect(_lose(), "had the ball lit and did not throw")
+	await until(_round_is.bind(3))
+	await throw_ball(&"right", Vector3.LEFT)
+	expect(_lose(), "threw the wrong way")
 
 
 func test_help_makes_every_dot_coherent_and_is_logged() -> void:
-	await boot(plan_of(RANDOM, 1, false, 1.0, null, {&"direction": 1.0}))
+	await boot(plan_of(RANDOM, 1, false, 1.0, null, RIGHT))
 	var ended := record(Events.trial_ended)
 	var reports := record(Events.reported)
 	var feedback := record(Events.feedback)
+	var said := record(Events.said)
 	App.session.run()
 	await until(_round_is.bind(0))
 	var trial := App.session.trial
 	var material := _material()
 	expect_eq(trial.condition.value(&"signal_dots"), 30, "0.15 of 200 dots")
+	await raise_hand(&"left")
+	expect(trial.hint_level == 0 and not trial.help_asked, "help is no use before the ball is taken")
+	expect_eq(said.back()[0], MotionTrial.GRAB_LINE, "so it is told what to do first")
+	await light_ball(&"right")
 	expect_eq(material.get_shader_parameter(&"signal_count"), 49, "shown without help: 0.15 of 328 dots, shell included")
-	await _sweep(&"right", Vector3.LEFT)
 	await raise_hand(&"left")
 	expect_eq(trial.hint_level, 1, "a raised hand asks for help")
 	expect_eq(material.get_shader_parameter(&"signal_count"), 328, "every dot follows the flow")
@@ -235,11 +247,16 @@ func test_help_makes_every_dot_coherent_and_is_logged() -> void:
 	expect_eq(feedback.back()[0], &"hint", "hint feedback")
 	await raise_hand(&"left")
 	expect_eq(reports.filter(func(args: Array) -> bool: return args[0] == &"hint").size(), 1, "one hint level only")
-	await _sweep(&"right", Vector3.RIGHT)
+	trial.help_asked = false
+	await raise_hand(&"left")
+	expect(not trial.help_asked, "a hand up with no help left to give asks for nothing")
+	await throw_ball(&"right", Vector3.LEFT)
+	await throw_ball(&"right", Vector3.RIGHT)
 	var data: Dictionary = ended[0][2]
 	expect_eq(data.hint, 1, "help is logged")
-	expect_eq(data.attempts.map(func(attempt: Dictionary) -> int: return attempt.help), [0, 1] as Array, "help level of each attempt")
-	expect_eq(data.attempts.map(func(attempt: Dictionary) -> float: return attempt.coherence_shown), [0.15, 1.0] as Array, "coherence shown with each attempt")
+	expect_eq(data.attempts.map(func(attempt: Dictionary) -> int: return attempt.help), [1, 1] as Array, "help level of each attempt")
+	expect_eq(data.attempts.map(func(attempt: Dictionary) -> float: return attempt.coherence_shown), [1.0, 1.0] as Array, "help stays for the next dots")
+	expect(is_equal_approx(data.coherence_start, 0.15), "and the round's own coherence is kept")
 
 
 func test_probe_rounds_get_no_help() -> void:
@@ -247,6 +264,7 @@ func test_probe_rounds_get_no_help() -> void:
 	var reports := record(Events.reported)
 	App.session.run()
 	await until(_round_is.bind(0))
+	await light_ball(&"right")
 	var before: int = _material().get_shader_parameter(&"signal_count")
 	await raise_hand(&"left")
 	expect_eq(App.session.trial.hint_level, 0, "no hint level")
@@ -254,72 +272,41 @@ func test_probe_rounds_get_no_help() -> void:
 	expect(not reports.any(func(args: Array) -> bool: return args[0] == &"hint"), "no hint logged")
 
 
-func test_a_pause_drops_unfinished_sweeps() -> void:
-	await boot(plan_of(RANDOM, 1, false, 0.0, null, {&"direction": 1.0}))
+func test_a_pause_or_a_lost_hand_brings_the_ball_back() -> void:
+	await boot(plan_of(RANDOM, 1, false, 0.0, null, RIGHT))
 	var ended := record(Events.trial_ended)
-	var reports := record(Events.reported)
 	App.session.run()
 	await until(_round_is.bind(0))
 	var trial := App.session.trial
-	await wait(MotionTrial.ARM_SECONDS)
-	var start := App.head().global_position + Vector3(0.2, -0.4, -0.4)
-	var right: Vector3 = (trial.get("_frame") as Transform3D).basis.x
-	input.set_hand(&"right", Transform3D(Basis.IDENTITY, start))
-	await frames(2)
-	await _glide(&"right", start, start + right * 0.08, 0.1) # not long enough yet
+	await light_ball(&"right")
+	var at := App.rig.hand(&"right").global_position
 	await staff("pause")
 	expect(get_tree().paused, "staff pause play")
-	await _glide(&"right", start + right * 0.08, start + right * 0.25, 0.2) # finished while paused
-	await wait(SETTLE)
+	await glide(&"right", at, at + Vector3.LEFT * 0.4, 0.3)
 	await staff("resume")
-	expect(not get_tree().paused, "and on again")
-	await wait(SETTLE)
-	expect(trial.is_running() and ended.is_empty(), "the sweep through the pause scored nothing")
-	# A wrong sweep the hand has not stopped after yet.
-	await _glide(&"right", start + right * 0.25, start - right * 0.1, 0.35)
-	await staff("pause")
-	await wait(SETTLE)
-	await staff("resume")
-	await wait(SETTLE)
-	expect_eq(trial.tries, 0, "the wrong sweep through the pause counts no try")
-	expect(not reports.any(func(args: Array) -> bool: return String(args[0]).begins_with("motion_")), "neither was judged")
-	await _sweep(&"left", Vector3.RIGHT)
-	expect_eq(ended.size(), 1, "the next sweep still works")
-
-
-func test_tracking_loss_cancels_an_unfinished_sweep() -> void:
-	await boot(plan_of(RANDOM, 1, false, 0.0, null, {&"direction": 1.0}))
-	var ended := record(Events.trial_ended)
-	var reports := record(Events.reported)
-	App.session.run()
-	await until(_round_is.bind(0))
-	var trial := App.session.trial
-	await wait(MotionTrial.ARM_SECONDS)
-	var start := App.head().global_position + Vector3(0.2, -0.4, -0.4)
-	var right: Vector3 = (trial.get("_frame") as Transform3D).basis.x
-	input.set_hand(&"right", Transform3D(Basis.IDENTITY, start))
-	await frames(2)
-	await _glide(&"right", start, start + right * 0.08, 0.1)
+	expect(await until(func() -> bool: return _ball().state == ThrowBall.State.WAITING), "the ball went back")
+	expect(trial.is_running() and trial.tries == 0, "a throw through the pause answers nothing")
+	await light_ball(&"right")
 	input.track(&"right", false)
-	await frames(2)
+	await wait(ThrowBall.LOST_SECONDS * 0.5)
+	expect(_ball().held(), "it waits a moment for a hand that is lost")
+	await wait(ThrowBall.LOST_SECONDS)
+	expect(not _ball().held() and trial.tries == 0, "then goes back")
 	input.track(&"right", true)
-	await _glide(&"right", start + right * 0.08, start + right * 0.16, 0.1) # on to where it was going
-	await wait(SETTLE)
-	expect(trial.is_running() and ended.is_empty(), "a sweep through a tracking loss scores nothing")
-	expect(not reports.any(func(args: Array) -> bool: return String(args[0]).begins_with("motion_")), "and is not judged")
-	# The other hand losing tracking does not matter.
-	input.set_hand(&"right", Transform3D(Basis.IDENTITY, start))
-	await frames(2)
-	await _glide(&"right", start, start + right * 0.08, 0.1)
-	input.track(&"left", false)
-	await _glide(&"right", start + right * 0.08, start + right * 0.25, 0.2)
-	expect_eq(ended.size(), 1, "the other hand's tracking loss changes nothing")
+	await light_ball(&"right")
+	input.track(&"right", false)
+	await wait(0.2)
+	at = App.rig.hand(&"right").global_position
+	input.set_hand(&"right", Transform3D(Basis.IDENTITY, at + (trial.get("_frame") as Transform3D).basis.x * 0.3))
+	input.track(&"right", true)
+	await wait(0.1)
+	expect(ended.size() == 1 and ended[0][1], "a throw too fast to track counts where the hand is seen again")
 
 
 # -- stimulus -----------------------------------------------------------------
 
 func test_cloud_is_placed_ahead_and_judged_in_its_frozen_frame() -> void:
-	await boot(plan_of(RANDOM, 1, false, 0.0, null, {&"direction": 1.0}))
+	await boot(plan_of(RANDOM, 1, false, 0.0, null, RIGHT))
 	var ended := record(Events.trial_ended)
 	input.look_at(App.head().global_position + Vector3(1, 0, -1))
 	await frames(1)
@@ -338,11 +325,9 @@ func test_cloud_is_placed_ahead_and_judged_in_its_frozen_frame() -> void:
 	input.look_at(eye + Vector3(-1, 0, -1))
 	await frames(1)
 	expect(cloud.global_transform.is_equal_approx(frozen), "the cloud stays put")
-	var start := eye + Vector3(0.2, -0.4, -0.4)
-	input.set_hand(&"right", Transform3D(Basis.IDENTITY, start))
-	await wait(MotionTrial.ARM_SECONDS)
-	await _glide(&"right", start, start + cloud.global_basis.x * 0.25, 0.3)
-	await wait(SETTLE)
+	await light_ball(&"right")
+	var from := App.rig.hand(&"right").global_position
+	await glide(&"right", from, from + cloud.global_basis.x * 0.3, 0.3)
 	expect(ended.size() == 1 and ended[0][1], "right is the cloud's right, not the turned head's")
 
 
@@ -370,15 +355,15 @@ func test_shader_gets_the_round_exactly() -> void:
 
 
 func test_success_aligns_the_dots_until_the_next_round() -> void:
-	var plan := plan_of(RANDOM, 2, false, 0.0, null, {&"direction": 1.0})
+	var plan := plan_of(RANDOM, 2, false, 0.0, null, RIGHT)
 	plan.blocks[0].pause_between = 2.0
 	await boot(plan)
 	App.session.run()
 	await until(_round_is.bind(0))
 	var material := _material()
-	await _sweep(&"right", Vector3.LEFT)
+	await throw_ball(&"right", Vector3.LEFT)
 	expect_eq(material.get_shader_parameter(&"alignment"), 0.0, "a wrong answer never aligns the dots")
-	await _sweep(&"right", Vector3.RIGHT)
+	await throw_ball(&"right", Vector3.RIGHT)
 	expect(not App.session.trial.is_running(), "round over")
 	await wait(1.0)
 	expect_eq(material.get_shader_parameter(&"alignment"), 1.0, "aligned and still aligned after the round ended")
@@ -386,43 +371,60 @@ func test_success_aligns_the_dots_until_the_next_round() -> void:
 	expect_eq(_material().get_shader_parameter(&"alignment"), 0.0, "reset by the next round's setup")
 
 
-func test_every_wall_round_uses_the_same_flight_and_matches_the_opening() -> void:
-	var plan := plan_of(WALL, 3, false, 0.0, null, {&"direction": 1.0})
-	plan.blocks[0].pause_between = 3.0
+func test_a_new_player_learns_the_throw_before_the_first_ladder_round() -> void:
+	var plan: SessionPlan = load("res://content/tasks/break_wall.tres").level_by_id(&"steady_flow").plan
+	await boot(plan)
+	MotionTutorial.forget()
+	App.session.run()
+	await until(_round_is.bind(0))
+	var trial := App.session.trial
+	var lesson := trial.get_node(^"MotionTutorial") as MotionTutorial
+	expect(lesson != null and _ball().state == ThrowBall.State.AWAY, "the lesson comes first")
+	await wait(1.0)
+	expect_eq(trial.seconds(), 0.0, "and spends no round time")
+	MotionTutorial.mark_taught()
+	lesson.stop()
+	expect(await until(func() -> bool: return _ball().state == ThrowBall.State.WAITING), "then the round's ball is there")
+	App.session.restart_round()
+	await until(_round_is.bind(0))
+	expect(trial.get_node_or_null(^"MotionTutorial") == null or lesson.is_queued_for_deletion(), "once only")
+	App.session.stop()
+
+
+func test_three_right_throws_break_the_wall() -> void:
+	var plan := plan_of(WALL, 4, false, 0.0, null, RIGHT)
+	plan.blocks[0].pause_between = 1.0
 	await boot(plan)
 	var ended := record(Events.trial_ended)
 	var reports := record(Events.reported)
-	var impacts := func() -> Array: return reports.filter(func(args: Array) -> bool: return args[0] == &"wall_break")
+	var breaks := func() -> int: return reports.filter(func(args: Array) -> bool: return args[0] == &"wall_break").size()
 	App.session.run()
-	for index in 3:
-		var side := 1.0 if index % 2 == 0 else -1.0
-		plan.blocks[0].pins[&"direction"] = 1.0 if side > 0.0 else 2.0
+	var wall: WallBreak
+	for index in 4:
 		await until(_round_is.bind(index))
-		var cloud := App.session.trial.get_node(^"Cloud") as MotionCloud
-		var eye := App.head().global_position
-		var centre := WallBreak.aim(eye, (cloud.global_position - eye).normalized())
+		var trial := App.session.trial
+		var cloud := trial.get_node(^"Cloud") as MotionCloud
 		var material := _material()
-		expect_eq(material.get_shader_parameter(&"flight_progress"), -1.0, "the next round starts with a fresh dot field")
-		var start := eye + Vector3(0.2, -0.4, -0.4)
-		input.set_hand(&"right", Transform3D(Basis.IDENTITY, start))
-		await wait(MotionTrial.ARM_SECONDS + 0.05)
-		await _glide(&"right", start, start + cloud.global_basis.x * side * 0.20, 0.25)
-		expect(ended.size() == index + 1 and ended[index][1], "the sweep scores while the dots fly")
-		expect_eq(impacts.call().size(), index, "the wall waits for the dots on every round")
-		var target := cloud.to_global(material.get_shader_parameter(&"flight_target"))
-		var across: Vector3 = material.get_shader_parameter(&"flight_across")
-		var up: Vector3 = material.get_shader_parameter(&"flight_up")
-		if index == 2:
-			input.look_at(eye + Vector3(0.6, 0.0, -1.0))
+		expect_eq(material.get_shader_parameter(&"flight_progress"), -1.0, "each round starts with a fresh dot field")
+		if index == 1:
+			await throw_ball(&"right", Vector3.LEFT)
+			expect_eq(wall.cracks, 1, "a wrong throw takes no crack away")
+		await light_ball(&"right")
+		if index in [1, 2]:
+			await wait(WallBreak.FADE_SECONDS)
+			var shards := wall.get_node(^"Shards") as MeshInstance3D
+			expect_eq((shards.material_override as ShaderMaterial).get_shader_parameter(&"strength"), 0.0, "the dots are read against a plain wall")
+		await throw_now(&"right", Vector3.RIGHT)
+		expect(ended.size() == index + 1 and ended[index][1], "the throw scores while the dots fly")
+		if index in [0, 3]:
+			wall = trial.get("_wall")
+			expect(wall != null and wall.cracks == 0, "a whole wall")
 		await wait(MotionCloud.FLIGHT_SECONDS)
-		var hits: Array = impacts.call()
-		expect_eq(hits.size(), index + 1, "the wall breaks after the same short flight")
-		if hits.size() == index + 1:
-			var hit: Dictionary = hits[index][1]
-			expect((hit.at.x - centre.at.x) * side > 0.15 and is_equal_approx(hit.at.z, centre.at.z), "the impact shifts toward the sweep on the same wall")
-			expect(target.distance_to(hit.at) < 0.03, "the locked impact matches the dots even after a head turn")
-			var footprint := Vector2(across.length(), up.length())
-			expect(footprint.is_equal_approx(hit.hole * MotionCloud.IMPACT_FOOTPRINT), "the volley covers the hole's width and height")
+		expect_eq(wall.cracks, [1, 2, 2, 1][index], "hits that have cracked it, round %d" % (index + 1))
+		expect_eq(breaks.call(), 1 if index >= 2 else 0, "it breaks on the third")
+		expect_eq(wall.broken, index == 2, "and only then")
+		var target := cloud.to_global(material.get_shader_parameter(&"flight_target"))
+		expect(target.distance_to(wall.global_position) < 0.03, "the dots hit where it cracks")
 
 
 func test_round_data_is_valid_json() -> void:
@@ -430,7 +432,7 @@ func test_round_data_is_valid_json() -> void:
 	var ended := record(Events.trial_ended)
 	App.session.run()
 	await until(_round_is.bind(0))
-	await _sweep(&"right", Vector3.BACK)
+	await throw_ball(&"right", Vector3.BACK)
 	var data: Dictionary = ended[0][2]
 	var read = JSON.parse_string(JSON.stringify(Log.plain(data)))
 	expect(read is Dictionary, "the log line parses")
@@ -444,8 +446,8 @@ func test_round_data_is_valid_json() -> void:
 
 # -- helpers ------------------------------------------------------------------
 
-func _classify(displacement: Vector3, expected: Vector3) -> Dictionary:
-	return MotionTrial.classify(displacement, expected, 40.0)
+func _side(way: Vector3, sides: int) -> int:
+	return ThrowBall.side(way, MotionTrial.FLOWS.slice(0, sides), RANDOM.condition(0.0, 0, false).value(&"tolerance"))
 
 
 func _round_is(index: int) -> bool:
@@ -456,23 +458,11 @@ func _material() -> ShaderMaterial:
 	return (App.session.trial.get_node(^"Cloud") as GPUParticles3D).process_material
 
 
-## Sweeps [param side]'s hand [param length] metres along [param flow] (in the
-## cloud's frame) at 0.8 m/s, then holds it still long enough for a wrong sweep to count.
-func _sweep(side: StringName, flow: Vector3, length := 0.25) -> void:
-	var seconds := length / 0.8
-	var trial := App.session.trial
-	await until(func() -> bool: return not trial.is_running() or trial.seconds() >= MotionTrial.ARM_SECONDS)
-	var frame: Transform3D = trial.get("_frame")
-	var start := App.head().global_position + Vector3(-0.2 if side == &"left" else 0.2, -0.4, -0.4)
-	input.set_hand(side, Transform3D(Basis.IDENTITY, start)) # a jump: the rig never takes it for a sweep
-	await frames(2)
-	await _glide(side, start, start + frame.basis * flow * length, seconds)
-	await wait(SETTLE)
+## Runs the round out of time; whether it was lost to the dots.
+func _lose() -> bool:
+	App.session.trial.finish(false, {timed_out = true})
+	return App.session.trial.too_hard()
 
 
-## Moves a hand from [param from] to [param to] over [param seconds], a step per physics tick.
-func _glide(side: StringName, from: Vector3, to: Vector3, seconds: float) -> void:
-	var steps := maxi(1, roundi(seconds * Engine.physics_ticks_per_second))
-	for i in steps:
-		input.set_hand(side, Transform3D(Basis.IDENTITY, from.lerp(to, float(i + 1) / steps)))
-		await get_tree().physics_frame
+func _ball() -> ThrowBall:
+	return App.session.trial.get_node(^"Ball")

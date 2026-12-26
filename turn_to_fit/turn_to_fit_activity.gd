@@ -46,8 +46,7 @@ func id() -> StringName:
 	return &"turn_to_fit"
 
 
-## One level, "a full go" (design chat, Nov 18): 3 stones the first time, 2 after, whatever the score. The hub
-## gives them through Wei's TaskProgress, as for every game.
+## One level, "a full go" (design chat, Nov 18), whatever the score.
 func task() -> Task:
 	return TASK
 

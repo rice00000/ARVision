@@ -29,10 +29,6 @@ func _ready() -> void:
 	_apply()
 
 
-func _home_visibility_changed() -> void:
-	_scenery.visible = home_room == null
-
-
 ## Every real object in the room.
 func objects() -> Array[RealObject]:
 	var found: Array[RealObject] = []

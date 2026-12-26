@@ -72,6 +72,34 @@ func test_pickup_hover_and_help_never_reveal_the_matching_outline() -> void:
 	expect(trial.get("_placed").is_empty(), "hovering never snaps the object")
 
 
+func test_the_first_step_shows_a_hand_carrying_until_one_thing_is_home() -> void:
+	var plan := plan_of(DESK, 1, false, 0.0)
+	plan.blocks[0].ladder = TASK.level_by_id(&"outline").plan.blocks[0].ladder
+	plan.blocks[0].ray = false
+	await boot(plan)
+	App.session.run()
+	await until(func() -> bool: return App.session.trial != null and App.session.trial.is_running())
+	var trial := App.session.trial
+	var demo: DemoHand = trial.get("_demo")
+	expect(await until(func() -> bool: return demo.visible, 5.0), "the hand shows how, beside the answer the step shows anyway")
+	var thing: Target = trial.get("_keys").find_key("notebook")   # the biggest of the two
+	var model := thing.get_node(^"Model") as Node3D
+	var at_home := model.transform
+	expect(await until(func() -> bool: return model.global_position.distance_to(_cell(trial, trial.get("_keys")[thing])) < 0.03, 6.0), "it takes the thing itself to its outline")
+	expect(await until(func() -> bool: return demo.shown_frame(thing).origin.distance_to(thing.global_position) < 0.001, 6.0), "and back")
+	expect(await until(func() -> bool: return demo.shown_frame(thing).origin.distance_to(thing.global_position) > 0.1, 6.0), "and shows it again")
+	var seen := demo.shown_frame(thing).origin
+	await _tip(seen)
+	input.press(&"right", &"trigger_click", true)
+	await frames(2)
+	expect(thing in trial.get("_carried").values() and thing.global_position.distance_to(seen) < 0.1, "a child who takes it on its way has it in the hand, there")
+	expect(model.transform.is_equal_approx(at_home), "whole again")
+	expect(await until(func() -> bool: return not demo.visible, 2.0), "and the teaching hand goes")
+	await _drop(_cell(trial, trial.get("_keys")[thing]))
+	await wait(0.5)
+	expect(trial.get("_placed").has(thing) and not demo.visible, "and does not come back after the first one")
+
+
 func test_wrong_drop_returns_and_right_drop_snaps_and_hides_only_its_outline() -> void:
 	var trial := await _start()
 	var picked := record(Events.picked)
@@ -145,6 +173,8 @@ func test_all_five_finish_with_a_pausable_study_animation_once() -> void:
 	expect_eq(ended.size(), 0, "the result waits for the ending")
 	expect(trial.layout().celebrating, "all five starts the ending")
 	trial.escalate()
+	Events.help_requested.emit()   # a hand up for joy
+	expect(not trial.help_asked, "nor counts as asking for it")
 	expect_eq(trial.hint_level, 0, "help during the ending cannot change the completed matching score")
 	var ending: Node3D = trial.get("_ending")
 	get_tree().paused = true
@@ -155,7 +185,7 @@ func test_all_five_finish_with_a_pausable_study_animation_once() -> void:
 	await wait(5.8)
 	expect_eq(ended.size(), 1, "completed exactly once")
 	expect(ended[0][1] and ended[0][2].first_try, "all correct unaided")
-	expect_eq(ended[0][2].ending, "studying", "student reached the studying phase")
+	expect_eq(ended[0][2].ending, "studying", "the friend reached the studying phase")
 	expect_eq(ended[0][2].puts.size(), 5, "five meaningful decisions recorded")
 
 

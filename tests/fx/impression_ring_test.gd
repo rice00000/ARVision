@@ -31,8 +31,8 @@ func test_the_choices_stand_still_in_bubbles_on_an_arc_the_middle_one_biggest() 
 	for impression in ring.impressions:
 		expect(impression.bubble != null and impression.bubble.visible, "%s is in its bubble" % impression.kind)
 		for part: MeshInstance3D in impression.bubble.find_children("*", "MeshInstance3D", true, false):
-			var paint := part.get_active_material(0) as StandardMaterial3D
-			expect(part == impression._outer_glow or paint.albedo_color.a == 1.0, "%s: nothing see-through (%s)" % [impression.kind, part.name])
+			var paint := part.get_active_material(0) as ShaderMaterial
+			expect(part == impression._outer_glow or not paint.shader.code.contains("ALPHA"), "%s: nothing see-through (%s)" % [impression.kind, part.name])
 		# Round the child like the places row (Megan, Nov 18 4:32): the ends no further and no lower than the middle.
 		var to_eyes := Vector2(impression.bubble.global_position.x - eye.x, impression.bubble.global_position.z - eye.z).length()
 		var front_to_eyes := Vector2(front.bubble.global_position.x - eye.x, front.bubble.global_position.z - eye.z).length()
@@ -130,34 +130,6 @@ func test_only_the_focused_bubble_is_announced_when_another_is_near() -> void:
 	expect(ring.lit == null, "a lost hand pose cannot keep a bubble focused")
 
 
-func test_the_cup_has_no_base() -> void:
-	await boot(null, &"intro")
-	var cup := Impression.make(&"turn_to_fit")
-	app.add_child(cup)
-	var widest := 0.0
-	for mesh: MeshInstance3D in cup.find_children("*", "MeshInstance3D", true, false):
-		if mesh.mesh is CylinderMesh:
-			widest = maxf(widest, (mesh.mesh as CylinderMesh).bottom_radius)
-	expect(widest <= 0.06, "no wide base under the cup (widest round part %.3f m)" % widest)
-
-
-func test_the_door_sits_below_the_tasks_and_a_press_chooses_it_at_once() -> void:
-	await boot(null, &"intro")
-	var ring := _ring()
-	var door := Impression.make(&"house")
-	ring.set_door(door)
-	var eye := App.head().global_position
-	var front := ring.leader()
-	expect(door.global_position.y < front.global_position.y - 0.05, "below the tasks")
-	var flat := func(p: Vector3) -> float: return Vector2(p.x - eye.x, p.z - eye.z).length()
-	expect(flat.call(door.global_position) > flat.call(front.global_position) + 0.04, "and set back behind the games, out of a resting hand's way")
-	expect(ring.impression_for(door.target) == door, "its target is known")
-	var picked := record(ring.chosen)
-	expect(ring.press(door), "one press")
-	await wait(0.9)
-	expect(picked.size() == 1 and picked[0][0] == door, "the door is chosen")
-
-
 func test_a_hand_near_a_bubble_glows_its_rim_and_swells_it_and_it_settles_after() -> void:
 	await boot(null, &"intro")
 	var ring := _ring()
@@ -169,7 +141,7 @@ func test_a_hand_near_a_bubble_glows_its_rim_and_swells_it_and_it_settles_after(
 	input.point(&"right", shelf.bubble.global_position + Vector3(0.0, 0.0, 0.05), shelf.bubble.global_position)
 	await wait(0.4)
 	expect(shelf._outer_glow.visible, "a warm glow round the outside")
-	expect(shelf._rim_light.albedo_color.is_equal_approx(Impression.HOVER_GOLD), "its rim turns gold")
+	expect((shelf._rim_light.get_shader_parameter(&"colour") as Color).is_equal_approx(Impression.HOVER_GOLD), "its rim turns gold")
 	expect(is_equal_approx(shelf.scale.x, size * (1.0 + Impression.HOVER_SWELL)), "it swells 8 %% (%.3f)" % (shelf.scale.x / size))
 	expect(shelf.bubble.global_position.distance_to(middle) < 0.002, "round its middle: it doesn't jump")
 	expect(not ring.impressions[1]._outer_glow.visible and is_equal_approx(ring.impressions[1].scale.x, ring.impressions[1].base_size), "the others don't")

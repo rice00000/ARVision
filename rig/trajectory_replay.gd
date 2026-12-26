@@ -5,7 +5,7 @@ extends RefCounted
 const SIDES: Array[StringName] = [&"left", &"right"]
 const AIM := 4
 const MAX_HOLD_US := 100_000
-const APP_PAUSES: Array[StringName] = [&"scene", &"cauldron", &"player_menu", &"facilitator"]
+const APP_PAUSES: Array[StringName] = [&"scene", &"cauldron", &"player_menu", &"facilitator", &"handover"]
 
 var _input: SimInput
 var _alignment: Transform3D

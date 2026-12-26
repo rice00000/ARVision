@@ -23,8 +23,6 @@ signal touched(hand: StringName, target: Target)
 ## Pointer.sweep_distance sideways, toward or away. Sent every tick the sweep
 ## goes on, so it can be answered at once. No pinch needed.
 signal sweeping(hand: StringName, from: Vector3, to: Vector3, seconds: float)
-## A hand that swept has slowed down and stayed slow: its sweeping is done.
-signal swept(hand: StringName)
 ## The child asked for help (raised a hand).
 signal help_requested
 ## A hand lost or regained tracking.
@@ -36,8 +34,9 @@ signal trajectory_dynamic(key: StringName, source: Callable, metadata: Dictionar
 signal trajectory_remove(key: StringName)
 signal trajectory_marker(label: StringName, data: Dictionary)
 signal tracking_recentered
-## Someone has put the headset on.
+## Someone has put the headset on, or taken it off.
 signal headset_worn
+signal headset_off
 signal raw_hand_button(hand: StringName, action: StringName, pressed: bool)
 signal pause_changed(reason: StringName, held: bool, paused: bool)
 signal round_preparing(condition: TrialCondition)
@@ -68,24 +67,12 @@ signal picked(data: Dictionary)
 signal trial_ended(skill: StringName, success: bool, data: Dictionary)
 signal block_started(index: int, info: Dictionary)
 signal session_finished
-## A fully successful, scored level; repeats earn the same reward.
-signal level_won(task: StringName, level: int, stones: int)
-## False in the workshop (the hub's stones flying into the house's badge replace them; design chat, Nov 18):
+## A fully successful, scored level.
+signal level_won(task: StringName, level: int)
+## False in the workshop (the pet's thanks stand for them):
 ## Wei's trophy and fanfare on [signal level_won] stay quiet.
 var celebrate := true
-signal inventory_changed
-signal player_menu_requested
 signal player_menu_toggled(open: bool)
-## Open the menu straight at the child's room.
-signal room_requested
-signal home_toggled(open: bool)
-## Staff page: play Onion's room intro again (it opens the room).
-signal room_intro_requested
-signal room_changed(id: StringName)
-signal room_repositioned
-signal furniture_requested(id: StringName)
-signal furniture_editing(active: bool)
-signal furniture_store_requested
 
 # -- the rest -----------------------------------------------------------------
 

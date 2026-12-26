@@ -33,6 +33,13 @@ func test_sees_what_is_in_view() -> void:
 	expect(not "cup" in seen and not "bottle" in seen, "nothing behind the eyes: %s" % [seen])
 
 
+func test_it_does_not_look_where_no_trial_needs_it() -> void:
+	await boot(plan_of(preload("res://trials/find/find.tres"), 1))
+	var detected := record(Events.detected)
+	await wait(1.2)
+	expect(detected.is_empty(), "a look costs a Quest too much to spend on nothing")
+
+
 func test_the_view_cone_edge() -> void:
 	await boot(plan_of(POINT, 1))
 	var eye := App.head().global_position

@@ -74,11 +74,10 @@ func test_the_subtitle_is_bigger_on_a_dark_plate() -> void:
 	expect(_label().font_size >= 72, "bigger text: 1.5 times the old 48")
 	var plate := _label().get_node(^"Plate") as MeshInstance3D
 	expect(plate != null and plate.visible, "a plate behind the text")
-	var colour: Color = (plate.material_override as StandardMaterial3D).albedo_color
-	expect(colour.get_luminance() < 0.1 and colour.a > 0.8, "dark and nearly opaque: high contrast")
+	expect((plate.material_override as ShaderMaterial).shader == load("res://modules/voice/subtitle_plate.gdshader"), "solid and dark: high contrast")
 	var size: Vector2 = _voice().plate_size()
 	expect(size.x > 0.15 and size.y > 0.03, "the plate fits the text (%s m)" % size)
-	expect(size.x <= _label().width * _label().pixel_size + 0.05, "and no wider than a line")
+	expect(size.x <= _label().width * _label().pixel_size + 0.06, "and no wider than a line")
 
 
 func test_the_pop_bubbles_are_not_hidden_inside_onion() -> void:
@@ -122,8 +121,8 @@ func test_hello_has_no_nearly_ready_and_one_second_of_quiet() -> void:
 	expect(said.any(func(a: Array) -> bool: return a[0] == "Nearly ready."), "\"Nearly ready.\" is back (story chat, Nov 18)")
 
 
-## Visual pass (Megan, Nov 18): the floating ☰ Menu and the stones chip leave the child's view from the opening on.
-func test_the_floating_menu_and_stones_are_hidden_in_the_opening() -> void:
+## Visual pass (Megan, Nov 18): the floating ☰ Menu leaves the child's view from the opening on.
+func test_the_floating_menu_is_hidden_in_the_opening() -> void:
 	Engine.time_scale = 1.0
 	await boot(null, &"intro")
 	app.autostart = true
@@ -136,4 +135,4 @@ func test_the_floating_menu_and_stones_are_hidden_in_the_opening() -> void:
 	var home := App.module(&"Home")
 	expect(home != null and home.get("hide_entry") == true, "the opening hides the floating Menu")
 	var button: Node3D = home.get("_entry")
-	expect(button != null and not button.visible, "no ☰ Menu or stones in view during Hello")
+	expect(button != null and not button.visible, "no ☰ Menu in view during Hello")

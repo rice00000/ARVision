@@ -42,7 +42,9 @@ func summon(_workspace: Transform3D) -> void:
 	if memory == null or memory.first_time(&"butterflies_entered"):
 		await Onion.line(ON_ENTERING, self)
 		await get_tree().create_timer(0.7, false).timeout
-	await App.session.play(take_level().plan, false)
+	var plan := take_level().plan
+	if not _left:
+		await App.session.play(plan, false)
 	if not _left:
 		await Onion.line(ENDING, self)   # Onion watches them go
 	finished.emit(&"left" if _left else &"done")

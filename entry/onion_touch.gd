@@ -48,8 +48,6 @@ func _react(hand: StringName) -> void:
 	Events.report(&"onion_touched", {hand = hand})
 
 
-## My room pauses physics, so sample tracked fingertips even there. The opening's Onion
-## inherits the activity's pause, and the room's Onion inherits the running room intro.
 func _physics_process(_delta: float) -> void:
 	var centre := global_position
 	var enabled := centre.y > minimum_y and is_visible_in_tree()

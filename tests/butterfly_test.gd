@@ -57,6 +57,7 @@ func test_take_the_net_and_catch_every_butterfly() -> void:
 		if swarm.flying_count() == 0:
 			break
 		var i: int = range(count).filter(func(k: int) -> bool: return swarm.flying(k))[0]
+		input.look_at(swarm.position_of(i))   # a child turns to one behind them
 		await _swing_at(swarm, i, -1.0)
 		expect(not swarm.flying(i), "met head-on, butterfly %d is caught" % i)
 	expect(await until(func() -> bool: return not ended.is_empty()), "the round ends with the last one")
@@ -105,6 +106,24 @@ func test_chasing_a_butterfly_bumps_it_and_counts_a_try() -> void:
 	expect(swarm.flying(1), "and catches nothing")
 
 
+func test_the_last_ones_hurry_only_behind_the_child() -> void:
+	await _start(CATCH)
+	var trial: Node3D = App.session.trial
+	var swarm: ButterflySwarm = trial._swarm
+	for i in range(2, swarm.size()):
+		swarm.catch_in(i, trial._net)
+	var ahead := -App.head().global_basis.z.slide(Vector3.UP).normalized() * swarm.radius
+	for behind: bool in [false, true]:
+		swarm._pos[0] = swarm.centre + (-ahead if behind else ahead) + Vector3.UP * swarm._height[0]
+		await wait(0.1)
+		var from := swarm._pos[0]
+		var at := trial.seconds() as float
+		await wait(0.4)
+		var pace: float = (swarm._pos[0] - from).slide(Vector3.UP).length() / (trial.seconds() - at)
+		expect(absf(pace / swarm.speed - (ButterflySwarm.HURRY if behind else 1.0)) < 0.25, "behind %s: %.2f of the level's speed" % [behind, pace / swarm.speed])
+	await shutdown()
+
+
 func test_asking_for_help_slows_them() -> void:
 	await _start(CATCH)
 	var trial: Node3D = App.session.trial
@@ -128,6 +147,7 @@ func test_swarm_scoops_each_contact_along_the_swing_and_releases_the_oldest() ->
 	expect_eq(swarm.flying_count(), 90, "a swing through empty space catches nothing")
 	await _swing_through(trial, -1.0)
 	expect(ended.is_empty(), "keep the round live for the whole swing")
+	trial.escalate()   # help that falls due now comes too late to have helped
 	if not await until(func() -> bool: return not ended.is_empty(), 2.0):
 		expect(false, "a completed swing that touched the flock wins")
 		return

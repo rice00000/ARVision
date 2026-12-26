@@ -193,6 +193,18 @@ func test_a_session_plan_can_pin_a_level_over_the_ladder() -> void:
 	expect_eq(Ladders.rounds(ladder), 0, "a pinned round moves nobody")
 
 
+func test_a_round_that_ends_just_after_staff_moved_the_child_moves_nobody() -> void:
+	var ladder := _clutter()
+	await boot(_plan(FIND, ladder, 2))
+	App.session.run()
+	await _next_round(0)
+	Ladders.move(ladder, 1)
+	await _answer()
+	await _next_round(1)
+	expect_eq([Ladders.step(ladder), Ladders.rounds(ladder)], [2, 0], "where staff put them")
+	expect_eq(App.session.trial.condition.step, 2, "and the next round is there")
+
+
 func test_how_a_round_moves_the_child() -> void:
 	await boot()
 	var session := App.session
@@ -201,6 +213,16 @@ func test_how_a_round_moves_the_child() -> void:
 	expect_eq(session.outcome(true, 0, 1, true), &"wrong", "help the child asked for")
 	expect_eq(session.outcome(true, 1, 0, false), &"wrong", "a wrong try")
 	expect_eq(session.outcome(false, 0, 0, false), &"wrong", "not solved")
+
+
+func test_an_answer_before_the_help_of_the_step_shows_is_still_a_helped_step() -> void:
+	var ladder := _clutter(4, 0.0)
+	await boot(_plan(FIND, ladder))
+	var ended := record(Events.trial_ended)
+	App.session.run()
+	await _next_round(0)
+	await _answer()
+	expect_eq([ended[0][1], ended[0][2].hint, ended[0][2].first_try], [true, 0, false], "solved, before the help came")
 
 
 func test_a_slow_child_is_not_pushed_down_by_help_that_came_by_itself() -> void:
@@ -290,7 +312,8 @@ func test_the_desk_and_the_bookshelf_show_where_a_thing_goes() -> void:
 		var guides: Dictionary = trial.get("_guides")
 		expect(guides.values().all(func(guide: Node3D) -> bool: return guide.scale.is_equal_approx(Vector3.ONE)), "the first help is only a tip")
 		trial.escalate()
-		var thing: Target = trial.get("_things")[0]
+		var sizes: Dictionary = trial.get("_sizes")
+		var thing: Target = sizes.keys().reduce(func(a: Target, b: Target) -> Target: return b if sizes[b].length() > sizes[a].length() else a)   # the easiest to follow
 		var guide: Node3D = guides[trial.get("_keys")[thing]]
 		var home: Vector3 = trial.get("_homes")[thing].origin
 		var grown := 1.0

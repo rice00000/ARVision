@@ -1,15 +1,16 @@
 class_name TaskLevel
 extends Resource
-## Stable within the task. Edit the title, project and rewards in the Inspector.
+## Stable within the task. Edit the title and project in the Inspector.
 
 @export var id: StringName
 @export var project: StringName
 @export var title := ""
+## What the child's pet asks for and what it is happy about after, in Onion's words (docs/pet.md).
+@export var wish := ""
+@export var thanks := ""
 ## Shown on the level's card for children who cannot read the title yet:
 ## content/tasks/pictures/, drawn by tools/card_pictures.py. Null = no picture.
 @export var picture: Texture2D
-@export_range(0, 9) var first_reward := 3
-@export_range(0, 9) var repeat_reward := 2
 @export var plan: SessionPlan
 
 

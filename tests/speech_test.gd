@@ -47,12 +47,6 @@ func test_every_place_menu_intro_is_baked() -> void:
 			_baked(place.arrive)
 
 
-func test_every_reward_amount_is_baked() -> void:
-	_baked("You earned one magic stone!")
-	for stones in range(2, 10):
-		_baked("You earned %d magic stones!" % stones)
-
-
 func test_voice_plays_the_line_and_cuts_off_the_last() -> void:
 	await boot(plan_of(load("res://trials/find/find.tres"), 1))
 	var player: AudioStreamPlayer = App.module(&"Voice").get("_player")

@@ -36,6 +36,8 @@ script = ExtResource("5_level")
 id = &"one_way"
 project = &"butterflies"
 title = "Butterfly Circle"
+wish = "Your pet wants to see the butterflies up close. Can you catch some?"
+thanks = "Your pet loved the butterflies."
 picture = ExtResource("pic_one_way")
 plan = SubResource("level_1")
 
@@ -63,6 +65,8 @@ script = ExtResource("5_level")
 id = &"both_ways"
 project = &"butterflies"
 title = "Both Ways"
+wish = "The butterflies are flying both ways now. Can you catch them for your pet?"
+thanks = "That made your pet dizzy!"
 picture = ExtResource("pic_both_ways")
 plan = SubResource("level_2")
 
@@ -88,6 +92,8 @@ script = ExtResource("5_level")
 id = &"swarm"
 project = &"butterflies"
 title = "Butterfly Swarm"
+wish = "So many butterflies! Can you catch some for your pet?"
+thanks = "Your pet has never seen so many butterflies."
 picture = ExtResource("pic_swarm")
 plan = SubResource("level_3")
 
@@ -113,6 +119,8 @@ script = ExtResource("5_level")
 id = &"busy_swarm"
 project = &"butterflies"
 title = "Busy Swarm"
+wish = "The butterflies are very busy today. Can you still catch some for your pet?"
+thanks = "Now your pet wants to chase them too."
 picture = ExtResource("pic_busy_swarm")
 plan = SubResource("level_4")
 

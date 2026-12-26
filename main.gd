@@ -26,6 +26,7 @@ var switching := false
 var progress := TaskProgress.new()
 var _scene: Node
 var _fade := StandardMaterial3D.new()
+var _cover := MeshInstance3D.new()
 
 
 func _enter_tree() -> void:
@@ -164,16 +165,18 @@ func _build_fade() -> void:
 	sphere.radius = 0.15
 	sphere.height = 0.3
 	sphere.material = _fade
-	var cover := MeshInstance3D.new()
-	cover.name = "SceneFade"
-	cover.mesh = sphere
-	cover.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	App.head().add_child(cover)
+	_cover.name = "SceneFade"
+	_cover.mesh = sphere
+	_cover.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_cover.hide()
+	App.head().add_child(_cover)
 
 
 func _fade_to(alpha: float, seconds: float) -> Signal:
+	_cover.show()
 	var tween := create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
 	tween.tween_property(_fade, ^"albedo_color:a", alpha, seconds).set_trans(Tween.TRANS_SINE)
+	tween.tween_callback(func() -> void: _cover.visible = alpha > 0.0)   # unseen, it would still cost a full screen
 	return tween.finished
 
 

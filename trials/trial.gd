@@ -6,8 +6,8 @@ extends Node3D
 ## every round with that round's [TrialCondition]. A subclass builds the round
 ## in [method _setup], judges the child's input in the [code]_on_*[/code] hooks,
 ## and calls [method finish] once the round is decided (never from inside
-## [method _setup]). The base owns what every round logs the same way: time,
-## tries, help used and the whole condition.
+## [method _setup]). The base owns what every round logs the same way (docs/data.md): time,
+## answers, tries, the first answer, help used, how far the eyes were and the whole condition.
 ##
 ## Input hooks run only while a round is running and the world is not paused,
 ## so a trial never sees a press meant for a menu. A press and
@@ -43,17 +43,27 @@ var tutorial_intro := ""
 var condition: TrialCondition
 ## Wrong attempts this round.
 var tries := 0
+## Answers judged this round, right or wrong.
+var answers := 0
 ## Highest hint level reached this round. 0 = solved unaided.
 var hint_level := 0
 ## The child asked for help this round (raised a hand), rather than help coming
 ## by itself after a wait: only asked help counts against the staircase.
 var help_asked := false
+## The child has done it and the ending plays: help no longer counts.
+var _celebrating := false
 
 var _running := false
 ## Seconds of play this round; paused time does not count.
 var _elapsed := 0.0
+## The round's first answer: when it was judged and whether it was right. Empty until there is one.
+var _first := {}
+## Metres from the eyes to [method focus_point], added up over [member _elapsed].
+var _eye_metre_seconds := 0.0
 ## [member _elapsed] at which the next hint is due; 0 = none.
 var _hint_at := 0.0
+## [member _elapsed] from which the child could have answered.
+var _could_answer_at := 0.0
 var _instruction := ""
 var _tutorial_button: EntryButton
 var _tutorial_active := false
@@ -75,9 +85,6 @@ func _ready() -> void:
 	Events.sweeping.connect(func(hand: StringName, from: Vector3, to: Vector3, seconds: float) -> void:
 		if _live():
 			_on_sweeping(hand, from, to, seconds))
-	Events.swept.connect(func(hand: StringName) -> void:
-		if _live():
-			_on_swept(hand))
 	Events.button.connect(func(hand: StringName, action: StringName, pressed: bool) -> void:
 		if _live():
 			_on_button(hand, action, pressed))
@@ -87,7 +94,10 @@ func _ready() -> void:
 	Events.help_requested.connect(func() -> void:
 		if _live():
 			Events.report(&"help_asked", {trial = condition.trial})
-			help_asked = true
+			if not before_help().is_empty():
+				say(before_help())
+				return
+			help_asked = help_asked or _has_help()
 			escalate())
 
 
@@ -97,9 +107,14 @@ func begin(round_condition: TrialCondition) -> void:
 	condition.round_id = Resource.generate_scene_unique_id() + "-" + str(Time.get_ticks_usec())
 	Events.round_preparing.emit(condition)
 	tries = 0
+	answers = 0
 	hint_level = 0
 	help_asked = false
+	_celebrating = false
+	_first = {}
 	_elapsed = 0.0
+	_eye_metre_seconds = 0.0
+	_could_answer_at = 0.0
 	_running = true
 	_instruction = ""
 	_setup(condition)
@@ -125,8 +140,8 @@ func finish(success: bool, extra: Dictionary = {}) -> void:
 	_running = false
 	_hide_tutorial()
 	var data := condition.to_log()
-	data.merge({seconds = snappedf(_elapsed, 0.001), tries = tries, hint = hint_level, help_asked = help_asked,
-		first_try = success and tries == 0 and hint_level == 0}, true)
+	data.merge(_measures(), true)
+	data.first_try = success and unaided()
 	data.merge(extra, true)
 	_teardown()
 	Events.trial_ended.emit(condition.skill, success, data)
@@ -140,7 +155,8 @@ func abandon() -> void:
 	_running = false
 	_hide_tutorial()
 	_teardown()
-	Events.report(&"round_abandoned", {trial = condition.trial, round = condition.round_index})
+	Events.report(&"round_abandoned", _measures().merged({trial = condition.trial, round = condition.round_index,
+		round_id = condition.round_id}))
 	ended.emit(false, false)
 
 
@@ -157,6 +173,7 @@ func count_try() -> void:
 ## From now help waits this long ([member TrialCondition.help_after]), counted from here.
 func wait_for_help(help_after: float) -> void:
 	condition.help_after = help_after
+	_could_answer_at = _elapsed
 	_arm_hint()
 
 
@@ -184,6 +201,11 @@ func is_running() -> bool:
 	return _running
 
 
+## No wrong try and no help of any kind, so far.
+func unaided() -> bool:
+	return tries == 0 and hint_level == 0 and not condition.help_shown()
+
+
 func seconds() -> float:
 	return _elapsed
 
@@ -204,13 +226,34 @@ func instruct(text: String, announce := true) -> void:
 ## The child picked [param what] when [param target] was asked for. Call before
 ## [method finish], so the pick's time is the round's.
 func pick(target: String, what: String) -> void:
+	_note_first(what == target)
 	Events.picked.emit({trial = condition.trial, round = condition.round_index, target = target,
 		picked = what, correct = what == target, seconds = snappedf(_elapsed, 0.01)})
 
 
 ## Feedback at [param at]: &"good", &"bad" or &"hint".
 func judge(kind: StringName, at: Vector3) -> void:
+	if kind != &"hint":
+		answers += 1
+		_note_first(kind == &"good")
 	Events.feedback.emit(kind, at)
+
+
+## Whether losing this round says the level is too hard, so the child moves down. Override when a round can be lost
+## for another reason.
+func too_hard() -> bool:
+	return true
+
+
+## What the child has to do before help is any use; said instead of it. Override while something comes first.
+func before_help() -> String:
+	return ""
+
+
+## [param pinch] is where this game's own things are pinched, so no button behind them answers it. Override when
+## those things are not [Target]s, which count by themselves.
+func at_hand(_pinch: Vector3) -> bool:
+	return false
 
 
 ## Centre of a spotlight View. Override when the action is elsewhere.
@@ -251,10 +294,6 @@ func _on_sweeping(_hand: StringName, _from: Vector3, _to: Vector3, _seconds: flo
 	pass
 
 
-func _on_swept(_hand: StringName) -> void:
-	pass
-
-
 func _on_button(_hand: StringName, _action: StringName, _pressed: bool) -> void:
 	pass
 
@@ -265,6 +304,26 @@ func _on_tracking(_hand: StringName, _tracked: bool) -> void:
 
 # -- internals ----------------------------------------------------------------
 
+## What every round logs the same way, however it ended.
+func _measures() -> Dictionary:
+	var eye_distance := _eye_metre_seconds / _elapsed if _elapsed > 0.0 else _eye_distance()
+	return {seconds = snappedf(_elapsed, 0.001), answers = answers, tries = tries,
+		first_answer_seconds = _first.get("seconds"), first_answer_right = _first.get("right"),
+		hint = hint_level, help_asked = help_asked, eye_distance = snappedf(eye_distance, 0.001)}
+
+
+func _note_first(right: bool) -> void:
+	if _first.is_empty():
+		_first = {seconds = snappedf(_elapsed, 0.001), right = right}
+		# At once: the round may never end (the battery dies).
+		Events.report(&"first_answer", _first.merged({trial = condition.trial, round_id = condition.round_id,
+			values = condition.to_log().values}))
+
+
+func _eye_distance() -> float:
+	return App.head().global_position.distance_to(focus_point())
+
+
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_EXIT_TREE:
 		_running = false # the app closed mid-round: nothing left to judge
@@ -274,12 +333,13 @@ func _process(delta: float) -> void:
 	if not _running or _tutorial_active:
 		return
 	_elapsed += delta
+	_eye_metre_seconds += _eye_distance() * delta
 	if not _reminded and not condition.probe and condition.help_after < 0.0 and def.max_hint > 0 \
-			and _elapsed >= REMIND_AFTER and tries == 0 and hint_level == 0:
+			and _elapsed - _could_answer_at >= REMIND_AFTER and tries == 0 and hint_level == 0 and before_help().is_empty():
 		_reminded = true # once a block: a reminder, not nagging
 		Events.report(&"help_reminded", {trial = condition.trial})
 		say(REMINDER)
-	if _hint_at > 0.0 and _elapsed >= _hint_at:
+	if _hint_at > 0.0 and _elapsed >= _hint_at and before_help().is_empty():
 		_hint_at = 0.0
 		escalate()
 	if def.time_limit > 0.0 and _elapsed >= def.time_limit * Vision.time_scale:
@@ -297,7 +357,7 @@ func _hide_tutorial() -> void:
 
 
 func _has_help() -> bool:
-	return not condition.probe and hint_level < def.max_hint
+	return not condition.probe and not _celebrating and hint_level < def.max_hint
 
 
 func _arm_hint() -> void:

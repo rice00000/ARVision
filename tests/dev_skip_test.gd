@@ -1,6 +1,6 @@
 extends TestCase
 ## The desktop's dev skip in every game (Megan, Nov 18 6:05, prototype testing): Turn to fit's go ends as a full
-## go ("done", so the hub gives its stones). The shelf, the dots and the butterflies: hub_test.gd.
+## go ("done"). The shelf, the dots and the butterflies: hub_test.gd.
 ##   godot --headless --xr-mode off --fixed-fps 60 --path . res://tests/run.tscn -- --profile=test --only=dev_skip
 
 const DATA := "res://tests/data/turn_to_fit/"
@@ -41,5 +41,5 @@ func test_skip_ends_a_turn_to_fit_go_as_a_full_go() -> void:
 	expect(DevSkip.finish_go(activity), "skip ends the go")
 	expect(not DevSkip.finish_go(activity), "once")
 	expect(await until(func() -> bool: return not outcomes.is_empty(), 30.0), "the go ends")
-	expect_eq(outcomes[0][0] if not outcomes.is_empty() else &"", &"done", "as a full go: the hub gives its stones")
+	expect_eq(outcomes[0][0] if not outcomes.is_empty() else &"", &"done", "as a full go")
 	activity.fold()

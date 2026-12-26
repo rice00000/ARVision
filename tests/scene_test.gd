@@ -104,7 +104,6 @@ func test_leaving_intro_removes_its_waiting_story_and_the_piano_plays_on() -> vo
 
 func test_stopping_a_game_from_the_staff_page_scores_nothing_and_keeps_progress() -> void:
 	await boot(plan_of(FIND, 1))
-	App.module(&"Inventory").add(&"magic_stone", 4)
 	App.session.run()
 	await until(func() -> bool: return App.session.trial != null and App.session.trial.is_running())
 	var ended := record(Events.trial_ended)
@@ -114,5 +113,4 @@ func test_stopping_a_game_from_the_staff_page_scores_nothing_and_keeps_progress(
 	await until(func() -> bool: return App.session.block == null)
 	expect(App.session.block == null and ended.is_empty(), "the interrupted round is unscored")
 	expect_eq(Profile.id, profile, "the same save is in use")
-	expect_eq(App.module(&"Inventory").count(&"magic_stone"), 4, "rewards survive")
 	expect(not get_tree().paused, "and nothing stays paused")

@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" path="res://trials/motion/motion_trial.gd" id="1_motion"]
 [ext_resource type="PackedScene" path="res://trials/motion/motion_cloud.tscn" id="2_cloud"]
-[ext_resource type="Script" path="res://trials/motion/sweep_trail.gd" id="3_trail"]
+[ext_resource type="Script" path="res://trials/motion/throw_ball.gd" id="3_ball"]
 [ext_resource type="AudioStream" uid="uid://bpt7sh7bt2vr4" path="res://trials/motion/sounds/dots_shimmer.ogg" id="4_shimmer"]
 
 [node name="Motion" type="Node3D"]
@@ -16,8 +16,5 @@ volume_db = -6.0
 bus = &"SFX"
 unit_size = 3.0
 
-[node name="LeftTrail" type="Node3D" parent="."]
-script = ExtResource("3_trail")
-
-[node name="RightTrail" type="Node3D" parent="."]
-script = ExtResource("3_trail")
+[node name="Ball" type="Node3D" parent="."]
+script = ExtResource("3_ball")

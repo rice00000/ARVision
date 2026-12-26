@@ -21,6 +21,8 @@ const UPPER := 0.12
 const LOWER := 0.3
 ## Catch them all: a wrong bump counts one try, then none for this long.
 const TRY_GAP := 0.8
+## Catch them all: with this few left, none keeps the child waiting behind their back.
+const FEW := 2
 ## Swarm: each second this share of the noise trades places with the flow, and draws a new way to go.
 const SHUFFLE := 0.5
 ## Seconds before releasing the bag at the end of a round.
@@ -223,6 +225,7 @@ func _physics_process(delta: float) -> void:
 			_net.reset_motion()
 	if swarm and is_running():
 		_shuffle(delta)
+	_swarm.gaze = -App.head().global_basis.z if not swarm and _swarm.flying_count() <= FEW else Vector3.ZERO
 	_swarm.step(delta)
 	if not _net.held() or (not swarm and not is_running()):
 		return
@@ -286,6 +289,7 @@ func _meet(i: int, at: Vector3, swing: Vector3) -> void:
 			if _answer.caught == 0:
 				judge(&"good", at)
 				say("Got them!")
+				_celebrating = true
 			_answer.caught += 1
 			_signal.erase(i)
 			_noise.erase(i)

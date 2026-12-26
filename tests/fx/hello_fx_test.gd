@@ -6,8 +6,7 @@ func test_the_pop_is_a_few_bubbles_that_fade_and_go() -> void:
 	await boot(null, &"intro")
 	var burst := HelloFx.pop(app, Vector3(0, 0.8, -0.4), 0.04)
 	expect_eq(burst.get_child_count(), PopBurst.COUNT, "a few bubbles only")
-	expect(PopBurst.source_path().contains("kenney"), "Kenney's bubble texture is used")
-	var image := PopBurst.texture().get_image()
+	var image := PopBurst.BUBBLE.get_image()
 	var strongest := 0.0
 	for x in image.get_width():
 		strongest = maxf(strongest, image.get_pixel(x, image.get_height() / 2).a)

@@ -5,11 +5,13 @@ from pathlib import Path
 
 VIEW = {"title", "brightness", "contrast", "saturation", "black_and_white", "edges", "dim", "focus_radius"}
 CONDITION = {"trial", "skill", "level", "ladder", "step", "steps", "help_after", "round", "probe", "view", "values"}
-ROUND_END = CONDITION | {"seconds", "tries", "hint", "first_try"}
+ROUND_END = CONDITION | {"seconds", "answers", "tries", "first_answer_seconds", "first_answer_right", "hint", "help_asked",
+                         "eye_distance", "first_try"}
 REQUIRED = {
-    "session": {"profile", "reality", "time"},
+    "session": {"profile", "reality", "mode", "device", "version", "time"},
     "block": {"index", "info", "time"},
     "trial_start": {"trial", "condition", "time"},
+    "pick": {"data", "time"},
     "trial_end": {"skill", "success", "data", "time"},
     "view": {"view", "time"},
     "event": {"what", "data", "time"},

@@ -76,11 +76,10 @@ func test_offered_only_with_a_saved_setup_and_the_server_answering() -> void:
 	expect(not activity.is_available(), "the server isn't answering: not offered")
 
 
-func test_a_first_go_free_look_lines_five_rounds_check_in_ending_and_stones() -> void:
+func test_a_first_go_free_look_lines_five_rounds_check_in_and_ending() -> void:
 	_save_setup()
 	var activity := await _activity()
 	var reported := record(Events.reported)
-	var stones_before: int = App.module(&"Inventory").count(&"magic_stone")
 	var outcomes := record(activity.finished)
 	_show(activity, "left")
 	activity.summon(Transform3D.IDENTITY)
@@ -113,14 +112,25 @@ func test_a_first_go_free_look_lines_five_rounds_check_in_ending_and_stones() ->
 	expect(_said_line(TurnToFitGame.FOUND_PLACE), "5 of 5 fits: \"There. Everything's found its place.\"")
 	var rounds := reported.filter(func(r: Array) -> bool: return r[0] == &"turn_to_fit_round")
 	expect_eq(rounds.size(), 6, "6 rounds logged (5 turns + the check-in): %s" % [rounds.map(func(r: Array) -> String: return "%s/%s" % [r[1].get("mode", ""), r[1].get("result", "")])])
-	expect_eq(App.module(&"Inventory").count(&"magic_stone") - stones_before, 0, "the game gives none itself: the hub gives every game's stones (DESIGN_STONES_AND_LEVELS §3)")
 	expect_eq(line_colour, Vector3(TurnToFitGame.GOLD.r, TurnToFitGame.GOLD.g, TurnToFitGame.GOLD.b), "never green before a fit")
 	activity.fold()
 
 
-func test_a_later_go_has_no_free_look_no_opening_lines_and_no_more_stones() -> void:
+func test_a_first_go_with_no_cup_ends_by_itself() -> void:
 	_save_setup()
-	TurnToFitGame.save_progress({goes = 1, stones = true})
+	var activity := await _activity()
+	var outcomes := record(activity.finished)
+	_show(activity, "")
+	activity.summon(Transform3D.IDENTITY)
+	expect(await until(func() -> bool: return _said_line(TurnToFitGame.CUP_MISSING), 20.0), "it asks for the cup")
+	expect(await until(func() -> bool: return not outcomes.is_empty(), 90.0), "and does not wait for ever")
+	expect_eq(outcomes[0][0] if outcomes else &"", &"left", "nothing scored")
+	activity.fold()
+
+
+func test_a_later_go_has_no_free_look_and_no_opening_lines() -> void:
+	_save_setup()
+	TurnToFitGame.save_progress({goes = 1})
 	var activity := await _activity()
 	_show(activity, "left")
 	activity.summon(Transform3D.IDENTITY)
@@ -134,7 +144,7 @@ func test_a_later_go_has_no_free_look_no_opening_lines_and_no_more_stones() -> v
 
 func test_leaving_early_logs_the_round_as_interrupted() -> void:
 	_save_setup()
-	TurnToFitGame.save_progress({goes = 1, stones = true})
+	TurnToFitGame.save_progress({goes = 1})
 	var activity := await _activity()
 	var reported := record(Events.reported)
 	var outcomes := record(activity.finished)
@@ -154,7 +164,7 @@ func test_leaving_early_logs_the_round_as_interrupted() -> void:
 
 func test_no_cup_in_view_asks_for_it_once() -> void:
 	_save_setup()
-	TurnToFitGame.save_progress({goes = 1, stones = true})
+	TurnToFitGame.save_progress({goes = 1})
 	var activity := await _activity()
 	activity.summon(Transform3D.IDENTITY)
 	_show(activity, "")
@@ -168,7 +178,7 @@ func test_no_cup_in_view_asks_for_it_once() -> void:
 
 func test_it_pauses_with_the_world() -> void:
 	_save_setup()
-	TurnToFitGame.save_progress({goes = 1, stones = true})
+	TurnToFitGame.save_progress({goes = 1})
 	var activity := await _activity()
 	activity.process_mode = Node.PROCESS_MODE_ALWAYS   # like the hub's controller
 	_show(activity, "left")

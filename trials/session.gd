@@ -52,7 +52,7 @@ func _ready() -> void:
 func run() -> void:
 	await play(plan)
 	if won:
-		Events.level_won.emit(StringName(plan.resource_path.get_file().get_basename()), 1, 2)
+		Events.level_won.emit(StringName(plan.resource_path.get_file().get_basename()), 1)
 	_offer_replay()
 
 
@@ -199,7 +199,8 @@ func _run_block(announce_plan: bool, show_round_dots: bool) -> void:
 		solved += int(result[0] and result[1])
 		if block.ladder == null: # a game is finished when half its rounds are solved (below)
 			won = won and result[0] and result[1] and not block.probe
-		if result[1] and adapts():
+		var moved := block.ladder != null and condition.step != Ladders.step(block.ladder)   # by staff, during this round
+		if result[1] and adapts() and not moved and (result[0] or trial.too_hard()):
 			_adapt(result[0])
 		if _dots:
 			_dots.finish_round(round_index, result[0] and result[1])
@@ -225,7 +226,7 @@ func _run_block(announce_plan: bool, show_round_dots: bool) -> void:
 ## Moves the child after the round just scored, on the block's ladder or the skill's staircase.
 func _adapt(success: bool) -> void:
 	var how := outcome(success, trial.tries, trial.needed_hints(), trial.help_asked)
-	var first_try := success and trial.tries == 0 and trial.hint_level == 0
+	var first_try := success and trial.unaided()
 	if block.ladder:
 		var before := Ladders.step(block.ladder)
 		var after := Ladders.climb(block.ladder, how)

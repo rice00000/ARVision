@@ -4,9 +4,9 @@ extends Node3D
 ## index finger; no textures). It shows ONE gesture at a time and loops it until [method stop]:
 ## a tap on the cauldron, a pinch that lifts the gear, a lowering and opening over the socket.
 ## It never moves the real gear and never points at an answer: [method pinch_lift] stays within a few
-## cm of the thing it pinches (it only shows HOW to pick up, for any thing, a shelf thing too), and only
-## [method lower_release] goes to a place, which is the story's own instruction (the socket), never a
-## shelf slot. It never flashes, and its calls return at once: everything it
+## cm of the thing it pinches (it only shows HOW to pick up, for any thing, a shelf thing too).
+## [method lower_release] goes to the socket, the story's own instruction, and [method carry] to a place the game
+## already lights up as the answer. It never flashes, and its calls return at once: everything it
 ## does runs from its own [method _process], so [method stop] (or freeing it) cancels it, and
 ## nothing waits on a timer or a tween that could outlive a part.
 ## The hand is the MRTK-derived right hand (entry/assets/hand/right_hand_demo.glb, MIT, see its
@@ -30,26 +30,22 @@ const INDEX_TIP_BONE := "PointR_JNT3"
 const INDEX_BONES := "Point"
 const FOLDED_FINGERS: Array[String] = ["Middle", "Middel", "Ring", "Pinky"]
 
-const COLOUR := Color(0.96, 0.9, 0.8)
-## How solid it looks at most, and how long it takes to appear or go, seconds.
-const ALPHA := 0.4
+const LOOK := preload("res://entry/fx/teaching_hand.gdshader")
+const RAY_COLOUR := Color(0.96, 0.9, 0.8)
+## How long it takes to appear or go, seconds.
 const FADE_SECONDS := 0.4
 const RADIUS := 0.0085
 ## It comes in like a right hand: turned this many radians to the left of straight away from the
 ## child, so thumb and finger are seen from the side, not end-on.
 const YAW := 1.3
 
-enum Mode { NONE, TAP, PINCH_LIFT, LOWER_RELEASE, SWEEP, AIM_PINCH }
+enum Mode { NONE, TAP, PINCH_LIFT, LOWER_RELEASE, HOLD, AIM_PINCH, CARRY }
 ## The tap's own times: the hand is down on the rim from TAP_DOWN to TAP_UP, back up at TAP_BACK, and
 ## the loop is TAP_LOOP long. The GLB's "tap" clip (0 -> press at 0.5 -> back at 1) is scrubbed to match.
 const TAP_DOWN := 0.8
 const TAP_UP := 1.25
 const TAP_BACK := 2.0
 const TAP_LOOP := 3.0
-## The sweep's own times: it waits at the start until SWEEP_START, is across at SWEEP_END, and the loop is SWEEP_LOOP.
-const SWEEP_START := 0.5
-const SWEEP_END := 1.7
-const SWEEP_LOOP := 3.2
 ## The clip's press is small: the index finger bends this many times as far as the clip bends it.
 const TAP_PRESS_GAIN := 1.8
 ## The contact moment: a soft ring spreads from the rim where the fingertip lands (seconds, and how
@@ -59,10 +55,15 @@ const RING_FROM := 0.02
 const RING_TO := 0.075
 const RING_COLOUR := Color(1.0, 0.92, 0.6)
 const RING_ALPHA := 0.6
+## A carry, seconds into its loop: the pinch closes, the way across, the pinch opens, the thing is back at the start.
+const CARRY_CLOSED := 1.4
+const CARRY_FROM := 2.0
+const CARRY_TO := 3.5
+const CARRY_OPEN := 4.6
+const CARRY_BACK := 5.6
 
 var _mode := Mode.NONE
 var _gesture := Mode.NONE      # the gesture last started: it keeps its look while it fades out after stop()
-var _sweep_way := Vector3.FORWARD   # the way an open hand sweeps (level, unit): its fingers lead
 var _aim_at: Node3D             # what an aiming hand points at (a button or a piece of furniture out of reach)
 var _t := 0.0
 var _fade := 0.0
@@ -75,7 +76,8 @@ var _key: Variant = null        # what the gesture is about (the gear, a spot): 
 ## Which body to build (the constants by default; tests change them to check the fallback).
 var use_glb := USE_GLB_HAND
 var hand_file := HAND_FILE
-var _material: StandardMaterial3D
+var _material: ShaderMaterial
+var _shown := 0.0               # how much of it shows, 0 to 1
 var _figure: Node3D
 var _index: Array[MeshInstance3D] = []
 var _thumb: Array[MeshInstance3D] = []
@@ -87,6 +89,11 @@ var _index_rest: Dictionary = {}     # index bone -> its rotation at rest (the t
 var _index_pressed: Dictionary = {}  # index bone -> its rotation at the clip's press
 var _ring: MeshInstance3D       # the contact ring (a tap only)
 var _ring_material: StandardMaterial3D
+var _carried: Node3D            # the model a carry takes along, and where it belongs
+var _carried_home: Transform3D
+var _carried_from: Transform3D
+var _carried_to: Transform3D
+var _carried_at: Transform3D    # where it is now, as if it were the thing itself
 var _shown_clip := ""
 var _shown_at := -1.0
 
@@ -141,20 +148,70 @@ func lower_release(socket_at: Vector3) -> void:
 	], func() -> Vector3: return socket_at + Vector3.UP * 0.026, -0.3, true, socket_at)
 
 
-## Sweeps an open hand from [param from] to [param to] (world), fingers leading, looping until [method stop]:
-## it waits at the start, slides across, waits at the end, fades, and comes again. It only shows the gesture
-## (it is not tracked or judged, and moves nothing). The way is read level: a sweep never rises or falls.
-func sweep(from: Vector3, to: Vector3) -> void:
-	var way := Vector3(to.x - from.x, 0.0, to.z - from.z)
-	if way.length() < 0.01:
+## Picks a thing up at [param from] by its [param model], carries it to [param to] and lets go; then the thing is back
+## where it was, and the hand shows it again, until [method stop]. The model's parent, the thing itself, stays where it is.
+func carry(model: Node3D, from: Transform3D, to: Transform3D) -> void:
+	_carried_from = from
+	_carried_to = to
+	_start(Mode.CARRY, [
+		[0.0, 0.08, 0.04, 1.0],
+		[0.9, 0.0, 0.0, 1.0],
+		[CARRY_CLOSED, 0.0, 0.0, 0.0],
+		[CARRY_FROM, 0.06, 0.0, 0.0],
+		[CARRY_TO, 0.06, 0.0, 0.0],
+		[4.1, 0.0, 0.0, 0.0],
+		[CARRY_OPEN, 0.0, 0.0, 1.0],
+		[5.5, 0.08, 0.04, 1.0],
+		[6.0, 0.08, 0.04, 1.0],
+	], func() -> Vector3: return _on_its_way(_t).origin, -0.3, true, model)
+	_put_back()
+	_carried = model
+	_carried_home = model.transform
+
+
+## Where the thing is at [param seconds]: straight across a table, but up in front of a shelf before it goes in.
+func _on_its_way(seconds: float) -> Transform3D:
+	var k := inverse_lerp(CARRY_FROM, CARRY_TO, clampf(seconds, CARRY_FROM, CARRY_TO))
+	var way := _carried_to.origin - _carried_from.origin
+	if way.y < 0.05:
+		return _carried_from.interpolate_with(_carried_to, smoothstep(0.0, 1.0, k))
+	var ahead := _carried_to.origin - App.head().global_position
+	ahead = Vector3(ahead.x, 0.0, ahead.z).normalized()
+	var inward := ahead * way.dot(ahead)
+	var at := _carried_from.interpolate_with(_carried_to, smoothstep(0.0, 0.6, k))
+	at.origin = _carried_from.origin + (way - inward) * smoothstep(0.0, 0.6, k) + inward * smoothstep(0.6, 1.0, k)
+	return at
+
+
+## Where [param thing] seems to be: on its way while it is shown, else where it is. A child may take it there.
+func shown_frame(thing: Node3D) -> Transform3D:
+	return _carried_at if _carried != null and _carried.get_parent() == thing else thing.global_transform
+
+
+## The carried thing at [param seconds] into the loop, the hand [param up] over the table. Once shown, it shrinks away
+## and is back where the child takes it from.
+func _pose_carried(seconds: float, up: float) -> void:
+	if seconds <= CARRY_CLOSED:   # it lies where it is, or is still sliding home
+		_carried.transform = _carried_home
+		_carried_at = (_carried.get_parent() as Node3D).global_transform
 		return
-	_sweep_way = way.normalized()
-	_start(Mode.SWEEP, [
-		[0.0, 0.0, 0.0, 1.0],
-		[SWEEP_START, 0.0, 0.0, 1.0],
-		[SWEEP_END, 0.0, 0.0, 1.0],
-		[SWEEP_LOOP, 0.0, 0.0, 1.0],
-	], func() -> Vector3: return from.lerp(to, smoothstep(SWEEP_START, SWEEP_END, _t)), -0.1, true, [from, to])
+	_carried_at = _carried_from if seconds > CARRY_BACK else _on_its_way(seconds)
+	if seconds < CARRY_OPEN:
+		_carried_at.origin.y += up
+	var size := maxf(0.001, absf(clampf((seconds - CARRY_BACK) / 0.35, -1.0, 1.0)))
+	_carried.global_transform = _carried_at.scaled_local(Vector3.ONE * size) * _carried_home
+
+
+func _put_back() -> void:
+	if _carried != null:
+		_carried.transform = _carried_home
+		_carried = null
+
+
+## Holds something at [param at] (a Callable giving the spot, asked every frame), until [method stop]: the caller
+## moves the spot, and the hand goes with it.
+func hold(at: Callable) -> void:
+	_start(Mode.HOLD, [[0.0, 0.0, 0.0, 1.0], [1.0, 0.0, 0.0, 1.0]], at, -0.1, false, at)
 
 
 ## Points at [param target] from where a seated child's right hand rests (it is out of reach: a menu button
@@ -206,6 +263,7 @@ func _aim_fix() -> Quaternion:
 func stop() -> void:
 	_mode = Mode.NONE
 	_key = null
+	_put_back()   # at once: the child may be reaching for it
 
 
 var _aim_fix_cached: Variant = null
@@ -280,8 +338,6 @@ func _pose(seconds: float) -> void:
 		if flat.length() > 0.01:
 			forward = flat.normalized()
 	forward = forward.rotated(Vector3.UP, YAW)
-	if _gesture == Mode.SWEEP:
-		forward = _sweep_way   # an open hand sweeping: its fingers lead the way
 	if _gesture == Mode.AIM_PINCH:
 		var aim := (_aim_at.global_position - anchor).normalized()   # the index finger points straight at it
 		global_position = anchor + Vector3.UP * up - aim * back
@@ -296,7 +352,10 @@ func _pose(seconds: float) -> void:
 	var rounds := 1.0
 	if _fade_loop:
 		rounds = smoothstep(0.0, 0.5, seconds) * (1.0 - smoothstep(_length - 0.5, _length, seconds))
-	_material.albedo_color.a = ALPHA * smoothstep(0.0, 1.0, _fade) * rounds
+	_shown = smoothstep(0.0, 1.0, _fade) * rounds
+	_material.set_shader_parameter(&"shown", _shown)
+	if _carried != null:
+		_pose_carried(seconds, up)
 
 
 # --- The hand itself ------------------------------------------------------------------
@@ -308,15 +367,8 @@ func _ensure_built() -> void:
 	if _figure != null:
 		return
 	if _material == null:
-		_material = StandardMaterial3D.new()
-		_material.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
-		_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		_material.albedo_color = Color(COLOUR, 0.0)
-		_material.emission_enabled = true
-		_material.emission = COLOUR
-		_material.emission_energy_multiplier = 0.35
-		_material.roughness = 0.9
-		_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+		_material = ShaderMaterial.new()
+		_material.shader = LOOK
 	_figure = Node3D.new()
 	add_child(_figure)
 	if not (use_glb and _build_glb_hand()):
@@ -500,7 +552,7 @@ func _show_ray(open: float) -> void:
 		_ray_material = StandardMaterial3D.new()
 		_ray_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		_ray_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		_ray_material.albedo_color = Color(COLOUR, 0.0)
+		_ray_material.albedo_color = Color(RAY_COLOUR, 0.0)
 		tube.material = _ray_material
 		_ray.mesh = tube
 		_ray.top_level = true
@@ -513,7 +565,7 @@ func _show_ray(open: float) -> void:
 	_ray.visible = true
 	_ray.global_transform = Transform3D(Basis.looking_at(way, Vector3.UP) * Basis(Vector3.RIGHT, -PI * 0.5), from + way * length * 0.5)
 	_ray.scale = Vector3(1.0, length, 1.0)
-	_ray_material.albedo_color.a = _material.albedo_color.a * lerpf(1.3, 0.8, clampf(open, 0.0, 1.0))
+	_ray_material.albedo_color.a = _shown * lerpf(0.52, 0.32, clampf(open, 0.0, 1.0))
 
 
 ## Where the "tap" clip is when the loop is at [param seconds]: down on the rim, pressed at 0.5, back.

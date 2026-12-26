@@ -1,8 +1,8 @@
 class_name SweepTrail
 extends Node3D
-## What the rig saw one hand sweep: strands of wind winding from where the sweep
-## set off to the hand, fading once the sweep stops, with a soft breath of air as it
-## sets off. White either way and the same sound either way: it shows the hand was seen,
+## The wind behind a sweeping hand or a thrown ball: strands winding from where it
+## set off to where it is, fading once it stops, with a soft breath of air as it
+## sets off. White either way and the same sound either way: it shows the move was seen,
 ## never whether the answer is right. Wind shader: see
 ## wind_trail.gdshader.
 

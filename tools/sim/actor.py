@@ -125,10 +125,14 @@ class Actor:
         forward = self.body.direction((math.sin(yaw) * math.cos(pitch), math.sin(pitch), -math.cos(yaw) * math.cos(pitch)))
         self.sim.head(at=add(eye, forward), seconds=self.body.head_seconds(head["forward"], forward))
 
-    def touch(self, side, point, radius, look=True):
-        """Reaches until the fingertip is inside something of `radius` at `point`, then pulls back."""
+    def touch(self, side, point, radius, look=True, others=()):
+        """Reaches until the fingertip is inside something of `radius` at `point`, then pulls back.
+        Where one of `others` (centres of things as big) is in the way, it comes down from above."""
         ready = self.body.ready(side)
         along = unit(sub(point, ready))
+        if any(self.brushes(ready, point, other, radius) for other in others):
+            ready = add(point, (0.0, radius + 0.1, 0.0))
+            along = (0.0, -1.0, 0.0)
         hand = sub(point, mul(along, TIP_REACH + radius * 0.6))
         self.body.path(side, ready, hand)
         if look:
@@ -138,6 +142,15 @@ class Actor:
         self.move_hand(side, hand, at=point)
         self.wait(0.15)
         self.move_hand(side, ready, at=point)
+
+    @staticmethod
+    def brushes(start, end, thing, radius):
+        """A fingertip going straight from `start` to `end` comes within 2 cm of `thing`."""
+        way = sub(end, start)
+        length = distance(start, end)
+        t = sum(a * b for a, b in zip(sub(thing, start), way)) / length ** 2
+        near = add(start, mul(way, max(0.0, min(1.0, t))))
+        return distance(near, thing) < radius * math.sqrt(3) + 0.02 + 0.02   # a box's corner, the fingertip, room
 
     def pinch(self, side, point):
         """Reaches to `point`, pinches there, and pulls back."""
@@ -181,8 +194,7 @@ class Actor:
 
     def sweep(self, side, direction, length=0.25, seconds=0.35):
         """Sweeps the hand `length` metres along `direction` (world) in `seconds`, then holds
-        still: the right way is judged as the hand goes, a wrong way once it has stopped. The hand
-        first creeps to the start (slower than a sweep)."""
+        still. The hand first creeps to the start (slower than a sweep)."""
         ready = self.body.ready(side)
         start = sub(ready, mul(direction, length / 2))
         end = add(ready, mul(direction, length / 2))
@@ -191,7 +203,18 @@ class Actor:
         aim = self.body.direction((0, -0.3, -1))
         self.creep(side, start, at=add(start, aim))
         self.move_hand(side, end, at=add(end, aim), seconds=seconds)
-        self.wait(0.55)  # a sweep is done once the hand has been slow 0.4 s (Pointer.sweep_stop_seconds)
+        self.wait(0.2)
+
+    def hold(self, side, point):
+        """Rests a hand on something at `point`."""
+        near = sub(point, mul(self.body.forward, 0.04))
+        self.move_hand(side, near, at=add(near, self.body.direction((0, -0.3, -1))))
+
+    def throw(self, side, way, seconds=0.25):
+        """Moves the hand by `way` (metres, world), with whatever it holds."""
+        end = add(tuple(self.observe()["hands"][side]["position"]), way)
+        self.move_hand(side, end, at=add(end, self.body.direction((0, -0.3, -1))), seconds=seconds)
+        self.wait(0.05)
 
     def creep(self, side, end, at):
         """Moves a hand slower than a sweep (CREEP_SPEED), then rests it a moment."""

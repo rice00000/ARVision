@@ -1,18 +1,22 @@
 class_name Onion
 extends Node3D
 ## Onion the Wisp, the one guide: its body, light and halo, and how it floats, looks and talks. This node is
-## Onion's holder: move it to move Onion. The opening builds one and hands it to the [Workshop]; the room
-## intro builds its own. Onion faces what it [member actions] attends to (the child by default), floats
+## Onion's holder: move it to move Onion. The opening builds one and hands it to the [Workshop].
+## Onion faces what it [member actions] attends to (the child by default), floats
 ## gently, and glows while the guide's voice speaks (one voice, one guide: any line).
 ## [method line] speaks a line and waits for its end, one line at a time.
 ##
 ## Model: "Onion the Wisp" by Edvin Borkovskij, CC BY 4.0 (credit in entry/assets/CREDITS.md).
 
 const MODEL := preload("res://entry/assets/onion_the_wisp.glb")
+const LOOK := preload("res://entry/fx/onion.gdshader")
 ## How tall Onion is, metres.
 const HEIGHT := 0.11
 ## The breath after a line the voice has finished, seconds.
 const BREATH := 0.25
+## Seconds between blinks, at least and at most, and how long one takes.
+const BLINK_EVERY := Vector2(2.5, 6.0)
+const BLINK := 0.16
 ## Onion's body colour where its texture cannot be read (measured on the desktop).
 const BODY_COLOUR := Color(0.57, 0.84, 0.91)
 
@@ -29,6 +33,10 @@ var _face := Vector3.FORWARD   # which way the eyes point, in the holder's space
 var _rest_y := 0.0
 var _glow := OmniLight3D.new()
 var _halo := StandardMaterial3D.new()
+var _halo_quad := MeshInstance3D.new()
+var _body_look := ShaderMaterial.new()
+var _eyes_look := ShaderMaterial.new()
+var _blink_at := BLINK_EVERY.x
 var _clock := 0.0
 var _said_until := 0.0         # without a Voice module: until when the last line "plays"
 var _cheer_until := 0.0
@@ -52,6 +60,14 @@ func _init() -> void:
 	for mesh: MeshInstance3D in model.find_children("*Eyes*", "MeshInstance3D", true, false):
 		var towards := _to_holder(mesh) * mesh.get_aabb().get_center() - bounds.get_center()
 		_face = Vector3(towards.x, 0, towards.z).normalized()
+	var skin := (model.find_child("Wisp Body*", true, false).find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D) \
+		.mesh.surface_get_material(0) as BaseMaterial3D
+	for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		mesh.material_override = _eyes_look if mesh.name.contains("Eye") else _body_look
+	for look: ShaderMaterial in [_body_look, _eyes_look]:
+		look.shader = LOOK
+		look.set_shader_parameter(&"colours", skin.albedo_texture)
+	_eyes_look.set_shader_parameter(&"eyes", true)
 	# A soft light, so it glows on the table.
 	_glow.light_color = Color(1.0, 0.85, 0.2)
 	_glow.omni_range = 0.6
@@ -70,9 +86,8 @@ func _init() -> void:
 	var quad := QuadMesh.new()
 	quad.size = Vector2.ONE * HEIGHT * 1.5
 	quad.material = _halo
-	var halo := MeshInstance3D.new()
-	halo.mesh = quad
-	add_child(halo)
+	_halo_quad.mesh = quad
+	add_child(_halo_quad)
 	actions.name = "OnionActions"
 	add_child(actions)
 	actions.setup(self, HEIGHT)
@@ -154,6 +169,12 @@ func _process(delta: float) -> void:
 	model.position.y = lerpf(model.position.y, _rest_y + bob + actions.hop_y, minf(1.0, delta * 10.0))
 	model.rotation.x = lerpf(model.rotation.x, actions.lean, minf(1.0, delta * 8.0))
 	model.rotation.z = lerpf(model.rotation.z, tilt, minf(1.0, delta * 8.0))
+	var words := absf(sin(_clock * 11.0) * sin(_clock * 4.3 + 1.0)) if talking_now else 0.0   # opens and closes about as fast as speech
+	_body_look.set_shader_parameter(&"mouth", words)
+	if _clock > _blink_at + BLINK:
+		_blink_at = _clock + randf_range(BLINK_EVERY.x, BLINK_EVERY.y)
+	_eyes_look.set_shader_parameter(&"open", 1.0 - sin(clampf((_clock - _blink_at) / BLINK, 0.0, 1.0) * PI) * 0.92)
+	_halo_quad.global_position = global_position + App.head().global_position.direction_to(global_position) * HEIGHT * 0.6   # behind the body, or it greys the far eye
 	_halo.albedo_color.a = 0.3 if talking_now else 0.22
 	if talking_now:
 		_glow.light_energy = 0.6 + 0.35 * (0.5 + 0.5 * sin(_clock * 9.0))

@@ -26,13 +26,13 @@ func _ready() -> void:
 			node.free())
 
 
-func _play_fanfare(_task: StringName, _level: int, _stones: int) -> void:
+func _play_fanfare(_task: StringName, _level: int) -> void:
 	if not Events.celebrate:
 		return
 	var player := AudioStreamPlayer.new()
 	player.stream = WIN
 	player.bus = &"SFX"
-	player.volume_db = -8.0 # Leave room for the reward announcement.
+	player.volume_db = -8.0
 	add_child(player)
 	player.finished.connect(player.queue_free)
 	player.play()

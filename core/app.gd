@@ -23,11 +23,14 @@ var hub: WorkshopController
 ## Synthetic hands when there is no headset (desktop and tests). Null in XR.
 var sim_input: SimInput
 
-## Who holds the world paused (&"facilitator": staff, from their page; &"headset"). Paused while anyone does.
+## Who holds the world paused (&"facilitator": staff, from their page; &"headset": its menu is open; &"off_head":
+## nobody wears it, so no round runs on alone while the headset stays awake). Paused while anyone does.
 var _pause_holds: Dictionary[StringName, bool] = {}
 
 
 func _ready() -> void:
+	Events.headset_off.connect(_worn.bind(false))
+	Events.headset_worn.connect(_worn.bind(true))
 	var openxr := XRServer.find_interface("OpenXR") as OpenXRInterface
 	if openxr == null or not openxr.is_initialized():
 		return
@@ -38,6 +41,11 @@ func _ready() -> void:
 		Engine.physics_ticks_per_second = roundi(xr.display_refresh_rate))
 	xr.session_visible.connect(hold_pause.bind(&"headset", true)) # system menu on top
 	xr.session_focussed.connect(hold_pause.bind(&"headset", false))
+
+
+func _worn(on: bool) -> void:
+	hold_pause(&"off_head", not on)
+	Events.report(&"headset", {worn = on})
 
 
 ## True when the headset can show the real world behind the app.
@@ -76,7 +84,7 @@ func menu_active() -> bool:
 
 
 func menu_layer() -> int:
-	if _pause_holds.has(&"player_menu") or _pause_holds.has(&"facilitator"):
+	if _pause_holds.has(&"player_menu") or _pause_holds.has(&"facilitator") or _pause_holds.has(&"handover"):
 		return Pointer.MENU_LAYER
 	return Pointer.SIDE_MENU_LAYER if _pause_holds.has(&"cauldron") else 0
 

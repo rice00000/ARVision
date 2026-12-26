@@ -27,6 +27,8 @@ script = ExtResource("5_level")
 id = &"stir"
 project = &"stir"
 title = "Hidden Shapes"
+wish = "Your pet's shapes are hiding in a heap. Can you pick out the right ones?"
+thanks = "Your pet has its shapes back."
 picture = ExtResource("7_picture")
 plan = SubResource("plan")
 

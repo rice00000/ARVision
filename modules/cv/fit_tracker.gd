@@ -105,8 +105,11 @@ func grab() -> Image:
 ## One tracking step (called by itself every TRACK_EVERY; tests may call it). Threaded: the work goes to the
 ## WorkerThreadPool and [signal stepped] comes on a later frame; a step while the last one still runs is skipped.
 func step(dt: float) -> void:
-	var image := grab()
-	var ready := image != null and not model.is_empty() and box.size != Vector2i.ZERO
+	if threaded and _track_task >= 0:
+		_track_job.dt = _track_job.dt + dt   # still working: this step's time joins the next result
+		return
+	var image := grab() if not model.is_empty() and box.size != Vector2i.ZERO else null
+	var ready := image != null
 	if not threaded or not ready:
 		live = {}
 		if ready:
@@ -114,9 +117,6 @@ func step(dt: float) -> void:
 			live = ShapeCV.track(image, box, model)
 			track_ms = (Time.get_ticks_usec() - start) / 1000.0
 		stepped.emit(live.shape if live.get("ok", false) else PackedByteArray(), dt)
-		return
-	if _track_task >= 0:
-		_track_job.dt = _track_job.dt + dt   # still working: this step's time joins the next result
 		return
 	var job := {image = image, box = box, model = model, dt = dt, result = {}, ms = 0.0}
 	_track_job = job

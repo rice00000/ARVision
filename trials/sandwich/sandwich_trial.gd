@@ -8,6 +8,8 @@ const PLATE := Vector3(0.167, 0.004, -0.160)
 const SAMPLE := Vector3(0.167, 0.0, -0.369)
 const WELL_POSITIONS: Array[Vector3] = [Vector3(-0.25, 0.005, -0.283), Vector3(-0.087, 0.005, -0.283),
 	Vector3(-0.25, 0.005, -0.119), Vector3(-0.087, 0.005, -0.119)]
+## How high the tray is over the table.
+const ON_TRAY := 0.026
 const RELEASE_DELAY := 0.12
 const DROP_RADIUS := 0.102
 const TAKE_PAUSE := 0.32
@@ -29,7 +31,6 @@ var _hand: StringName
 var _offset := Vector3.ZERO
 var _release_at := -1.0
 var _take_at := 0.0
-var _celebrating := false
 var _hop := Hop.new()
 
 
@@ -45,7 +46,6 @@ func _setup(round_condition: TrialCondition) -> void:
 	_counter.name = "Counter"
 	add_child(_counter)
 	_counter.global_transform = seat.translated_local(Vector3(0, -below, -setback)).scaled_local(Vector3.ONE * reach_scale)
-	Visuals.counter(_counter, WELL_POSITIONS, PLATE)
 	_recipe = ["lettuce", "tomato", "cheese"]
 	_recipe.shuffle() # fewer fillings are easier
 	_recipe = _recipe.slice(0, roundi(round_condition.value(&"fillings")))
@@ -54,6 +54,7 @@ func _setup(round_condition: TrialCondition) -> void:
 	tray.shuffle()
 	round_condition.set_value(&"recipe", _recipe.duplicate())
 	round_condition.set_value(&"tray_order", tray.duplicate())
+	Visuals.counter(_counter, WELL_POSITIONS.slice(0, tray.size()), PLATE)   # no empty places: they look like something is missing
 	_sample = Node3D.new()
 	_sample.name = "Sample"
 	_counter.add_child(_sample)
@@ -90,6 +91,7 @@ func _add_ingredient(key: String, at: Vector3) -> void:
 	thing.add_child(model)
 	model.position.y = -size.y * 0.5
 	_counter.add_child(thing)
+	ContactShadow.under(thing, size.x, ON_TRAY)
 	thing.position = at + Vector3.UP * size.y * 0.5
 	thing.rotation.y = randf_range(-0.16, 0.16)
 	_things[key] = thing
@@ -213,11 +215,6 @@ func _refresh_hint() -> void:
 		_hop.start(_things[next], _counter.to_global(_homes[next].origin))
 
 
-func escalate() -> void:
-	if not _celebrating:
-		super.escalate()
-
-
 func _release() -> void:
 	_held = ""
 	_hand = &""
@@ -247,7 +244,6 @@ func _teardown() -> void:
 		_return_held()
 	_hop.stop()
 	_serving.stop()
-	_celebrating = false
 
 
 func _clear() -> void:

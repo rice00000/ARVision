@@ -8,9 +8,13 @@ extends Node3D
 ## swing meets what flies into it. This node's own frame is the hoop: origin
 ## at its centre, -Z out through the opening.
 
+const MODEL := preload("res://trials/butterfly/net.glb")
 const HANDLE := 0.36
 const HOOP_RADIUS := 0.12
-const BAG_DEPTH := 0.24
+## The bag on the table, a low white heap over its hoop.
+const LYING := -0.16
+## How full the bag hangs at rest; a swing fills it.
+const SLACK := 0.72
 ## Seconds the hoop's speed is smoothed over.
 const SMOOTHING := 0.06
 ## Below this speed (m/s) the opening stops turning with the swing.
@@ -27,7 +31,9 @@ var velocity := Vector3.ZERO
 ## Where the child can take it from (a Target at the handle's end).
 var grip: Target
 
-var _handle := MeshInstance3D.new()
+var _handle: MeshInstance3D
+var _hoop: MeshInstance3D
+var _bag: MeshInstance3D
 var _last := Vector3.INF
 var _opening := Vector3.FORWARD
 var _swishing := false
@@ -45,6 +51,7 @@ func lay(at: Vector3, towards: Vector3) -> void:
 	global_transform = Transform3D(Basis.looking_at(Vector3.UP, along), hoop + Vector3.UP * 0.012)
 	_place_handle(at + along * HANDLE * 0.5)
 	grip.global_position = at + along * HANDLE * 0.5
+	_fill(LYING)
 	reset_motion()
 
 
@@ -82,57 +89,38 @@ func follow(at: Vector3, out: Vector3, delta: float) -> void:
 	var up := out if absf(out.dot(_opening)) < 0.95 else Vector3.UP
 	global_transform = Transform3D(Basis.looking_at(_opening, up), hoop)
 	_place_handle(at)
+	_fill(lerpf(_bag.scale.z, lerpf(SLACK, 1.0, minf(speed / SWISH_SPEED, 1.0)), minf(1.0, delta * 9.0)))
 
 
+## The handle, from the hoop's near rim to the hand at [param end].
 func _place_handle(end: Vector3) -> void:
-	var from := global_position
+	var across := global_basis.y * HOOP_RADIUS
+	var from := global_position + (across if across.dot(end - global_position) > 0.0 else -across)
 	var along := end - from
 	var y := along.normalized()
 	var x := y.cross(Vector3.UP if absf(y.y) < 0.99 else Vector3.RIGHT).normalized()
-	_handle.global_transform = Transform3D(Basis(x, y * along.length(), x.cross(y)), from + along * 0.5)
+	_handle.global_transform = Transform3D(Basis(x, y * along.length(), x.cross(y)), from)
 
 
+## tools/models/props.py: Handle (1 m long, scaled to reach), Hoop (with the bag's cords) and Bag (its cloth).
 func _build() -> void:
-	var wood := StandardMaterial3D.new()
-	wood.albedo_color = Color(0.62, 0.42, 0.24)
-	var stick := CylinderMesh.new()
-	stick.top_radius = 0.009
-	stick.bottom_radius = 0.009
-	stick.height = 1.0
-	stick.radial_segments = 8
-	stick.rings = 1
-	_handle.mesh = stick
-	_handle.material_override = wood
+	var model := MODEL.instantiate()
+	add_child(model)
+	_handle = model.get_node(^"Handle")
 	_handle.top_level = true
-	add_child(_handle)
-	var hoop := MeshInstance3D.new()
-	var ring := TorusMesh.new()
-	ring.inner_radius = HOOP_RADIUS - 0.006
-	ring.outer_radius = HOOP_RADIUS + 0.006
-	ring.rings = 24
-	ring.ring_segments = 6
-	hoop.mesh = ring
-	hoop.rotation.x = PI / 2.0
-	hoop.material_override = wood
-	add_child(hoop)
-	var mesh := StandardMaterial3D.new()
-	mesh.albedo_color = Color(1.0, 1.0, 1.0, 0.35)
-	mesh.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mesh.cull_mode = BaseMaterial3D.CULL_DISABLED
-	var cone := CylinderMesh.new()
-	cone.top_radius = HOOP_RADIUS
-	cone.bottom_radius = 0.02
-	cone.height = BAG_DEPTH
-	cone.cap_top = false
-	cone.radial_segments = 16
-	cone.rings = 3
-	var bag := MeshInstance3D.new()
-	bag.name = "Bag"
-	bag.mesh = cone
-	bag.material_override = mesh
-	bag.rotation.x = -PI / 2.0
-	bag.position = Vector3(0.0, 0.0, BAG_DEPTH * 0.5)
-	add_child(bag)
+	_hoop = model.get_node(^"Hoop")
+	_bag = model.get_node(^"Bag")
+	var cloth := StandardMaterial3D.new()
+	cloth.albedo_color = Color(1.0, 1.0, 1.0, 0.4)
+	cloth.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	cloth.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_bag.material_override = cloth
 	grip = Target.sphere(&"net", 0.07)
 	grip.top_level = true
 	add_child(grip)
+
+
+## How far the bag hangs out behind the hoop: 1 = its full depth, below 0 = through the hoop (lying on the table).
+func _fill(depth: float) -> void:
+	_hoop.scale.z = depth
+	_bag.scale.z = depth

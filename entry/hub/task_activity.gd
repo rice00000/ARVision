@@ -1,8 +1,7 @@
 class_name TaskActivity
 extends Summonable
 ## One of Wei's tasks as a hub game (Everyday Objects, Odd Color): a slice of its levels, easiest first, each played as
-## Wei's own level at his bench spot with his own lines. Its bubble and its levels' row show the levels' own
-## drawings (TaskLevel.picture, Wanchun's tools/card_pictures.py) in the game's frame (LevelPiece.drawn).
+## Wei's own level at his bench spot with his own lines.
 
 var _id: StringName
 var _task: Task
@@ -34,11 +33,6 @@ func task() -> Task:
 
 func level_ids() -> Array[StringName]:
 	return _level_ids
-
-
-## The bubble: the first level's drawing.
-func make_impression() -> Node3D:
-	return Impression.make_drawn(_id, levels()[0].picture)
 
 
 func summon(_workspace: Transform3D) -> void:

@@ -6,11 +6,13 @@ The children are learning to see, so the menu is few, big, solid and still.
 
 - **Cauldron:** the menu. A tap opens it. In a game a pinch on it pauses.
 - **Games:** at most three. The next one is straight ahead and biggest, the last two played are beside it. A game that is not open yet is not shown. When all have been played, the one left alone longest comes next.
+- **The first three games start by themselves,** with or without a pet. Blind tests with AI playing the child: "put each toy in its place" next to bubbles, with no toy or shelf in sight, was the moment they were lost. A tap on the cauldron, or leaving a game early, still brings the menu.
 - **One pinch plays.** The level is the child's next one (`Summonable.recommended`). Staff start any other game or level from their page.
-- **Bubbles:** opaque, dark rim, never overlapping, never moving by themselves.
-- **House:** the Virtual Workshop, below the games, from after the first game.
+- **Bubbles:** white behind games, dark behind pets and presents. Opaque, dark rim, never overlapping, never moving by themselves; the thing inside stirs while a hand is near.
+- **Pet:** on the table between games. It asks for the game straight ahead; a finished game brings a present to choose. [The pet](pet.md).
 - **Pause:** ▶ and ✕ over the cauldron. They wait for the child.
-- **Help:** a raised hand, or a pinch on Onion while it is quiet. In the hub Onion shows what the hands can do; in a game it asks for the next hint.
-- **Finish:** lift the gear out and let go. It is the only way out for the child.
+- **Help:** a hand that stays on a bubble without pinching is shown how, and told once. A raised hand, or a pinch on Onion while it is quiet. In the hub Onion shows what the hands can do; in a game it asks for the next hint.
+- **Opening:** a child who cannot tap the cauldron, pick the gear up or set it in is helped after 45 s: Onion does it, the log says `entry_helped`.
+- **Finish:** lift the gear out and let go. It is the only way out for the child. Staff can end the visit from their page.
 
-`tools/hub_shots.tscn` and `tools/stones_shots.tscn` take pictures.
+`tools/hub_shots.tscn` takes pictures.

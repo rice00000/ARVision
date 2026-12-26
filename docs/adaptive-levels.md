@@ -21,7 +21,7 @@ A step holds what the round is made of (`values`: the trial's axes) and when hel
 
 ## Staff
 
-On the [staff page](staff-page.md): **Easier** / **Harder** (one step) and **Stay on this step** during a game, and the same for any game under More → Difficulty and progress, before it is played too. In play, the round starts again on the new step a second after the last tap. `tools/progress.py` draws the games by day.
+On the [staff page](staff-page.md): **Easier** / **Harder** (one step) and **Lock step** during a game, and the same for any game under Setup → Difficulty, before it is played too. In play, the round starts again on the new step a second after the last tap. `tools/progress.py` draws the games by day.
 
 ## The games
 

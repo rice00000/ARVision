@@ -150,6 +150,15 @@ func test_a_place_asked_for_later_keeps_the_seat_and_asks_nothing() -> void:
 	expect(not said.any(func(line: Array) -> bool: return line[0] == FlatHands.ASK), "the table question is not asked again")
 
 
+## The child pinches the bubble straight ahead.
+func _choose() -> bool:
+	if not await until(func() -> bool: return App.hub.state == &"hub" and App.hub.ring.opened and not App.hub.ring.turning, 60.0):
+		return false
+	var state := App.hub.state
+	Events.selected.emit(&"right", App.hub.ring.leader().target, Vector3.ZERO, Vector3.FORWARD)
+	return await until(func() -> bool: return App.hub.state != state, 10.0)
+
+
 ## Nobody but a child, from putting the headset on to the goodbye, and then the next child.
 func test_a_child_alone_gets_through_the_whole_visit() -> void:
 	await _open()
@@ -161,13 +170,15 @@ func test_a_child_alone_gets_through_the_whole_visit() -> void:
 	expect(await until(func() -> bool: return App.hub != null and App.hub.state == &"hub" and App.hub.ring.opened, 60.0), "to the workshop's menu")
 	if App.hub == null:
 		return
-	Events.selected.emit(&"right", App.hub.ring.leader().target, Vector3.ZERO, Vector3.FORWARD)
-	expect(await until(func() -> bool: return App.session.running, 40.0), "it starts")
+	expect(await _choose(), "a pet is chosen")
+	expect(await until(func() -> bool: return App.session.running, 60.0), "its first wish starts by itself")
 	while App.session.running:
 		if App.session.trial != null and App.session.trial.is_running():
 			App.session.trial.finish(true)
 		await frames(2)
 	expect(await until(func() -> bool: return App.hub.state == &"hub" and App.hub.ring.opened, 60.0), "and ends back at the menu")
+	expect(await _choose(), "with a present for the pet")
+	expect(await until(func() -> bool: return App.hub.state == &"hub" and App.hub.ring.opened and not App.hub.ring.turning, 60.0), "and the games again")
 	App.hub.carry.released.emit(false)   # the gear lifted out and let go: enough for today
 	expect(await until(func() -> bool: return App.hub.state == &"closed", 60.0), "the goodbye")
 	Engine.time_scale = 1.0

@@ -1,7 +1,8 @@
 extends Trial
 ## Shared reach, carry and release rules for matching everyday objects.
 ## Hints: 1 a spoken tip on how to compare ([method _tip]), 2 a thing hops, its place beats and lights up; it follows
-## the thing in the child's hand and stays on until the round is done.
+## the thing in the child's hand and stays on until the round is done. Where the step shows this from the start, a
+## teaching hand also carries a see-through copy there until the child puts the first thing in its place.
 
 const Props := preload("res://trials/study_props.gd")
 const RELEASE_DELAY := 0.12
@@ -26,6 +27,12 @@ var _hop := Hop.new()
 var _beat: Tween
 var _beating: Node3D
 var _light: MeshInstance3D
+var _demo := DemoHand.new()
+
+
+func _ready() -> void:
+	super._ready()
+	add_child(_demo)
 
 
 func _start_layout(board_name: String, frame: Transform3D) -> void:
@@ -88,22 +95,28 @@ func _on_button(hand: StringName, action: StringName, pressed: bool) -> void:
 		return
 	var grip := pointer.grip()
 	var nearest: Target
+	var taken_at: Transform3D
 	var distance := INF
 	for thing in _things:
 		if _placed.has(thing) or thing in _carried.values():
 			continue
-		var local := thing.to_local(_hop.reach(thing, grip.origin))
 		var half := _sizes[thing].max(Vector3.ONE * 0.025) * 0.5 + Vector3.ONE * 0.025
-		if absf(local.x) > half.x or absf(local.y) > half.y or absf(local.z) > half.z:
-			continue
-		var gap := local.length_squared()
-		if gap < distance:
-			nearest = thing
-			distance = gap
+		for at: Transform3D in [_demo.shown_frame(thing), thing.global_transform]:
+			var local := at.affine_inverse() * _hop.reach(thing, grip.origin)
+			if absf(local.x) > half.x or absf(local.y) > half.y or absf(local.z) > half.z:
+				continue
+			var gap := local.length_squared()
+			if gap < distance:
+				nearest = thing
+				taken_at = at
+				distance = gap
 	if nearest:
+		var shown := taken_at != nearest.global_transform   # taken out of the teaching hand
 		_hop.caught(nearest, grip.origin)
 		_unhint()
 		_stop_move(nearest)
+		if shown:
+			nearest.global_transform = taken_at
 		_carried[hand] = nearest
 		_offsets[hand] = grip.affine_inverse() * nearest.global_transform
 		Events.play(&"grab", nearest.global_position)
@@ -189,12 +202,13 @@ func _hint(level: int) -> void:
 	_refresh_hint()
 
 
-## Shows which thing goes where: the one in a hand, else the first not yet placed.
+## Shows which thing goes where: the one in a hand, else the biggest not yet placed (the easiest to follow).
 func _refresh_hint() -> void:
 	_unhint()
 	var left := _things.filter(func(thing: Target) -> bool: return not _placed.has(thing))
 	if hint_level < 2 or left.is_empty():
 		return
+	left.sort_custom(func(a: Target, b: Target) -> bool: return _sizes[a].length() > _sizes[b].length())
 	var thing: Target = left[0] if _carried.is_empty() else _carried.values()[0]
 	var gold := Props.material(SHINE)
 	gold.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -205,7 +219,10 @@ func _refresh_hint() -> void:
 	_beat.tween_property(_beating, ^"scale", Vector3.ONE * 1.18, 0.35)
 	_beat.tween_property(_beating, ^"scale", Vector3.ONE, 0.35)
 	if _carried.is_empty():
-		_hop.start(thing, _board.to_global(_homes[thing].origin))
+		if condition.help_shown() and _placed.is_empty():
+			_demo.carry(thing.get_node(^"Model"), _board.global_transform * _homes[thing], _board.global_transform * _spots[_keys[thing]])
+		else:
+			_hop.start(thing, _board.to_global(_homes[thing].origin))
 
 
 func _unhint() -> void:
@@ -215,6 +232,7 @@ func _unhint() -> void:
 		_beating.scale = Vector3.ONE
 		_light.free()
 	_hop.stop()
+	_demo.stop()
 
 
 func _all_placed() -> void:

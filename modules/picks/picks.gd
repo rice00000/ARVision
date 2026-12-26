@@ -1,6 +1,6 @@
 extends Module
 ## One CSV row per pick, for the team to open in a spreadsheet:
-## user://profiles/<save>/picks.csv. tools/picks.py gathers every save's into one file.
+## user://profiles/<save>/picks.csv. The staff page's download gathers every save's ([DataExport]).
 ##
 ##   time      local date and time of the pick
 ##   save      the save's name (the child)

@@ -23,6 +23,9 @@ const PEEK_LIFT := 0.06
 @export var touch_cauldron_in_sim := false
 
 ## The cauldron (CC0) and how wide it should be on the table, metres.
+const GEAR := preload("res://entry/assets/gear.glb")
+const SOCKET := preload("res://entry/assets/socket.glb")
+const COG := preload("res://entry/assets/cog.glb")
 const CAULDRON := preload("res://entry/assets/cauldron-cream-sage.glb")
 const CAULDRON_WIDTH := EntryLayout.CAULDRON_WIDTH
 
@@ -43,11 +46,6 @@ const CAULDRON_DISTANCE := EntryLayout.CAULDRON_DISTANCE
 const RIPPLE_SECONDS := 5.0
 
 ## Dev or play (entry/play_mode.gd) replaced the DEBUG, SHOW_HANDS and SKIP_SETUP constants (Nov 10):
-## Quiet piano under the opening (CC0, see entry/assets/CREDITS.md). Kept in the merge of Wei's sounds (Megan,
-## Nov 18) until she has asked Wei why his commit removed it.
-const MUSIC := preload("res://entry/assets/calm-piano-1.mp3")
-## Music volume, decibels: well under the voice.
-const MUSIC_DB := -15.0
 ## dev logs the beats and shows the hand outlines and what setup found.
 ## TESTING: how fast the opening plays (0.5 = half speed, 1.0 = normal). Speech
 ## itself stays normal; everything around it (moves, pauses, the ripple) slows.
@@ -65,7 +63,7 @@ const HUB_JUMPS: Array[StringName] = [&"hub", &"shelf", &"motion", &"dots", &"bu
 ## Set by [method go_to]: the place the next opening goes straight to, with no setup questions (single use).
 static var start_at: StringName = &""
 ## The setup panel's "New player save" toggle (Megan, Nov 18): on, Start or Skip makes a new save (one game
-## open again, no stones, the first-time lines; the old save stays under Saves) and plays the opening on it.
+## open again, no pet, the first-time lines; the old save stays under Saves) and plays the opening on it.
 var new_save := false
 ## Tests set this: a pretend child picks the gear up and sets it in (a headset has no tests).
 var simulate_child := false
@@ -109,6 +107,7 @@ var _cauldron_target: Target
 var _in_cauldron: Dictionary = {}   # side -> its fingertip is in the cauldron's reach
 var _panel: SetupPanel              # the setup panel (see setup_panel.gd)
 var _setting_up := false            # the grown-up's setup steps are on screen (Home hides its Menu then)
+var _asked := false                 # whose turn it is
 var _presses: Array[StringName] = []   # ids of buttons pressed since a step last looked
 var _queued_part: StringName      # Start or a jump requested before playback
 var _show_hands_now := false        # the hands step shows the outlines in both modes
@@ -119,7 +118,7 @@ var _cauldron_distance := CAULDRON_DISTANCE   # metres from the eyes; the reach 
 var _reach_seen := 0.0              # the farthest the hand slid out along the table, metres
 ## Tests can bypass the setup steps and wait at the Start screen.
 var skip_setup := PlayMode.testing_now()
-## The staff page's Opening: the next opening runs all four steps, without offering the last setup.
+## The staff page's Opening: the next opening plays in full, and its setup runs all four steps.
 static var redo_next := false
 var _table_scanned := false         # step 2 confirmed a table the room scan found (only those are kept)
 ## Plan the room when Start (or a jump) is pressed: the child is seated then. Tests that look at the room
@@ -127,7 +126,6 @@ var _table_scanned := false         # step 2 confirmed a table the room scan fou
 var plan_at_start := true
 var _plan_head := Transform3D.IDENTITY   # the head pose the room was planned from (at Start)
 var _sounds: Sounds
-var _music := AudioStreamPlayer.new()
 var _tapped := false               # the child has tapped the cauldron (it counts from when Onion is up)
 var _tap_open := false             # a tap on the cauldron counts now, even before it is asked for
 var _rattle_amp := 0.0             # how much the cauldron trembles, radians
@@ -181,7 +179,7 @@ func _exit_tree() -> void:
 	if not _handed_over:   # not handed over to the first visit: the shelf goes back to Wei's place
 		ShelfCopy.shelf_frame = Transform3D.IDENTITY
 		show_sim_props(true)
-	for node in [_orb, _box, _music]:
+	for node in [_orb, _box]:
 		if is_instance_valid(node) and node.get_parent() == null:
 			node.free()
 
@@ -194,11 +192,10 @@ func run() -> void:
 		App.reality.apply_view(memory.room_view())   # and the room shows it now: nothing left from the last scene (a dim)
 	_runner = PartRunner.new()
 	add_child(_runner)
-	_start_music()   # the quiet piano starts as soon as the scene loads (Megan)
 	PlayMode.log_start()   # every session records dev / play
 	SceneMarker.show_text("Opening")
-	# Visual pass (Megan, Nov 18): the floating ☰ Menu and the stones chip leave the child's view from the
-	# opening on (they showed top left through Scenes 1-6). The cauldron's fog offers every choice in the hub;
+	# Visual pass (Megan, Nov 18): the floating ☰ Menu leaves the child's view from the
+	# opening on (it showed top left through Scenes 1-6). The cauldron's fog offers every choice in the hub;
 	# staff have their page.
 	var home := App.module(&"Home")
 	if home != null and &"hide_entry" in home:
@@ -219,8 +216,8 @@ func run() -> void:
 	var with_setup := Reality.reads_tables or skip_setup   # tests wait at the Start screen
 	if with_setup:
 		await _setup()
-	else:
-		await _seat_child()
+	elif not await _seat_child():
+		return   # another child: this scene starts again on their save
 	# The room is planned from where the child sits when Start (or a jump) is pressed, not from the
 	# headset's pose in the first seconds after launch (the adult putting it on): headset run, Oct 31.
 	if plan_at_start:
@@ -229,7 +226,10 @@ func run() -> void:
 		if first == &"" and with_setup:
 			first = await _choose_part()
 		elif first == &"":   # nobody has to press Start: the opening begins, or the place asked for
-			first = _queued_part if _queued_part != &"" else &"all"
+			first = _queued_part
+			if first == &"":   # a child who has been here goes straight to the workshop, unless staff ask for the opening
+				first = &"hub" if memory.been_here() and not redo_next else &"all"
+			redo_next = false
 			_queued_part = &""
 		await _plan_and_build()
 		_pending = first
@@ -391,6 +391,7 @@ func _touch() -> void:
 		_move(_orb, _beside_mouth(), 0.7)
 		await say("Give the cauldron a little tap.")
 		if not _tapped:
+			_help_if_stuck(&"tap", func() -> bool: return _tapped, _tap)
 			await _runner.cauldron_touched
 		_demo.stop()
 	_orb.cue = false
@@ -627,6 +628,8 @@ const REVEAL_LINE := "It hasn't done that in ages!"
 
 ## Hand the revealed room over to the workshop hub.
 func _to_workshop(fast := false) -> void:
+	while App.main.switching:   # sent straight here: this scene still fades in
+		await get_tree().process_frame
 	_beat("5: to the workshop")
 	if not fast:
 		FirstVisit.invite = true   # the opening's own flow: the hub's first visit, with Onion's welcome
@@ -653,15 +656,21 @@ func _to_workshop(fast := false) -> void:
 const TABLE_WAIT := 8.0
 
 
-func _seat_child() -> void:
+## False when another child than last time sits here ([Handover]).
+func _seat_child() -> bool:
 	if _queued_part != &"" and App.reality.fixed_plane:
-		return   # sent to another place in the same visit: the child sits where they sat
+		return true   # sent to another place in the same visit: the child sits where they sat
 	_setting_up = true
 	_beat("setup: the seat")
 	await App.reality.find_seat()
+	var handover := App.module(&"Handover") as Handover
+	if _queued_part == &"" and not redo_next and handover != null and not await handover.same_child():
+		return false
+	_asked = true
 	if _queued_part == &"":
 		await _find_table()
 	_setting_up = false
+	return true
 
 
 func _find_table() -> void:
@@ -686,6 +695,11 @@ func _find_table() -> void:
 ## panel. Each step returns true when a jump button was pressed (the rest is skipped).
 ## Ends with the panel hidden; [method _choose_part] then shows "All set".
 ## True while the grown-up's setup steps are on screen.
+## The opening still asks by itself whose turn it is (Handover), or a grown-up has the headset on.
+func will_ask() -> bool:
+	return setting_up() and not _asked
+
+
 func setting_up() -> bool:
 	return _setting_up or (is_instance_valid(_panel) and _panel.is_visible_in_tree())   # also via jump buttons
 
@@ -993,7 +1007,7 @@ func _show_detail(detail: Node3D, shown: bool) -> void:
 func _hand_over() -> void:
 	var workshop := Workshop.new()
 	App.main.add_child(workshop)
-	workshop.take({onion = _orb, cauldron = _box, rest = _beside_shelf(), music = _music, mechanism = _mechanism,
+	workshop.take({onion = _orb, cauldron = _box, rest = _beside_shelf(), mechanism = _mechanism,
 			gear = _gear, mouth = _mouth, sounds = _sounds, layout = _layout})
 	if is_instance_valid(_cauldron_target):
 		_cauldron_target.queue_free()   # nothing to touch there any more
@@ -1071,6 +1085,11 @@ func _on_target(target: Target) -> void:
 		return
 	if PlayMode.is_dev():
 		print("ENTRY touched: ", target.id)
+	_tap()
+
+
+## The cauldron has been tapped, by the child or by Onion for them.
+func _tap() -> void:
 	# Touch feedback (tracked hands can't vibrate): the cauldron's own knock, from the cauldron
 	# (Megan's scene review, Nov 17), not Wei's generic hint sound and mark.
 	_sounds.play(&"knock", _box.global_position)
@@ -1466,6 +1485,7 @@ func _build_cauldron(spot: Vector3) -> void:
 	_box.rotation.y = atan2(to_child.x, to_child.z)
 	var cauldron: Node3D = CAULDRON.instantiate()
 	_box.add_child(cauldron)
+	ContactShadow.under(_box, CAULDRON_WIDTH)
 	_stand_upright(cauldron)
 	# Scale it to CAULDRON_WIDTH and stand it on the table, whatever the model's own units.
 	var bounds := _bounds(cauldron)
@@ -1674,7 +1694,6 @@ const GEAR_PLAY_SCALE := 0.6
 const PANEL := Vector3(0.144, 0.002, 0.188)
 const SOCKET_RADIUS := 0.06
 ## The socket ring's inside teeth (Visual pass, Megan Nov 18: a gear's socket, option C).
-const SOCKET_TEETH := 24
 ## The socket's track where the table moves it at the reveal: groove width, seconds to draw it, the carriage's pace
 ## (m/s, steady) and how long the groove takes to fade after.
 const TRACK_WIDTH := 0.036
@@ -1711,6 +1730,7 @@ func _build_gear() -> void:
 	_gear_height = box.size.y
 	model.position = Vector3(-box.get_center().x, -box.position.y, -box.get_center().z)
 	_gear.visible = false
+	ContactShadow.under(_gear, maxf(box.size.x, box.size.z) * GEAR_PLAY_SCALE)
 	_carry = Carry.new()
 	_carry.name = "Carry"
 	add_child(_carry)
@@ -1722,38 +1742,15 @@ func _build_gear() -> void:
 	print("ENTRY gear: ", snappedf(box.size.x, 0.001), " m wide, ", snappedf(_gear_height, 0.001), " m high at full size")
 
 
-## A planetary gear from primitives: a base, a ring, three planets on a carrier and a sun gear
-## on a shaft. About 17.5 cm wide, 8 cm tall. Registers its turning parts.
+## A planetary gear (tools/models/metal.py): a sage base in a brass ring, three planets on a carrier and a sun gear on
+## a shaft. 17.5 cm wide, 8 cm tall. Registers its turning parts.
 func _gear_model() -> Node3D:
-	var root := Node3D.new()
-	var brass := _lit(Color(0.72, 0.55, 0.25), 0.4)
-	var steel := _lit(Color(0.62, 0.65, 0.68), 0.6)
-	var sage := _lit(Color(0.42, 0.55, 0.45))
-	root.add_child(_disc(0.0875, 0.012, 0.006, sage))
-	var ring := MeshInstance3D.new()
-	var torus := TorusMesh.new()
-	torus.inner_radius = 0.07
-	torus.outer_radius = 0.0875
-	torus.material = brass
-	ring.mesh = torus
-	ring.position.y = 0.03
-	root.add_child(ring)
-	var carrier := Node3D.new()
-	carrier.position.y = 0.024
-	root.add_child(carrier)
-	carrier.add_child(_disc(0.06, 0.005, 0.0, steel))
-	_gear_spin.add(carrier, 0.5)
+	var model: Node3D = GEAR.instantiate()
+	_gear_spin.add(model.find_child("Carrier"), 0.5)
 	for i in 3:
-		var planet := _cogwheel(0.02, 8, brass)
-		planet.position = Vector3(0.042, 0.012, 0.0).rotated(Vector3.UP, i * TAU / 3.0)
-		carrier.add_child(planet)
-		_gear_spin.add(planet, -1.5)
-	var sun := _cogwheel(0.022, 8, brass)
-	sun.position.y = 0.036
-	root.add_child(sun)
-	_gear_spin.add(sun, 2.0)
-	root.add_child(_disc(0.006, 0.078, 0.039, steel))   # the shaft: gives its full height
-	return root
+		_gear_spin.add(model.find_child("Planet%d" % (i + 1)), -1.5)
+	_gear_spin.add(model.find_child("Sun"), 2.0)
+	return model
 
 
 func _disc(radius: float, height: float, y: float, material: Material) -> MeshInstance3D:
@@ -1762,23 +1759,11 @@ func _disc(radius: float, height: float, y: float, material: Material) -> MeshIn
 	cylinder.top_radius = radius
 	cylinder.bottom_radius = radius
 	cylinder.height = height
-	cylinder.radial_segments = 24
+	cylinder.radial_segments = 32
 	cylinder.material = material
 	mesh.mesh = cylinder
 	mesh.position.y = y
 	return mesh
-
-
-## A toothed wheel: a hub with [param teeth] little blocks around it. A node that turns about Y.
-func _cogwheel(radius: float, teeth: int, material: Material) -> Node3D:
-	var wheel := Node3D.new()
-	wheel.add_child(_disc(radius, 0.012, 0.0, material))
-	for i in teeth:
-		var arm := Node3D.new()
-		arm.rotation.y = i * TAU / teeth
-		arm.add_child(_slab(Vector3(0.008, 0.012, 0.009), Vector3(radius + 0.002, 0, 0), material))
-		wheel.add_child(arm)
-	return wheel
 
 
 ## Metres the docked gear sits below the table's surface (SOCKET_SINK).
@@ -1822,54 +1807,19 @@ func _build_mechanism() -> void:
 	_mechanism.global_position = spot
 	var eye := _plan_head.origin
 	_mechanism.rotation.y = atan2(eye.x - spot.x, eye.z - spot.z)   # its front (+z) to the child
-	var brass := _lit(Color(0.72, 0.55, 0.25), 0.4)
-	var dark := _lit(Color(0.07, 0.08, 0.09))
-	var deep := _lit(Color(0.02, 0.025, 0.03))
 	# No plate (Megan): the socket is an INDENT in the table, flush, nothing stands up. Visual pass (Megan, Nov 18,
 	# option C): it reads as a gear's socket: a brass ring with teeth on its INSIDE edge (the planetary gear's
 	# missing outer ring: "the table's missing piece"), a dark inside and a brass axle pin in the middle, with a
-	# thin dark edge round the brass so it shows on a light table. Same footprint as before (SOCKET_RADIUS + 8 mm).
-	var edge := _disc(SOCKET_RADIUS + 0.008, 0.001, 0.0006, dark)
-	edge.position.z = SOCKET_Z
-	_mechanism.add_child(edge)
-	var band := _disc(SOCKET_RADIUS + 0.005, 0.001, 0.0009, brass)
-	band.position.z = SOCKET_Z
-	_mechanism.add_child(band)
-	var inside := _disc(SOCKET_RADIUS - 0.0035, 0.001, 0.0012, deep)
-	inside.position.z = SOCKET_Z
-	_mechanism.add_child(inside)
-	var teeth := Node3D.new()
-	teeth.name = "SocketTeeth"
-	teeth.position = Vector3(0, 0.0016, SOCKET_Z)
-	_mechanism.add_child(teeth)
-	for i in SOCKET_TEETH:
-		var tooth := Node3D.new()
-		tooth.rotation.y = i * TAU / SOCKET_TEETH
-		tooth.add_child(_slab(Vector3(0.0045, 0.0012, 0.0055), Vector3(SOCKET_RADIUS - 0.0045, 0, 0), brass))
-		teeth.add_child(tooth)
-	var pin := _disc(0.0055, 0.004, 0.002, brass)
-	pin.name = "SocketPin"
-	pin.position.z = SOCKET_Z
-	_mechanism.add_child(pin)
-	var window := _disc(0.026, 0.001, 0.0006, dark)   # the cog's flat dark place behind the ring
+	# thin dark edge round the brass so it shows on a light table. Its size: SOCKET_RADIUS + 8 mm (tools/models/metal.py).
+	var socket: Node3D = SOCKET.instantiate()
+	socket.position.z = SOCKET_Z
+	_mechanism.add_child(socket)
+	var window := _disc(0.026, 0.001, 0.0006, _lit(Color(0.07, 0.08, 0.09)))   # the cog's flat dark place behind the ring
 	window.position.z = COG_Z
 	_mechanism.add_child(window)
-	_cog = Node3D.new()
-	_cog.position = Vector3(0, 0.003, COG_Z)
+	_cog = COG.instantiate()
+	_cog.position = Vector3(0, 0.0015, COG_Z)
 	_mechanism.add_child(_cog)
-	var hub := MeshInstance3D.new()
-	var hub_mesh := CylinderMesh.new()
-	hub_mesh.top_radius = 0.009
-	hub_mesh.bottom_radius = 0.009
-	hub_mesh.height = 0.003
-	hub_mesh.material = brass
-	hub.mesh = hub_mesh
-	_cog.add_child(hub)
-	for i in 8:
-		var arm := Node3D.new()
-		arm.rotation.y = i * TAU / 8.0
-		arm.add_child(_slab(Vector3(0.004, 0.003, 0.005), Vector3(0.0105, 0, 0), brass))
-		_cog.add_child(arm)
 	_mech_spin = GearSpin.new()
 	_mechanism.add_child(_mech_spin)
 	_mech_spin.add(_cog, 1.2)
@@ -2106,6 +2056,7 @@ func _child_picks_up() -> void:
 			runner.picked_up.emit(), CONNECT_ONE_SHOT)
 	if simulate_child:
 		_pretend_pick_up(runner)
+	_help_if_stuck(&"pick_up", _carry.has_been_picked_up, _carry.simulate.bind(0.2))
 	await runner.picked_up
 
 
@@ -2127,7 +2078,26 @@ func _child_sets_in() -> void:
 			runner.docked.emit(), CONNECT_ONE_SHOT)
 	if simulate_child:
 		_carry.simulate(0.3)
+	_help_if_stuck(&"set_in", _carry.has_docked, _carry.simulate.bind(0.2))
 	await runner.docked
+
+
+## Nobody is left at a step they cannot do: after [member stuck_after] seconds without a hand on the gear, Onion does
+## it ([param help]) and the story goes on.
+func _help_if_stuck(step: StringName, done: Callable, help: Callable) -> void:
+	var runner := _runner
+	var waited := 0.0
+	while not done.call():
+		await runner.wait(1.0)
+		if not _carry.held:
+			waited += 1.0
+		if waited < stuck_after or _carry.held or done.call():
+			continue
+		await say("Let me help you.")
+		if not _carry.held and not done.call():   # the child may just have found out how
+			Events.report(&"entry_helped", {step = step})
+			help.call()
+			return
 
 
 func _slab(size: Vector3, at: Vector3, material: Material) -> MeshInstance3D:
@@ -2285,23 +2255,11 @@ func _move(thing: Node3D, where: Vector3, seconds: float) -> void:
 	await _runner.move(thing, where, seconds)
 
 
-## Quiet piano, fading in, looping.
-func _start_music() -> void:
-	if _music.is_inside_tree():
-		return
-	var stream: AudioStreamMP3 = MUSIC.duplicate()
-	stream.loop = true
-	_music.stream = stream
-	_music.volume_db = -60.0
-	add_child(_music)
-	_music.play()
-	print("ENTRY music playing: ", _music.playing)
-	create_tween().tween_property(_music, "volume_db", MUSIC_DB, 4.0)
-
-
 # --- Interaction -------------------------------------------------------------
 # What Carry needs to know about the room (the interaction chat's; Carry and DemoHand do the rest).
 
+## How long a step of the opening waits, without a hand on the gear, before Onion does it for the child (seconds).
+var stuck_after := 45.0
 ## THE delay: how long the gear waits in view, untouched, before the teaching hand shows how to pick it
 ## up (seconds; 0 = never). Only the gesture shows, on the gear itself: never a place, never an answer.
 const PICKUP_REMINDER_SECONDS := 10.0   # was 14 (Megan's scene review, Nov 17)

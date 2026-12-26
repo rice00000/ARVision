@@ -2,7 +2,7 @@ class_name HubAmbience
 extends AudioStreamPlayer
 ## The workshop's warm background (Megan, Nov 18): a low fireplace crackle, looped, far under Onion's
 ## voice and the task sounds. It fades in gently when the hub opens, sits a little lower while a game
-## runs, pauses in Wei's room, and fades out when the closing starts. Every change is a slow fade:
+## runs, and fades out when the closing starts. Every change is a slow fade:
 ## never a sharp volume step. File: entry/assets/audio/workshop-fireplace-loop.ogg (CC0, sfxmint
 ## "Low Embers Fireplace Crackling 52", a prepared 21.9 s loop; the seam is clean: both ends ~−30 dB).
 
@@ -51,7 +51,7 @@ func game() -> void:
 	fade_to(GAME_DB)
 
 
-## Fades out and stops (Wei's room, the closing).
+## Fades out and stops (the closing).
 func fade_out(seconds := FADE) -> void:
 	if not playing:
 		return

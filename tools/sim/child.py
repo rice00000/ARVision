@@ -5,7 +5,7 @@ also follow a script of steps, for exact scenarios:
 
     right, wrong, touch    answer (touch: reach for the named toy instead of pointing; tidy: one put)
     right:left             answer with the left hand
-    invalid                a sweep too small to count (motion)
+    early                  throw the ball before it lights up (motion)
     help                   press B / Y
     wait:<seconds>         do nothing for a while
     freeze                 never answer: the round runs out of time
@@ -18,6 +18,8 @@ import re
 from actor import Actor
 from body import PROFILES, ConstraintError, add, degrees_between, distance, dot, length, mul, sub, unit
 from policy import FLOWS, Perception, Policy
+
+READY = ("waiting", "held", "armed")  # the motion game's ball can be taken, or is in a hand
 
 FIND_LINE = re.compile(r"^Find the (.+)!$")
 ODD_LINE = re.compile(r"^Find the (.+) with a different colour!$")
@@ -58,6 +60,8 @@ class Child:
         steps = None if script is None else list(script)
         kind = started["trial"]
         taken = []
+        if kind.startswith("motion"):
+            self.turn_to_the_ball()
         self.actor.wait(self.actor.body.profile.reaction)
         can_time_out = self.sim.observe()["session"]["trial"]["time_limit"] > 0
         if steps is None and self.policy.freezes(can_time_out):
@@ -94,7 +98,7 @@ class Child:
         if taken and taken[-1].startswith("wrong") and self.policy.wants_help(tries):
             return "help"
         if kind.startswith("motion") and self.policy.chance(self.policy.perception.fumble):
-            return "invalid"
+            return "early"
         observation = self.actor.observe()
         return "right" if self.policy.chance(self.odds(kind, started, observation)) else "wrong"
 
@@ -179,7 +183,7 @@ class Child:
             reachable = False
         if name == "touch" or not ray_on or (reachable and self.policy.chance(self.policy.perception.touch)):
             try:
-                self.actor.touch(side, point, toy["radius"])
+                self.actor.touch(side, point, toy["radius"], others=[tuple(t["centre"]) for t in [target, *others] if t is not toy])
                 return
             except ConstraintError:
                 if name == "touch" or not ray_on:
@@ -246,17 +250,46 @@ class Child:
         return target, [toy for toy in toys if toy is not target]
 
     def motion(self, started, name, side):
-        observation = self.actor.observe()
-        cloud = observation["stimuli"]["cloud"]
-        heading = observation["session"]["trial"]["condition"]["values"]["heading"]
-        self.actor.face(tuple(cloud["position"]))
-        self.actor.wait(1.0)  # watch the dots
-        if name == "invalid":
-            self.actor.sweep(side, self.world(cloud, FLOWS[heading]), length=0.05, seconds=0.08)
-            return
+        """Rests a hand on the ball, watches the dots until it lights up and throws it their way."""
+        while (ball := self.ball(*READY))["teaching"]:
+            self.throw(side, ball["heading"])  # the lesson: any way does while the ball is alone
+        self.actor.face(tuple(self.actor.observe()["stimuli"]["cloud"]["position"]))
+        heading = ball["heading"]
         if name == "wrong":
-            heading = self.policy.wrong_heading(heading, cloud["competing"])
-        self.actor.sweep(side, self.world(cloud, FLOWS[heading]))
+            heading = self.policy.wrong_heading(heading, self.actor.observe()["stimuli"]["cloud"]["competing"],
+                                                started["condition"]["values"]["direction"] == 5)
+        self.throw(side, heading, lit=name != "early")
+        if self.result(started) is None:
+            self.ball(*READY)  # a wrong throw shows the way first; then the dots are drawn again
+
+    def turn_to_the_ball(self):
+        """Without a seat the ball comes where the child was looking: the chair turns to have it in front."""
+        home = tuple(self.actor.observe()["stimuli"]["layout"]["home"])
+        aside = self.actor.body.head_angles(unit(sub(home, self.actor.body.origin)))[0]
+        if abs(aside) > 10:
+            self.actor.swivel(-aside)
+
+    def throw(self, side, heading, lit=True):
+        ball = self.ball(*READY)
+        if ball["state"] == "waiting":
+            self.actor.hold(side, tuple(ball["ball"]))
+        self.let_fly(heading, *(("armed",) if lit else ("held", "armed")))
+
+    def let_fly(self, heading, *states):
+        """Takes the ball past the edge of its place (ThrowBall.SPACE) with the hand that has it: a hand that
+        already rested where the ball came takes it by itself."""
+        ball = self.ball(*states)
+        way = self.world(self.actor.observe()["stimuli"]["cloud"], FLOWS[heading])
+        self.actor.throw(ball["hand"], sub(add(tuple(ball["home"]), mul(way, 0.16)), tuple(ball["ball"])))
+
+    def ball(self, *states):
+        """Waits until the motion game's ball is in one of `states`, and returns what is known of it."""
+        for _ in range(600):
+            layout = self.actor.observe()["stimuli"]["layout"]
+            if layout["state"] in states:
+                return layout
+            self.actor.wait(0.05)
+        raise AssertionError(f"the ball never came to be {states}: {layout}")
 
     @staticmethod
     def world(frame, local):

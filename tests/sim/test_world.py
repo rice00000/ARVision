@@ -57,9 +57,9 @@ class Adventure(SimCase):
         self.assertEqual([(b["id"], b["current"]) for b in world["menu"]["buttons"]],
                          [(f"task_tidy_shelf_{name}", name == "shadow") for name in
                           ("shadow", "similar_shadows", "outline", "bookshelf", "sandwich", "size")], "the first three rows")
-        self.assertEqual([(b["title"], b["reward"]) for b in world["menu"]["buttons"]],
-                         [("Shadow Match L1", 3), ("Similar Shadows L2", 3), ("Ready to Study L1", 3),
-                          ("Bookshelf Match L1", 3), ("Make a Sandwich L1", 3), ("Size Match L1", 3)])
+        self.assertEqual([b["title"] for b in world["menu"]["buttons"]],
+                         ["Shadow Match L1", "Similar Shadows L2", "Ready to Study L1", "Bookshelf Match L1", "Make a Sandwich L1",
+                          "Size Match L1"])
         self.press(sim, actor, "task_tidy_shelf_shadow")
         self.assertEqual(sim.events("reported", "task_chosen")[-1]["data"], {"task": "tidy_shelf", "level": 1, "level_id": "shadow"})
         Child(sim, seed=3).play()
@@ -85,7 +85,6 @@ class Adventure(SimCase):
                          "the gameplay intro plays on the first open and on return")
         self.assertEqual(sim.observe()["view"]["title"], "Normal", "completing the shelf keeps normal colour")
         self.assertFalse(world["guide"]["visible"], "motion lives in another scene")
-        self.assertEqual(world["menu"]["buttons"][0]["reward"], 2, "the completed card shows the replay reward")
         ready = climbed >= 0.7 or missed >= 4  # Ladders.ready
         self.assertEqual([b["current"] for b in world["menu"]["buttons"]], [not ready, ready] + [False] * 4,
                          "level 2 lights up once level 1 is climbed, else level 1 again")
@@ -100,7 +99,9 @@ class Adventure(SimCase):
         Child(sim, seed=4).play()
         self.assertTrue(sim.run_until(("reported", "task_done"), timeout=15))
         ends = [e for e in self.round_ends(sim) if e["skill"] != "visual_matching"]
-        self.assertEqual(len(ends), 8, "eight wall rounds")
+        self.assertEqual(len(ends), 9, "nine wall rounds, after the lesson")
+        broken = sum(e["success"] for e in ends) // 3
+        self.assertEqual(len(self.reports(sim, "wall_break")), broken, "three right throws to a wall, none from the lesson")
         self.assertTrue(all(e["data"]["view"]["title"] == "Normal" for e in ends))
         world = self.menu_at(sim, "Spell wall")
         self.assertEqual(sim.observe()["view"]["title"], "Normal", "completing the wall keeps normal colour")

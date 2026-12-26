@@ -1,8 +1,8 @@
 extends TestCase
 ## The workshop hub, Scenes 7–11 (Megan's visual pass, Nov 18; `claude/VISUAL_PASS_LOG.md`): the cauldron is the
-## menu (a tap opens the fog menu), the first visit's welcome and game order, the dots and Wei's room's door
-## joining after the first game, the exit token, lifting the gear out to finish, the dots' dimmed room and
-## Onion's calm lines, and the closing.
+## menu (a tap opens the fog menu), the first visit's welcome and game order, the exit token, lifting the gear out
+## to finish, the dots' dimmed room and Onion's calm lines, and the closing. The child plays without a pet here;
+## companion_test.gd has the pet.
 
 var entry: Entry
 
@@ -11,6 +11,7 @@ var entry: Entry
 func _to_hub(played: Array[StringName] = []) -> WorkshopController:
 	Engine.time_scale = 1.0
 	await boot(null, &"intro")
+	App.module(&"Companion").on = false
 	HubMemory.get_or_make().played.assign(played)
 	app.autostart = true
 	entry = app.get_node(^"Intro/Entry")
@@ -58,7 +59,7 @@ func _finish_rounds() -> void:
 		await frames(2)
 
 
-func test_the_welcome_opens_with_everyday_objects_in_front() -> void:
+func test_the_welcome_leads_straight_into_everyday_objects() -> void:
 	var said := record(Events.said)
 	var hub := await _to_hub()
 	expect(hub != null, "the hub runs in the first visit")
@@ -69,8 +70,16 @@ func test_the_welcome_opens_with_everyday_objects_in_front() -> void:
 	var first := hub.ring.impressions[0]
 	expect_eq(first.kind, &"real_life", "Everyday Objects comes first")
 	expect_eq(first.label(), "Everyday Objects", "the name shown and spoken")
-	expect(await until(func() -> bool: return hub.state == &"hub", 10.0), "the hub waits")
-	expect(await until(func() -> bool: return hub.ring.opened and hub.ring.visible and not hub.ring.turning, 10.0), "the menu opened by itself with the line")
+	expect(App.session.trial == null, "nothing plays before the line")
+	expect(await until(func() -> bool: return hub.state == &"game" and App.session.trial != null, 20.0), "then it starts by itself: nothing to choose yet")
+	expect(not hub.ring.visible and not hub.ring.opened, "with no bubble on the way")
+
+
+func test_a_child_who_opens_the_menu_during_the_welcome_chooses_and_is_shown_how() -> void:
+	var said := record(Events.said)
+	var hub := await _to_hub()
+	expect(await _open(hub), "a tap on the cauldron")
+	var first := hub.ring.impressions[0]
 	expect(App.session.trial == null, "nothing plays until the child chooses")
 	var cauldron := (App.main.get_node(^"Workshop") as Workshop).cauldron()
 	expect(cauldron.visible, "the cauldron stays")
@@ -84,9 +93,20 @@ func test_the_welcome_opens_with_everyday_objects_in_front() -> void:
 			"after ~5 s with no choice the hand shows aim-and-pinch")
 	expect_eq(demo[0].get("_aim_at"), first.target, "the teaching hand points at Everyday Objects")
 	expect(hub.stop_bubble == null, "no ✕ bubble in the hub")
+	expect(not _said_line(said, WorkshopController.TOUR_LINES[&"game"]), "without words")
 
 
-func test_after_the_desk_find_objects_opens_with_its_line_and_the_door_waits_below() -> void:
+func test_a_hand_that_stays_on_a_bubble_is_told_to_pinch() -> void:
+	var said := record(Events.said)
+	var hub := await _to_hub()
+	expect(await _open(hub), "a tap on the cauldron")
+	var first := hub.ring.impressions[0]
+	input.set_hand(&"right", Transform3D(Basis.IDENTITY, first.target.global_position + Vector3(0.0, 0.0, 0.05)))
+	expect(await until(func() -> bool: return hub.ring.lit == first, 5.0), "it lights up")
+	expect(await until(func() -> bool: return _said_line(said, WorkshopController.TOUR_LINES[&"game"]), 25.0), "told how to choose")
+
+
+func test_after_the_desk_find_objects_comes_by_itself_with_its_line() -> void:
 	var said := record(Events.said)
 	var hub := await _to_hub()
 	expect(await _choose(hub, &"real_life"), "the child pinches Everyday Objects")
@@ -99,25 +119,14 @@ func test_after_the_desk_find_objects_opens_with_its_line_and_the_door_waits_bel
 	expect(not hub.carry.enabled, "the gear can't be lifted during a game")
 	Engine.time_scale = 4.0
 	await _finish_rounds()
-	expect(await until(func() -> bool: return _said_line(said, WorkshopController.SHELF_AWAKE), 40.0), "Onion points out the shelf")
-	expect(await until(func() -> bool: return _in_hub(hub), 20.0), "back at the hub")
+	expect(await until(func() -> bool: return _said_line(said, WorkshopController.AWAKE[&"shelf"]), 40.0), "Onion points out the shelf")
 	Engine.time_scale = 1.0
-	expect(hub.ring.opened and hub.ring.visible, "the menu rose again by itself")
+	expect(not hub.ring.visible, "with no bubble: it comes by itself")
 	var shelf := hub.ring.leader()
-	expect_eq(shelf.kind, &"shelf", "Find Objects opened, straight ahead")
+	expect(await until(func() -> bool: return hub.state == &"game" and hub.current.id() == &"shelf", 20.0), "Find Objects")
 	expect_eq(hub.ring.impressions.map(func(i: Impression) -> StringName: return i.kind), [&"real_life", &"shelf"],
-			"the game just played stays beside it; nothing else shows")
-	expect(hub.ring.door != null and hub.ring.door.visible, "the Virtual Workshop house waits below the tasks now")
-	expect(hub.ring.door.global_position.y < hub.ring.impressions[0].global_position.y - 0.05, "below the tasks")
+			"a child who opens the menu finds it beside the game just played, and nothing else")
 	expect(not _said_line(said, "Thank you for helping."), "cut")
-	# The first game's stones fly into the house's badge,
-	# then, the first time ever, Onion says what they're for.
-	expect(hub.badge != null, "the stones badge sits on the house")
-	var stones: int = App.module(&"Inventory").count(&"magic_stone")
-	expect_eq(stones, 3, "the first desk earned 3 stones")
-	expect(await until(func() -> bool: return _said_line(said, WorkshopController.STONES_YOURS), 20.0), "Onion: \"These stones are yours.\"")
-	expect(await until(func() -> bool: return _said_line(said, WorkshopController.STONES_SPEND), 10.0), "\"You can spend them in the Virtual Workshop.\"")
-	expect_eq(hub.badge.count, stones, "the badge's count ends at the inventory's count")
 	expect(App.main.get_node(^"Magic").find_child("LevelCelebration", true, false) == null if App.main.has_node(^"Magic") else true, "no trophy in the workshop")
 	expect_eq(shelf.rows, 1, "the shelf has not been played yet")
 
@@ -181,6 +190,12 @@ func test_lifting_the_gear_out_ends_the_visit_and_setting_it_back_does_nothing()
 	hub.carry.released.emit(true)   # set back in
 	await frames(10)
 	expect(hub.state == &"hub" and hub.ring.visible, "set back in: nothing happens")
+	hub.carry.simulate(0.2)   # lifted and set back in for real
+	expect(await until(func() -> bool: return hub.carry.has_been_picked_up(), 3.0), "lifted")
+	expect(await until(func() -> bool: return not hub.carry.has_been_picked_up(), 3.0), "back in its socket, it can be lifted again")
+	hub.carry.held = true
+	hub.carry._let_go()   # the hand is lost from sight
+	expect(await until(func() -> bool: return hub.carry.enabled and not hub.carry.has_been_picked_up(), 3.0) and hub.state == &"hub" and hub.get("_picked") == &"", "a lost hand decides nothing: the gear goes back in")
 	Engine.time_scale = 4.0
 	hub.carry.released.emit(false)   # let go elsewhere
 	expect(await until(func() -> bool: return not hub.ring.visible, 15.0), "the menu sinks into the cauldron first")
@@ -211,13 +226,16 @@ func test_after_the_goodbye_a_cauldron_tap_restarts_with_the_gear_to_set_back() 
 	expect(await until(func() -> bool: return hub.carry.enabled and workshop.gear_node().visible, 10.0), "the gear popped out, ready to pick up")
 	expect((workshop.get("_mechanism") as Node3D).visible, "the socket is back")
 	expect(workshop.onion.visible, "Onion is back")
+	hub.carry.held = true
+	hub.carry.call(&"_let_go")   # the hand is lost with the gear in it
+	expect(not hub.carry.has_docked(), "the gear doesn't go in by itself")
 	hub.carry.simulate(0.2)   # the child sets it back in
 	expect(await until(func() -> bool: return hub.state == &"hub" and hub.ring.opened, 20.0), "the gear in: the menu opens")
 	expect_eq(said.size(), lines, "no hello and no lines")
 	expect(not _said_line(said.slice(lines), WorkshopController.ALL_DONE), "picking the gear up was not \"All done for today?\"")
 
 
-func test_the_dots_dim_the_room_put_subtitles_under_the_cloud_and_onion_answers_a_wrong_sweep() -> void:
+func test_the_dots_dim_the_room_put_subtitles_under_the_cloud_and_onion_answers_a_wrong_throw() -> void:
 	var said := record(Events.said)
 	Engine.time_scale = 1.0
 	await boot(null, &"intro")
@@ -232,7 +250,11 @@ func test_the_dots_dim_the_room_put_subtitles_under_the_cloud_and_onion_answers_
 	expect(await until(func() -> bool: return _said_line(said, "So many little dots. It all looks a bit jumbled, doesn't it?"), 60.0), "Onion's intro to the dots")
 	var arrived := App.main.find_children("*", "MotionCloud", true, false)
 	expect(not arrived.is_empty(), "the dots come in as Onion speaks (Megan, Nov 18)")
+	MotionTutorial.forget()
 	Engine.time_scale = 4.0
+	expect(await until(func() -> bool: return App.main.find_child("MotionTutorial", true, false) != null, 60.0), "then the throw is taught")
+	MotionTutorial.mark_taught()
+	(App.main.find_child("MotionTutorial", true, false) as MotionTutorial).stop()
 	expect(await until(func() -> bool:
 		var found := App.main.get_node_or_null(^"FirstVisit/Visit/Motion") as MotionVisit
 		return found != null and found.in_motion() and App.session.trial != null, 90.0), "the dots rounds run")
@@ -242,38 +264,14 @@ func test_the_dots_dim_the_room_put_subtitles_under_the_cloud_and_onion_answers_
 	var voice := App.module(&"Voice")
 	expect(voice != null and is_equal_approx(voice.fixed_elevation, MotionVisit.SUBTITLE_BELOW), "subtitles sit under the dot cloud")
 	Events.report(&"motion_wrong", {})
-	expect(await until(func() -> bool: return _said_line(said, MotionVisit.WRONG_LINE), 10.0), "a wrong sweep gets Onion's calm line")
-	expect(not _said_line(said, "Not that way. Watch the dots and try again."), "not Wei's")
+	expect(await until(func() -> bool: return _said_line(said, MotionVisit.WRONG_LINE), 10.0), "a wrong throw gets Onion's calm line")
+	expect(not _said_line(said, "Not that way. They went this way. Try again."), "not Wei's")
 	await _finish_rounds()
 	expect(await until(func() -> bool: return not visit.in_motion() and App.reality.view.dim < 0.01, 30.0), "the haze clears once after the last round")
 	expect(Lantern.dimmed < 0.01, "the lanterns are back to full as the haze clears")
-	expect(await until(func() -> bool: return voice == null or is_nan(voice.fixed_elevation), 5.0), "subtitles back to their usual place")
+	expect(await until(func() -> bool: return voice.fixed_elevation != MotionVisit.SUBTITLE_BELOW, 5.0), "subtitles are no longer down there")
 	Engine.time_scale = 1.0
 	FirstVisit.start_with = &""
-
-
-## Scene 11: the door in the fog menu (after the first game) → a slow fade to Wei's room and back to the hub.
-func test_the_door_fades_to_weis_room_and_back_to_the_hub() -> void:
-	var said := record(Events.said)
-	var hub := await _to_hub()
-	expect(await _choose(hub, &"real_life"), "the child pinches Everyday Objects")
-	expect(await until(func() -> bool: return hub.state == &"game" and App.session.running, 20.0), "the desk plays")
-	Engine.time_scale = 4.0
-	await _finish_rounds()
-	expect(await until(func() -> bool: return _in_hub(hub) and hub.ring.door != null, 40.0), "back at the hub")
-	Engine.time_scale = 1.0
-	expect(await _open(hub), "the menu is open")
-	var home := App.module(&"Home")
-	Events.selected.emit(&"right", hub.ring.door.target, Vector3.ZERO, Vector3.FORWARD)
-	expect(await until(func() -> bool: return home.is_open, 10.0), "Wei's room opens")
-	var veil := App.head().find_child("HomeVeil", true, false) as MeshInstance3D
-	expect(veil != null, "through a fade on the head (no camera movement)")
-	expect(hub.state == &"home", "the hub waits while the child is in the room")
-	expect(await until(func() -> bool: return not hub.ring.visible, 5.0), "the menu isn't over Wei's room")
-	expect(not _said_line(said, "Point and pinch to keep playing, choose a game, or visit your room."), "no menu line: straight into the room")
-	home.close()
-	expect(await until(func() -> bool: return _in_hub(hub) and hub.ring.opened, 15.0), "back at the hub, the menu up again")
-	expect(veil == null or not veil.visible, "the fade has cleared")
 
 
 ## The socket sits at the table's front right (Megan, Nov 18; was right of middle, Nov 17 late). It fades under Wei's
@@ -298,52 +296,30 @@ func test_the_socket_sits_front_right_and_hides_under_the_bench_during_the_shelf
 	expect(socket.visible, "the socket is back")
 
 
-## The house says its name and the child's stones ("Three stones"; design chat, Nov 18: the teaser line is cut);
-## issue 5: a label never plays on top of a line, nor in the hub's first moments.
-func test_the_house_says_its_name_and_the_stones_and_labels_wait_for_quiet() -> void:
+## Issue 5: a label never plays on top of a line, nor in the hub's first moments.
+func test_a_hand_at_a_bubble_says_its_name_and_never_talks_over_onion() -> void:
 	var said := record(Events.said)
-	var hub := await _to_hub()
-	expect(await _choose(hub, &"real_life"), "Everyday Objects is chosen")
-	expect(await until(func() -> bool: return App.session.running, 20.0), "the desk plays")
-	Engine.time_scale = 3.0
-	while App.session.running:
-		if App.session.trial != null and App.session.trial.is_running():
-			App.session.trial.finish(true)
-		await frames(1)
-	Engine.time_scale = 1.0
-	expect(await until(func() -> bool: return _in_hub(hub) and hub.ring.door != null and hub.ring.opened, 40.0), "back at the hub with the house")
-	expect(await until(func() -> bool: return _said_line(said, WorkshopController.STONES_SPEND), 30.0), "the stones are introduced first")
-	await wait(WorkshopController.LABEL_SETTLE + WorkshopController.LABEL_QUIET + 0.5)
-	var count := StonesBadge.spoken(App.module(&"Inventory").count(&"magic_stone"))
-	var tries := 0
-	while not _said_line(said, count) and tries < 12:   # a hand comes to the house (again)
-		hub.ring.hovered.emit(hub.ring.door)
-		await wait(1.0)
-		tries += 1
-	expect(_said_line(said, "Virtual Workshop"), "a hand at the house: its name")
-	expect(_said_line(said, count), "then the count: \"%s\"" % count)
-	# Megan, Nov 18 5:14: the name matches where the hand is now. Moving on while the house's name is being said cuts
-	# it: the next bubble's name plays at once, and the house's count doesn't follow.
-	await wait(WorkshopController.LABEL_QUIET + 1.5)
+	var hub := await _to_hub([&"real_life"])
+	expect(await _open(hub), "the menu is open")
 	var voice := App.module(&"Voice")
-	hub.ring.hovered.emit(hub.ring.door)
+	await until(func() -> bool: return voice.speaking() == "", 20.0)
+	await wait(WorkshopController.LABEL_SETTLE + WorkshopController.LABEL_QUIET + 2.0)
+	var shelf: Impression = hub.ring.impressions.filter(func(i: Impression) -> bool: return i.kind == &"shelf")[0]
+	var desk: Impression = hub.ring.impressions.filter(func(i: Impression) -> bool: return i.kind == &"real_life")[0]
+	hub.ring.hovered.emit(shelf)
 	await frames(2)
-	expect(voice.speaking() == "Virtual Workshop", "the house's name is being said")
-	var counts := said.filter(func(args: Array) -> bool: return args[0] == count).size()
-	var game_name := "Everyday Objects"
-	hub.ring.hovered.emit(hub.ring.impressions[0])
+	expect_eq(voice.speaking(), "Find Objects", "a hand at the shelf: its name")
+	hub.ring.hovered.emit(desk)   # Megan, Nov 18 5:14: the name matches where the hand is now
 	await frames(2)
-	expect_eq(voice.speaking(), game_name, "the next bubble's name plays at once, cutting the last one")
+	expect_eq(voice.speaking(), "Everyday Objects", "the next bubble's name plays at once, cutting the last one")
 	await wait(3.0)
-	expect_eq(said.filter(func(args: Array) -> bool: return args[0] == count).size(), counts, "the cut house doesn't go on to its count")
-	# One of Onion's own lines is never talked over by a name.
-	var named := said.filter(func(args: Array) -> bool: return args[0] == game_name).size()
-	Onion.line(WorkshopController.STONES_SPEND, hub)
+	var named := said.filter(func(args: Array) -> bool: return args[0] == "Everyday Objects").size()
+	Onion.line(WorkshopController.READY, hub)
 	await frames(2)
-	hub.ring.hovered.emit(hub.ring.impressions[0])
+	hub.ring.hovered.emit(desk)
 	await frames(2)
-	expect_eq(said.filter(func(args: Array) -> bool: return args[0] == game_name).size(), named, "no label while Onion is still speaking")
-	expect_eq(voice.speaking(), WorkshopController.STONES_SPEND, "Onion's line goes on")
+	expect_eq(said.filter(func(args: Array) -> bool: return args[0] == "Everyday Objects").size(), named, "no label while Onion is still speaking")
+	expect_eq(voice.speaking(), WorkshopController.READY, "Onion's line goes on")
 
 
 ## Megan, Nov 18: a bubble is chosen by a click or pinch only, never by a touch or a hand passing by.
@@ -360,7 +336,7 @@ func test_a_touch_on_a_bubble_never_chooses_it() -> void:
 	expect(await until(func() -> bool: return hub.state == &"game", 10.0), "a pinch does")
 
 
-## The desktop's dev skip (Megan, Nov 18): opens the menu, wins a game's rounds, brings the child back from Wei's room.
+## The desktop's dev skip (Megan, Nov 18): opens the menu, wins a game's rounds.
 func test_the_dev_skip_moves_through_the_hub() -> void:
 	var hub := await _to_hub()
 	var skip := DevSkip.new()
@@ -388,11 +364,12 @@ func test_asking_for_help_shows_one_thing_at_a_time_and_a_real_action_stops_it()
 	Events.help_requested.emit()
 	expect(await until(func() -> bool: return _said_line(said, WorkshopController.TOUR_OPENING), 30.0), "\"Need a little reminder? I'll show you.\"")
 	expect(await until(func() -> bool: return _said_line(said, WorkshopController.TOUR_LINES[&"game"]), 10.0), "first: pinch a bubble")
-	expect(hub.ring.door._body.find_children("*", "GeometryInstance3D", true, false).any(func(m: GeometryInstance3D) -> bool: return m.transparency > 0.2), "the others dim a little")
+	var beside := hub.ring.impressions[0]   # the desk, beside the shelf
+	expect(beside != hub.ring.leader() and beside._body.find_children("*", "GeometryInstance3D", true, false).any(func(m: GeometryInstance3D) -> bool: return m.transparency > 0.2), "the others dim a little")
 	expect(await until(func() -> bool: return _said_line(said, WorkshopController.TOUR_LINES[&"gear"]), 20.0), "last: the gear")
 	expect(not _said_line(said, WorkshopController.TOUR_LINES[&"cauldron"]), "the menu is open: nothing about opening it")
 	expect(await until(func() -> bool: return not hub._touring, 10.0), "then it ends")
-	expect(hub.ring.door._body.find_children("*", "GeometryInstance3D", true, false).all(func(m: GeometryInstance3D) -> bool: return m.transparency < 0.01), "nothing dimmed after")
+	expect(beside._body.find_children("*", "GeometryInstance3D", true, false).all(func(m: GeometryInstance3D) -> bool: return m.transparency < 0.01), "nothing dimmed after")
 	Events.help_requested.emit()
 	expect(await until(func() -> bool: return hub._touring, 5.0), "again")
 	hub.carry.picked_up.emit()   # a real action

@@ -67,7 +67,7 @@ class StaffPage(SimCase):
         sim.run_until("trial_started")
         sim.staff("skip")
         sim.wait(0.1)
-        self.assertEqual(self.reports(sim, "round_abandoned"), [{"trial": "find", "round": 1}])
+        self.assertEqual([(r["trial"], r["round"], r["answers"]) for r in self.reports(sim, "round_abandoned")], [("find", 1, 0)])
         self.assertEqual(sim.events("block_started")[-1]["index"], 1, "the next block starts")
         self.assertEqual(sim.observe()["staff"]["game"]["title"], "Read the flow")
         self.child.play()

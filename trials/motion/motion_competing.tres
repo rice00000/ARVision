@@ -76,7 +76,7 @@ fixed = nan
 [sub_resource type="Resource" id="tolerance"]
 script = ExtResource("2_axis")
 name = &"tolerance"
-easy = 40.0
+easy = 60.0
 fixed = nan
 
 [resource]

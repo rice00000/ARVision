@@ -7,8 +7,6 @@ extends Node3D
 ##
 ## In Find the object, Onion becomes the body of the World's "this way" guide and waits
 ## beside the shelf in between.
-## The opening's piano fades out over this long once the workshop takes over.
-const MUSIC_FADE := 3.0
 
 ## Onion, the guide.
 var onion: Onion
@@ -48,12 +46,6 @@ func take(parts: Dictionary) -> void:
 	if sounds != null and is_instance_valid(sounds):
 		sounds.reparent(self)   # the closing's clunk and rattle
 		_sounds = sounds
-	var music: AudioStreamPlayer = parts.get("music")
-	if music != null and is_instance_valid(music):
-		music.reparent(self)
-		var fade := create_tween()
-		fade.tween_property(music, "volume_db", -60.0, MUSIC_FADE)
-		fade.tween_callback(music.queue_free)
 	_glide(_rest, 1.2)
 	Events.scene_changing.connect(_on_scene_changing)
 	Events.reported.connect(_on_reported)

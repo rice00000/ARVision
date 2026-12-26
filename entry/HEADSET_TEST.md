@@ -316,23 +316,21 @@ Notes:
 
 ---
 
-## 10. Motion: the example and your own sweep
+## 10. Motion: the example and your own throw
 
-**The example (`MotionTutorial`).** See: the dots, all going one way sideways; after a moment a see-through hand slides across in front of you, fingers leading, leaving a white streak; when it is across, ALL the dots go together and the wall effect plays once; then the dots fade. Nothing is asked of you and nothing counts.
-- [ ] You can tell, without a word, that the hand sweeps the SAME way the dots go. Left / right / unclear.
-- [ ] The hand sweeps where your own hand could comfortably do it, seated: at chest height in front, not up at the dots, not in your lap. Comfortable / too high / too low / too far.
-- [ ] The streak behind the hand looks like the streak your own sweep leaves.
-- [ ] The wall effect is gentle enough ("restrained"): too much / right / too little. (It is Wei's; the layout chat is measuring it.)
-- [ ] The dots really are gone when it ends.
+**The example (`MotionTutorial`).** See: a ball in front of your chest; a see-through hand comes to it, the dots all go one way, the ball lights up and the hand throws it that way; the wall cracks. Then you practise. Nothing counts.
+- [ ] You can tell, without a word, that the ball goes the SAME way as the dots. Left / right / unclear.
+- [ ] The ball is easy to see and to reach, seated. Comfortable / too high / too low / too far / too near.
+- [ ] The crack is gentle enough: too much / right / too little.
 
-**Your own sweep (Wei's detection, seated, one hand).** Do each, five times, with the hand you like; note how many the game saw (the white streak and the whoosh show a sweep was seen; the dots go together when it was the right way):
-- [ ] An ordinary sweep, about 30 cm in a second: ______ of 5.
-- [ ] A short sweep, about 15 cm: ______ of 5.
-- [ ] A slow, careful sweep, about 30 cm in two seconds: ______ of 5. (By simulation this is the one the old speed limit, 0.3 m/s, missed; the limit is now 0.2 m/s, Megan's OK: see the DEV_NOTES. If it is still missed here, tell us how slowly you moved.)
-- [ ] A sweep that rises a little on the way, or swings in an arc like a wrist: seen. ______
-- [ ] Sweeping with the other hand: same ______.
-- [ ] A hand resting or drifting slowly never makes a sweep by itself: false streaks ______.
-- [ ] Your hand is never asked to reach toward the dots. Right.
+**Your own throws (seated).** Note how many worked:
+- [ ] Rest a hand on the ball, no pinch: it sticks within a second. ______ of 5, each hand.
+- [ ] Close the hand on it: it sticks at once. ______ of 5.
+- [ ] Look for five seconds, moving a little: it stays in the hand and does not fly off. ______ of 5.
+- [ ] Throw left, right, toward you, away, once it lights up: the side you meant. ______ of 5 each.
+- [ ] Throw before it lights up: it springs back, and nothing is wrong.
+- [ ] You notice it light up: by the light / the sound / "Throw!".
+- [ ] After a wrong throw the dots show the true way, then start afresh.
 
 Notes:
 

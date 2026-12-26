@@ -110,7 +110,7 @@ func place_status(focus: Vector3) -> void:
 func show_round(index: int, skill: StringName) -> void:
 	match skill:
 		&"global_motion":
-			_instruction.text = "Sweep the way the dots move."
+			_instruction.text = "Throw the ball the way the dots go."
 		&"colour_discrimination":
 			_instruction.text = "Pinch the different colour."
 		_:

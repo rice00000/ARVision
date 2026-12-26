@@ -11,7 +11,7 @@ The design brief measures success by "no-help check-ins on new objects, not game
 - the first visit to the place: the **baseline**;
 - then once **7 days** (`every_days`) have passed since the last finished one;
 - a check-in that was skipped or left unfinished is not asked again for 12 hours;
-- staff can make one due on the [staff page](staff-page.md) (More → Difficulty and progress).
+- staff can make one due on the [staff page](staff-page.md) (Setup → Difficulty).
 
 In the Workshop Hub, **Quick check-in** appears above the game buttons once the child has played at the relevant place. Shelf and Odd Color use the table plan. Dots and Butterflies use the motion plan. The button shows the subject and the number of rounds. Choosing a game opens that game. Choosing the check-in shows instructions and progress for the full plan. **Back to games** returns to the same menu at any time.
 
@@ -32,7 +32,7 @@ Change a plan only between studies: results are comparable only while the rounds
 
 Saved with the child (`check_ins` in `save.json`): place, time, finished or not, and per skill the rounds, the rounds right first time, and the same by difficulty; plus the vision profile it ran under. Each one is also a `check_in` event in the log.
 
-- **On the staff page:** More → Difficulty and progress: the child's step in each game, and each skill's first and latest check-in score.
+- **On the staff page:** Setup → Difficulty: the child's step in each game, and each skill's first and latest check-in score.
 - **The report:** `python3 tools/progress.py local` (this computer) or `pull` (the Quest, over adb) → `build/progress/index.html`, a page per child with check-in scores over time, each game's ladder by day, how its rounds went (right first time, help, time), and vision settings; plus `build/progress/progress.csv` for a spreadsheet. `--root <folder>` reads a copy of another headset's user data; `--tests` includes test saves.
 
 **Limits:** each check-in is short (3 to 6 rounds a skill), so one score moves in big steps; read the trend over several. Butterflies, Find it, desk, bookshelf and sandwich have no check-in yet.

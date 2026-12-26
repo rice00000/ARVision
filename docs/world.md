@@ -8,8 +8,8 @@ The task menus inside Find the object (`content/adventure.tres`) and Global moti
 - **Workshop hub:** Everyday Objects starts with Ready to Study. Find Objects, Dots, Butterflies, Odd Color and Turn to fit open as the child plays. See [workshop](workshop.md).
 - Each card shows its level's **picture** (`TaskLevel.picture`, `content/tasks/pictures/`) beside the title, so children who cannot read yet can choose; pointing at a card also says its title. Pictures are big, simple, high-contrast drawings made by `python3 tools/card_pictures.py`: change or add one there, then set it on the level.
 - The menu unfolds 58 cm ahead and 12 cm below the eyes. Aim and pinch a card, pinch an arrow to scroll one row, or pinch and drag the scrollbar. The level to play next glows (the first not finished, or finished with more to climb), finished cards show a medal, and a gold bar shows how far up its [ladder](adaptive-levels.md) the child is.
-- In Godot, open a resource in `content/tasks/` and expand **Levels**. Edit each level's **Title**, **Picture**, **Project**, **First Reward** and **Repeat Reward**. Use the same Project value for levels in the same sequence. The menu numbers each project from L1. Keep an existing level's **Id** when renaming or reordering it.
-- Saves track completion by level ID. The first Shadow Match has Onion's tutorial and earns that level's reward.
+- In Godot, open a resource in `content/tasks/` and expand **Levels**. Edit each level's **Title**, **Picture** and **Project**. Use the same Project value for levels in the same sequence. The menu numbers each project from L1. Keep an existing level's **Id** when renaming or reordering it.
+- Saves track completion by level ID. The first Shadow Match has Onion's tutorial; a level's **Wish** and **Thanks** are what [the pet](pet.md) asks and answers in the workshop.
 - **Tests:** `tests/scene_test.gd`, `tests/world_test.gd`, `tests/sim/test_world.py`: switch scenes, play both activities, retain progress, and reach every level button with three body sizes.
 
 **Not yet:** furniture, checked on a headset.

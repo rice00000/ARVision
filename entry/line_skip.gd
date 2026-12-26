@@ -105,7 +105,7 @@ func _press(onion_ratio: float, rival_ratio: float) -> bool:
 	return true
 
 
-## The middle of the Onion in view (the opening's, the workshop's or the room intro's), or INF.
+## The middle of the Onion in view (the opening's or the workshop's), or INF.
 func _onion() -> Vector3:
 	for holder: Node3D in get_tree().get_nodes_in_group(&"onion_holder"):
 		if holder.is_visible_in_tree():

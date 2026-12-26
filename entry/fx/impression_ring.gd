@@ -4,11 +4,10 @@ extends Node3D
 ## to see: see docs/workshop.md).
 ##
 ## * **The cauldron is the menu.** The menu starts closed (invisible). The hub opens it ([method rise]) when the
-##   child taps the cauldron; it sinks back in ([method sink]) before a game, Wei's room or the closing.
+##   child taps the cauldron; it sinks back in ([method sink]) before a game or the closing.
 ## * **Few, big and solid:** at most three games ([method show_games]), each on its own opaque disc with a dark rim,
 ##   never overlapping and never moving by themselves. The one to play next is straight ahead and biggest.
 ##   ONE pinch picks any; the chosen bubble pops.
-## * **The house below:** the Virtual Workshop (Wei's room), smaller, with a brass porthole rim ([method set_door]).
 ## * **Chosen:** the bubble pops into droplets with a pop sound; the game's name appears over it in big retro
 ##   letters with a chime ([ChosenTitle]).
 ## * **Sound:** [method rise] and [method sink] play the brew's own (Sounds `brew_rise`, `brew_sink`), the sink's
@@ -26,9 +25,6 @@ const REACH := 0.44             # the menu's middle is pulled toward the child u
 const LEAN_MAX := 0.2           # ...but never more than this far forward of the cauldron's mouth
 const FRONT_SCALE := 0.8        # the game straight ahead (a piece is 12-16 cm, its bubble 25 cm, at scale 1)
 const SIDE_SCALE := 0.66
-const DOOR_SCALE := 0.42
-const DOOR_BACK := 0.06         # the house sits this far BEHIND the games' front, out of a resting hand's way (Megan, Nov 18: "too easy to click"; it was 8 cm nearer)
-const DOOR_BELOW := 0.185       # ...and this far below them
 const OPEN_SECONDS := 1.2       # the bubbles rising when the menu opens
 const NEAR_FROM := 0.25         # a hand this close starts to light a bubble...
 const NEAR_FULL := 0.08         # ...fully at this distance
@@ -47,8 +43,6 @@ static var alive: Array[ImpressionRing] = []
 
 ## The games shown, left to right.
 var impressions: Array[Impression] = []
-## The Virtual Workshop's house below them, or null.
-var door: Impression
 ## Which game sits straight ahead, the biggest: the one to play next.
 var centre := 0
 ## True while the bubbles rise or sink.
@@ -86,11 +80,15 @@ static func make(parent: Node, choices: Array[Impression], middle: Vector3, eye:
 
 
 ## Shows [param games], left to right, with number [param ahead] straight in front of the child. The others wait
-## hidden.
+## hidden; pets and presents not chosen are gone.
 func show_games(games: Array[Impression], ahead: int) -> void:
 	for old in impressions:
-		if old not in games:
+		if old.item != null:
+			old.queue_free()
+		elif old not in games:
 			old.hide()
+	lit = null
+	_announced = null
 	impressions = games
 	centre = ahead
 	for game in games:
@@ -152,19 +150,12 @@ func leader() -> Impression:
 	return impressions[centre] if not impressions.is_empty() else null
 
 
-## The bubble (a game or the house) whose target is [param target], or null.
+## The bubble whose target is [param target], or null.
 func impression_for(target: Target) -> Impression:
-	for impression in _all():
+	for impression in impressions:
 		if impression.target == target:
 			return impression
 	return null
-
-
-## The house below the games (the Virtual Workshop).
-func set_door(house: Impression) -> void:
-	door = house
-	_take(house)
-	_place()
 
 
 ## The child pressed [param impression]: true if it is chosen (it pops; [signal chosen] follows), false while the
@@ -183,7 +174,8 @@ func _choose(impression: Impression) -> void:
 	var top := impression.bubble.global_position + Vector3.UP * (Impression.BUBBLE_RADIUS * impression.scale.y + 0.015)
 	ChosenTitle.show_over(get_parent(), impression.label(), top, App.head().global_position)
 	await get_tree().create_timer(0.6).timeout   # the pop, then the name, then the game
-	chosen.emit(impression)
+	if is_instance_valid(impression) and impression in impressions:   # staff may have changed the menu meanwhile
+		chosen.emit(impression)
 
 
 ## Fades every halo; the menu stays and can be woken with [method wake].
@@ -194,19 +186,19 @@ func quiet(seconds := 0.8) -> void:
 	var tween := create_tween()
 	tween.tween_method(func(f: float) -> void:
 		_waiting = f
-		for impression in _all():
+		for impression in impressions:
 			impression.set_near(0.0)
 		_place(), 1.0, 0.0, seconds)
 
 
-## The menu closes: the bubbles sink back into the cauldron's [param mouth] and are gone (before a game, Wei's
-## room, or the closing).
+## The menu closes: the bubbles sink back into the cauldron's [param mouth] and are gone (before a game or
+## the closing).
 func sink(mouth: Vector3, seconds := 1.0) -> void:
 	_quiet = true
 	turning = true
 	lit = null
 	_announced = null
-	var pieces := _all()
+	var pieces := impressions
 	var starts: Array[Vector3] = []
 	var sizes: Array[Vector3] = []
 	for impression in pieces:
@@ -234,12 +226,12 @@ func rise(mouth: Vector3, seconds := OPEN_SECONDS) -> void:
 	turning = true
 	_quiet = false
 	_waiting = 1.0
-	for impression in _all():
+	for impression in impressions:
 		impression.reset_bubble()
 	if App.rig and App.head() != null:
 		aim(App.head().global_position)   # open facing where the child is now, not where they were
 	_place()
-	var pieces := _all()
+	var pieces := impressions
 	var ends: Array[Vector3] = []
 	var sizes: Array[Vector3] = []
 	for impression in pieces:
@@ -278,7 +270,7 @@ func wake() -> void:
 
 ## True while any bubble's halo is lit.
 func is_lit() -> bool:
-	return _all().any(func(i: Impression) -> bool:
+	return impressions.any(func(i: Impression) -> bool:
 		return i.is_visible_in_tree() and i._halo.visible and i._halo_light.albedo_color.a > 0.003)
 
 
@@ -303,7 +295,7 @@ func _process(delta: float) -> void:
 	for pointer in pointers:
 		if pointer.global_position.distance_to(global_position) < STAY_NEAR:
 			hand_near = true
-	var pieces := _all()
+	var pieces := impressions
 	var focus: Impression
 	var best := 0.0
 	if opened and not turning:
@@ -358,15 +350,8 @@ func _take(impression: Impression) -> void:
 	impression.add_bubble()
 
 
-func _all() -> Array[Impression]:
-	var list := impressions.duplicate()
-	if door != null:
-		list.append(door)
-	return list
-
-
 ## Every bubble at its place: the games on a still arc round the child's eyes (Megan, Nov 18: all the same distance
-## and one height), the one straight ahead bigger; the house below, a little further back.
+## and one height), the one straight ahead bigger.
 func _place() -> void:
 	var centre_at := Vector3(_eye.x, global_position.y, _eye.z)
 	var reach := centre_at.distance_to(global_position)
@@ -376,8 +361,6 @@ func _place() -> void:
 		_stand(game, FRONT_SCALE if i == centre else SIDE_SCALE,
 				centre_at + (-_toward * cos(angle) - _side * sin(angle)) * reach)   # -_side is the child's right
 		game.set_waiting(_waiting * 0.6 if i == centre and not turning and not _quiet else 0.0)
-	if door != null:
-		_stand(door, DOOR_SCALE, global_position - _toward * DOOR_BACK + Vector3.DOWN * DOOR_BELOW)
 
 
 ## Stands [param piece] at [param size] with its bubble's middle at [param at], facing the child.

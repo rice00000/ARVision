@@ -15,6 +15,7 @@ var entry: Entry
 func _boot_entry() -> void:
 	Engine.time_scale = 1.0   # an earlier test may have left the opening's half speed on
 	await boot(null, &"intro")
+	App.module(&"Companion").on = false   # companion_test.gd has the pet
 	app.autostart = true   # when the opening ends and switches scene, the next scene starts itself
 	entry = app.get_node(^"Intro/Entry")
 	entry.plan_at_start = false   # these tests look at the room before pressing anything
@@ -152,7 +153,7 @@ func test_start_leads_to_the_desk_then_the_shelf_tutorial() -> void:
 	expect_eq(App.main.current_scene, &"first_visit", "the hub is in the first visit's scene")
 	expect(App.session.trial == null, "the menu waits for the child's pinch")
 	expect(await _choose_game(&"real_life"), "the child pinches Everyday Objects")
-	if not await _until_said(said, "Match each thing to its outline. Pinch, carry, then let go.", 20.0):
+	if not await _until_said(said, "Put each thing on its picture. Pinch, carry, then let go.", 20.0):
 		expect(false, "Ready to Study gives its instruction")
 		return
 	for round_index in 2:
@@ -525,6 +526,20 @@ func test_a_jump_button_cuts_in_on_a_part_that_is_still_playing() -> void:
 	expect(await until(func() -> bool: return App.main.current_scene == &"first_visit" and not App.main.switching, 30.0), "a jump to the shelf works mid-part too")
 
 
+func test_onion_does_a_step_the_child_cannot_do() -> void:
+	await _boot_entry()
+	entry.simulate_child = false
+	entry.stuck_after = 1.0
+	var said := record(Events.said)
+	var helped := record(Events.reported)
+	await _to_setup_panel()
+	await jump_to_intro_part(&"touch")   # nobody taps, picks up or sets in
+	expect(await until(_docked, 60.0), "the gear still ends up in its socket")
+	expect(_said_line(said, "Let me help you."), "Onion says it is helping")
+	var steps := helped.filter(func(e: Array) -> bool: return e[0] == &"entry_helped").map(func(e: Array) -> StringName: return e[1].step)
+	expect_eq(steps, [&"tap", &"pick_up"], "and the log says with what")
+
+
 func test_dots_button_goes_to_the_dots_in_the_workshop() -> void:
 	await _boot_entry()
 	await _to_setup_panel()
@@ -629,12 +644,9 @@ func test_the_first_visit_ends_with_onions_closing_and_nothing_of_weis() -> void
 	var task := FirstVisit.SHELF_TASK as Task
 	var level := task.level_by_id(FirstVisit.TUTORIAL_LEVEL)
 	expect(App.main.progress.is_done(task, level), "the shelf menu remembers the tutorial completion")
-	expect_eq(App.main.progress.reward(task, level), 2, "the shelf menu now offers the repeat reward")
-	expect_eq(App.module(&"Inventory").count(&"magic_stone"), 3, "the tutorial grants the first reward")
 	expect(await _until_said(said, "There. Everything's found its place.", 10.0), "Onion closes the level")
 	expect(not _said_line(said, "Thank you for helping."), "\"Thank you for helping.\" is cut (Scene 8)")
 	expect(not _said_line(said, "Well done, alchemist!"), "no second 'well done' from the World")
-	expect(not _said_line(said, "You earned 3 magic stones!"), "Onion owns the tutorial closing")
 	expect(not Tidy.onion_voice, "Wei's lines are back for his own route afterwards")
 	Ladders.move(level.ladder(), 99)
 	var next_level := task.level_by_id(&"size")   # Find Objects' order (Megan, Nov 18): Shadow → Size → Clutter → Color → Similar
@@ -650,7 +662,6 @@ func test_the_first_visit_ends_with_onions_closing_and_nothing_of_weis() -> void
 				return
 			App.session.trial.finish(true)
 	expect(await until(func() -> bool: return App.main.progress.is_done(task, next_level)), "the shelf again saves the completed level")
-	expect_eq(App.module(&"Inventory").count(&"magic_stone"), 3 + next_level.first_reward, "the shelf again grants the first reward")
 
 
 func test_a_pick_up_ends_onions_shelf_lines() -> void:
@@ -878,8 +889,6 @@ func test_the_motion_route_starts_play_and_replays_the_tutorial_on_request() -> 
 	expect(await until(func() -> bool: return App.main.current_scene == &"first_visit" and not App.main.switching, 30.0), "the motion route loads")
 	expect(await until(func() -> bool: return App.session.trial != null, 5.0), "the motion round starts straight away")
 	expect(Motion.onion_voice, "with Wei's own lines switched off")
-	await wait(1.0)
-	expect(not _said_line(said, "Which way do the dots go? Sweep your hand that way, then hold still."), "his round line is not said")
 	var task := preload("res://content/tasks/break_wall.tres")
 	var plan := task.level_by_id(&"steady_flow").plan
 	expect_eq(App.session.plan, plan, "Onion plays the same Steady Flow level as the menu")
@@ -896,6 +905,7 @@ func test_the_motion_route_starts_play_and_replays_the_tutorial_on_request() -> 
 		await wait(0.5)
 		expect_eq(trial.seconds(), elapsed, "watching the example does not spend round time")
 		expect(ended.is_empty(), "the example does not answer the round")
+		(trial.find_child("MotionTutorial", true, false) as MotionTutorial).stop()
 		expect(await until(func() -> bool: return trial.seconds() > elapsed, 10.0), "the same round resumes")
 
 

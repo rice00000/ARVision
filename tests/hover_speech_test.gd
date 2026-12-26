@@ -73,7 +73,7 @@ func test_a_silent_or_disabled_button_says_nothing() -> void:
 func test_player_menu_speech_follows_button_focus() -> void:
 	await boot()
 	var home := App.module(&"Home")
-	home.open(true)
+	home.open()
 	var voice := App.module(&"Voice")
 	var said := record(Events.said)
 	var button := home.find_child("menu_resume", true, false) as UITarget

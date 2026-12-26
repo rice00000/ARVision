@@ -50,12 +50,12 @@ func test_a_right_pick_sparkles_and_a_level_win_plays_a_clip() -> void:
 	Events.feedback.emit(&"bad", Vector3(0.0, 0.8, -0.4))
 	expect_eq(magic.find_children("*", "CPUParticles3D", false, false).size(), 1, "sparkles for good only")
 	expect(not magic.has_node(^"LevelCelebration"), "a right pick alone does not start the celebration")
-	Events.level_won.emit(&"tidy_shelf", 1, 3)
+	Events.level_won.emit(&"tidy_shelf", 1)
 	var clip := magic.get_node(^"LevelCelebration") as Sprite3D
 	await wait(0.5)
 	expect(clip.frame > 0, "the celebration advances")
 	expect(await until(func() -> bool: return magic.get_child_count() == 0, 3.0), "it all goes by itself")
-	Events.level_won.emit(&"tidy_shelf", 1, 2)
+	Events.level_won.emit(&"tidy_shelf", 1)
 	Events.scene_changing.emit()
 	expect(not magic.has_node(^"LevelCelebration"), "leaving clears the celebration")
 

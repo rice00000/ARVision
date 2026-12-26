@@ -41,29 +41,13 @@ func is_done(task: Task, level: TaskLevel) -> bool:
 	return level.id in done.get(task.id, [])
 
 
-func reward(task: Task, level: TaskLevel) -> int:
-	return level.repeat_reward if is_done(task, level) else level.first_reward
-
-
-func complete(task: Task, level: TaskLevel) -> int:
-	var stones := reward(task, level)
+func complete(task: Task, level: TaskLevel) -> void:
 	if not is_done(task, level):
 		var completed: Array = done.get(task.id, [])
 		completed.append(level.id)
 		done[task.id] = completed
 	var position := task.levels.find(level) + 1
-	Events.level_won.emit(task.id, position, stones)
-	Save.write()
-	return stones
-
-
-## Marks every level of [param task] finished, with no reward (the menu's Cheat button, for testing).
-func finish_all(task: Task) -> void:
-	var completed: Array = done.get(task.id, [])
-	for level in task.levels:
-		if level.id not in completed:
-			completed.append(level.id)
-	done[task.id] = completed
+	Events.level_won.emit(task.id, position)
 	Save.write()
 
 

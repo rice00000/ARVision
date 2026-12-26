@@ -45,7 +45,7 @@ script = ExtResource("2_block")
 trial = ExtResource("7_motion")
 ray = false
 rounds = 4
-intro = "Now watch the dots. Sweep your hand the way most of them go."
+intro = "Now watch the dots. Throw the ball the way most of them go."
 pause_between = 2.0
 
 [resource]

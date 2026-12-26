@@ -327,6 +327,7 @@ func test_odd_colour_scores_the_choice_before_placement_and_only_once_after_succ
 	expect_eq(ended.size(), 1, "placing just the odd block ends the round")
 	expect_eq(ended[0][2].puts.size(), 1, "placement is logged separately")
 	expect(not ended[0][2].first_try, "the first choice was wrong")
+	expect_eq([ended[0][2].answers, ended[0][2].tries], [2, 1], "two choices, one wrong; putting it away is no answer")
 	await until(func() -> bool: return trial.is_running())
 	expect(not cue.visible, "the next round starts with the outline hidden")
 

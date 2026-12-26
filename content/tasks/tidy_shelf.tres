@@ -52,6 +52,8 @@ script = ExtResource("5_level")
 id = &"shadow"
 project = &"shadow"
 title = "Shadow Match"
+wish = "Your pet wants a tidy shelf. Can you put each toy in its place?"
+thanks = "Your pet's toys are home again."
 picture = ExtResource("pic_shadow")
 plan = SubResource("level_1")
 
@@ -75,6 +77,8 @@ script = ExtResource("5_level")
 id = &"similar_shadows"
 project = &"shadow"
 title = "Similar Shadows"
+wish = "These shadows look almost the same. Can you help your pet tell them apart?"
+thanks = "That was a tricky one. Your pet is glad you helped."
 picture = ExtResource("pic_similar_shadows")
 plan = SubResource("level_2")
 
@@ -98,6 +102,8 @@ script = ExtResource("5_level")
 id = &"outline"
 project = &"outline"
 title = "Ready to Study"
+wish = "Your pet has a friend who wants to study. Can you get the desk ready?"
+thanks = "Your pet's friend can study now."
 picture = ExtResource("pic_outline")
 plan = SubResource("level_3")
 
@@ -121,6 +127,8 @@ script = ExtResource("5_level")
 id = &"bookshelf"
 project = &"bookshelf"
 title = "Bookshelf Match"
+wish = "Your pet has a big shelf to fill. Can you help?"
+thanks = "Now your pet can find everything."
 picture = ExtResource("pic_bookshelf")
 plan = SubResource("bookshelf_plan")
 
@@ -143,6 +151,8 @@ script = ExtResource("5_level")
 id = &"sandwich"
 project = &"sandwich"
 title = "Make a Sandwich"
+wish = "Your pet is hungry. Can you make a sandwich?"
+thanks = "Yum! Your pet loves it."
 picture = ExtResource("pic_sandwich")
 plan = SubResource("sandwich_plan")
 
@@ -169,6 +179,8 @@ script = ExtResource("5_level")
 id = &"size"
 project = &"size"
 title = "Size Match"
+wish = "Big toys and small toys. Can you help your pet put each one in its place?"
+thanks = "Every toy has its own place now."
 picture = ExtResource("pic_size")
 plan = SubResource("level_4")
 
@@ -195,6 +207,8 @@ script = ExtResource("5_level")
 id = &"color"
 project = &"color"
 title = "Color Match"
+wish = "Your pet loves bright colours. Can you put each toy with its colour?"
+thanks = "Your pet loves these colours."
 picture = ExtResource("pic_color")
 plan = SubResource("level_5")
 
@@ -218,6 +232,8 @@ script = ExtResource("5_level")
 id = &"clutter"
 project = &"clutter"
 title = "Clutter Search"
+wish = "Your pet's toys are in a big heap. Can you pick them out?"
+thanks = "Your pet is so happy you looked."
 picture = ExtResource("pic_clutter")
 plan = SubResource("level_6")
 
@@ -244,6 +260,8 @@ script = ExtResource("5_level")
 id = &"odd_color_1"
 project = &"odd_color"
 title = "Odd Color"
+wish = "Your pet likes its blocks all the same. Can you take out the odd one?"
+thanks = "Your pet's blocks match now."
 picture = ExtResource("pic_odd_color_1")
 plan = SubResource("odd_colour_plan_1")
 
@@ -270,6 +288,8 @@ script = ExtResource("5_level")
 id = &"odd_color_2"
 project = &"odd_color"
 title = "Odd Color"
+wish = "The odd one is harder to see now. Can you find it for your pet?"
+thanks = "Your pet would never have found it."
 picture = ExtResource("pic_odd_color_2")
 plan = SubResource("odd_colour_plan_2")
 
@@ -294,8 +314,6 @@ id = &"odd_color_adaptive"
 project = &"odd_color"
 title = "Odd Color Adaptive"
 picture = ExtResource("pic_odd_color_adaptive")
-first_reward = 2
-repeat_reward = 2
 plan = SubResource("odd_colour_adaptive_plan")
 
 [resource]

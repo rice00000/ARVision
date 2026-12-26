@@ -3,7 +3,7 @@ extends Node3D
 ## One tracked hand's pointing ray and fingertip, turned into [Events]: every
 ## button, [signal Events.selected] on a pinch (the OpenXR action
 ## trigger_click), [signal Events.touched] when the moving fingertip enters a
-## [Target], [signal Events.sweeping] and [signal Events.swept] as it sweeps,
+## [Target], [signal Events.sweeping] as it sweeps,
 ## [signal Events.help_requested] when the hand is raised, and tracking
 ## changes. A resting hand touches nothing: a toy that appears under
 ## it, or hops into it, was not reached for. In blocks without the ray
@@ -43,9 +43,7 @@ const VERTICAL := 0.77
 ## was last slower, or moving mostly up or down (a hand raised for help sweeps
 ## nothing; one lifted on its way sweeps from where it levels out), or where it
 ## turned back [member sweep_return] metres from its farthest point. Every tick it goes on, [signal Events.sweeping] says how far
-## it has got, so a trial can answer the moment the hand goes the right way.
-## Once the hand has been slower again for [member sweep_stop_seconds] (a turn
-## is quicker), [signal Events.swept] says it is done. No pinch is involved: hand
+## it has got. No pinch is involved: hand
 ## tracking drops a pinch as the hand moves. A step too long for a hand in one
 ## tick is tracking finding the hand again, never a sweep, and a pause drops one
 ## in progress.
@@ -55,7 +53,6 @@ const VERTICAL := 0.77
 @export var sweep_speed := 0.2
 @export var sweep_distance := 0.12
 @export var sweep_return := 0.06
-@export var sweep_stop_seconds := 0.4
 @export var sweep_jump := 0.08
 ## Seconds the speed is smoothed over.
 @export var sweep_smoothing := 0.05
@@ -72,7 +69,6 @@ var _finger: Area3D
 var _marker: MeshInstance3D
 var _beam := MeshInstance3D.new()
 var _dot := MeshInstance3D.new()
-var _landing_ring := MeshInstance3D.new()
 var _ray_material := StandardMaterial3D.new()
 var _hit_at := Vector3.ZERO
 var _side_menu_pinch := false
@@ -93,9 +89,6 @@ var _from := Vector3.ZERO
 var _from_at := 0.0
 var _far := Vector3.ZERO
 var _far_at := 0.0
-## The hand has swept and not stopped since; how long it has been slow.
-var _swept := false
-var _slow_for := 0.0
 
 
 func _ready() -> void:
@@ -137,24 +130,18 @@ func _draw_ui_ray() -> void:
 	show = show and ui_available and tracked() and (App.xr != null or side == &"right")
 	_beam.visible = show
 	_dot.visible = show and on_ui
-	_landing_ring.visible = false
 	if not show: return
 	var from := global_position
 	var direction := -global_basis.z
 	var distance := minf(length, 1.0)
-	var landing := App.reality.home_landing(from, direction, length) if aimed == null and App.reality else Vector3.INF
 	if on_ui:
 		distance = from.distance_to(_hit_at)
-	elif landing.is_finite():
-		distance = from.distance_to(landing)
-		_landing_ring.global_transform = Transform3D(Basis.IDENTITY, landing + Vector3.UP * 0.044)
-		_landing_ring.visible = true
 	var end := from + direction * distance
 	if App.xr == null:
 		from = App.head().global_transform * Vector3(0.22, -0.3, -0.2)
 		distance = from.distance_to(end)
 		direction = (end - from).normalized()
-	_ray_material.albedo_color = Color(1.0, 0.9, 0.45) if on_ui or landing.is_finite() else Color(0.75, 0.85, 1.0)
+	_ray_material.albedo_color = Color(1.0, 0.9, 0.45) if on_ui else Color(0.75, 0.85, 1.0)
 	var across := direction.cross(Vector3.UP if absf(direction.y) < 0.99 else Vector3.RIGHT).normalized()
 	_beam.global_transform = Transform3D(Basis(across, direction * distance, across.cross(direction)), from + direction * distance * 0.5)
 	_dot.global_position = end
@@ -199,12 +186,7 @@ func _track_sweep(delta: float) -> void:
 	_velocity = _velocity.lerp(step / delta, minf(1.0, delta / sweep_smoothing))
 	if _velocity.length() < sweep_speed:
 		_set_off(here, _clock)
-		_slow_for += delta
-		if _swept and _slow_for >= sweep_stop_seconds:
-			_swept = false
-			Events.swept.emit(side)
 		return
-	_slow_for = 0.0
 	if absf(_velocity.y) > _velocity.length() * VERTICAL:
 		_set_off(here, _clock)
 		return
@@ -215,7 +197,6 @@ func _track_sweep(delta: float) -> void:
 		_set_off(_far, _far_at)
 	var way := here - _from
 	if Vector2(way.x, way.z).length() >= sweep_distance:
-		_swept = true
 		Events.sweeping.emit(side, _from, here, _clock - _from_at)
 
 
@@ -248,10 +229,21 @@ func cast() -> Target:
 		query.collision_mask = world_layer
 		hit = space.intersect_ray(query)
 		# Check reach even in ray-off rounds. Hand grabs have priority over the side menu.
-		if not hit and _nearest_target(grip().origin) == null:
+		if not hit and _nearest_target(grip().origin) == null and not _playing_at_hand():
 			hit = side_hit
+	if modal == 0 and hit and hit.collider.collision_layer == UI_LAYER and _playing_at_hand():
+		hit = {}
 	if hit: _hit_at = hit.position
 	return hit.collider as Target if hit else null
+
+
+## The pinch is at something of the game: it is meant for that, not for a button or the cauldron behind it.
+func _playing_at_hand() -> bool:
+	var trial := App.session.trial if App.session else null
+	if trial == null or not trial.is_running():
+		return false
+	var at := grip().origin
+	return trial.at_hand(at) or _nearest_target(at) != null
 
 
 ## Where the fingertip is.
@@ -284,6 +276,11 @@ func hand_closed() -> bool:
 	return _controller.is_button_pressed(&"trigger_click") or _controller.is_button_pressed(&"grip_click")
 
 
+## The hand is seen and free: it holds no side menu and no pet.
+func can_take() -> bool:
+	return ui_available and not _side_menu_pinch and palm().is_finite()
+
+
 func tracked() -> bool:
 	return App.rig.tracked_hand(side).has_joints() if _uses_tracked_joints() else _controller.get_has_tracking_data()
 
@@ -310,11 +307,6 @@ func _on_button(action: String, pressed: bool) -> void:
 			_side_menu_target = target
 			Events.side_menu_pinch.emit(side, target, true)
 			return
-	if active and action == "trigger_click" and target == null and App.reality:
-		var landing := App.reality.home_landing(global_position, -global_basis.z, length)
-		if landing.is_finite():
-			App.reality.move_home_view(landing)
-			return
 	var on_ui := target is UITarget
 	# A menu opener must pause play before the raw pinch reaches gameplay.
 	if not on_ui:
@@ -338,7 +330,7 @@ func _pinch_target() -> Target:
 		return target
 	var at := grip().origin
 	var near := _nearest_target(at, SIDE_MENU_LAYER, TIP_RADIUS)
-	if near != null and near.near_pinch and (App.menu_active() or _nearest_target(at) == null):
+	if near != null and near.near_pinch and (App.menu_active() or (_nearest_target(at) == null and not _playing_at_hand())):
 		return near
 	return null
 
@@ -417,12 +409,3 @@ func _build() -> void:
 	_dot.material_override = _ray_material
 	_dot.visible = false
 	add_child(_dot)
-	var ring := TorusMesh.new()
-	ring.inner_radius = 0.135
-	ring.outer_radius = 0.175
-	ring.rings = 16
-	ring.ring_segments = 6
-	_landing_ring.mesh = ring
-	_landing_ring.material_override = _ray_material
-	_landing_ring.visible = false
-	add_child(_landing_ring)

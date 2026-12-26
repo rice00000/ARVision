@@ -1,6 +1,6 @@
 # Vision profile
 
-Each child's save holds how the game should look and feel for them (`core/vision.gd`, autoload `Vision`, key `vision` in `save.json`). Staff edit it on the [staff page](staff-page.md) (More → How it looks); every change shows at once, is saved, and is logged.
+Each child's save holds how the game should look and feel for them (`core/vision.gd`, autoload `Vision`, key `vision` in `save.json`). Staff edit it on the [staff page](staff-page.md) (Setup → Look); every change shows at once, is saved, and is logged.
 
 | Setting | Effect | Range |
 |---|---|---|

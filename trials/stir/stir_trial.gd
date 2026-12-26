@@ -100,6 +100,11 @@ func focus_point() -> Vector3:
 	return _board.global_position
 
 
+func at_hand(pinch: Vector3) -> bool:
+	var at := _heap.to_local(pinch)
+	return absf(at.z) <= PINCH_DEPTH and absf(at.x) < BOARD.x * 0.5 and absf(at.y) < BOARD.y * 0.5
+
+
 func _on_sweeping(hand: StringName, from: Vector3, to: Vector3, duration: float) -> void:
 	var across := _board.global_basis.x.dot((to - from).normalized())
 	if seconds() - duration < ARM_SECONDS or absf(across) < SIDEWAYS:

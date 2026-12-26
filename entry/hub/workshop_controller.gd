@@ -1,5 +1,5 @@
 class_name WorkshopController
-extends Node
+extends Node3D
 ## The workshop after the opening (Scene 7; Megan's visual pass, Nov 18, `claude/VISUAL_PASS_LOG.md`):
 ## hub → game → hub → … → the gear lifted out → closing.
 ##
@@ -12,13 +12,15 @@ extends Node
 ## * **At most three games** ([method _offer_games]): the one to play next straight ahead, the last two played beside
 ##   it. Games that aren't open yet are not shown; a new one rises with Onion's line after the game before it.
 ##   One pinch plays the child's next level at once. Staff can start any game and level from their page.
-## * **The house below,** from after the first game: the Virtual Workshop, with the stones badge.
+## * **The pet** ([Companion], docs/pet.md) lives on the table between games. The first visit starts by choosing it;
+##   the game straight ahead is what it asks for; a finished game brings its thanks and a present to choose. With no
+##   pet (staff turned it off, or the module is unplugged) the same games come in the same order.
+## * **The very first game starts by itself** once Onion has said what it is for: with one game there is nothing to
+##   choose, and children hearing the wish would look for it on the table, not in a bubble.
 ## * **Help:** a hand raised, or a pinch on Onion, shows what the hands can do here ([method _tour]). A child who
-##   waits a while is shown a pinch without asking.
+##   waits a while, or stays on one bubble, is shown a pinch without asking.
 ## * **Check-in:** when due, its own optional button above the games. It returns directly to this menu.
-## * **Stones** (design chat, Nov 18): after every game its stones rise from the brew into the house's badge (effort,
-##   not accuracy: 3 first time, 2 on a repeat, 1 for leaving early); the first time Onion says what they're for.
-##   What's been played and one-time lines are saved per child (HubMemory).
+## What's been played and one-time lines are saved per child (HubMemory).
 ## * **The gear** turns in its socket. Lifting it out ends the visit: Onion asks "All done for today?"; set back
 ##   in, nothing happens; let go anywhere else, the closing starts (the gear flies home into the cauldron).
 ## * **During a game** the cauldron sits in a clear place on the table. Pinch and release it to pause, or drag it:
@@ -30,28 +32,37 @@ signal _picked_signal
 signal _game_resumed
 
 const CUE_AFTER := 5.0          # seconds without a tap / choice before the teaching hand shows it (first visit)
-const CUE_LATER := 15.0         # ...and once the child has played before
+const CUE_LATER := 15.0         # ...and once the child knows the bubbles
+const COME_BY_THEMSELVES := 3   # so many games start without a menu: a new child hears of toys and a shelf, and sees only bubbles
+const KNOWS_BUBBLES := 6        # after so many games
 ## Games shown at once: the next one and the last ones played.
 const SHOWN := 3
 const WELCOME := "Welcome to the workshop."
-## Story chat, Nov 18 (locked): the stones, the first time they land in the house's badge.
-const STONES_YOURS := "Oh, look! Some magic stones!"
-const STONES_SPEND := "They're yours to spend in the Virtual Workshop."
 ## The workshop introduces itself after "Welcome to the workshop." (first visit), then the menu "clicks ready".
 const PARTICULAR := "It's a bit particular, this place. Things wake up when they're ready."
 const READY := "Well, this one's ready for us!"
-## The dots' first unlock (replaces "There are more waiting.").
-const DOTS_WOKE := "Oh! Looks like we've woken another one!"
+## A game's first unlock (story chat, Nov 18), once per child.
+const AWAKE: Dictionary[StringName, String] = {
+	&"shelf": "Oh! The shelf is ready, too.",
+	&"dots": "Oh! Looks like we've woken another one!",
+	&"stir": "Some shapes are hiding in here. I wonder if a little wind would help.",
+	&"butterflies": "The butterflies have returned. I wonder where they've been.",
+	&"odd_color": "Someone has mixed up the colours.",
+	&"turn_to_fit": "This one's a little different. We'll need something from your world.",
+}
+## The dots' second line, when there is no pet to ask for them.
 const DOTS_AWAKE := "The Dots are awake. Shall we see what they're up to?"
+## The pet (docs/pet.md).
+const HELLO_AGAIN := "Hello again!"
+const MEET := "Someone would like to live here. But I've never looked after a pet. Can you help me?"
+const WHO := "Who will you look after?"
+const YOURS := "This is your pet now. Hold out your hand, and it will hop on."
+## After a child's first game: what the pet's happy sound means.
+const MEANS_THANKS := "That means thank you!"
+## Before the first present of a visit.
+const CHOOSE := "Now choose a present for your pet."
+const SLEEPY := "Your pet is sleepy now. It will be right here next time."
 const BREATH := 0.7             # seconds between Onion's lines (story chat: ~0.6-1 s)
-## The other games' first unlocks (story chat revision, Nov 18), once per child.
-const BUTTERFLIES_BACK := "The butterflies have returned. I wonder where they've been."
-const CUP_DIFFERENT := "This one's a little different. We'll need something from your world."
-const SHELF_AWAKE := "Oh! The shelf is ready, too."
-const SHAPES_HIDING := "Some shapes are hiding in here. I wonder if a little wind would help."
-const ODD_COLOR_AWAKE := "Someone has mixed up the colours. Can you spot the odd one?"
-## The first time the child picks the house (not waited for: the child goes in at once).
-const COME_ALONG := "Come along. There's something I'd like to show you."
 const LEFT_EARLY := "We can come back to these."
 const ALL_DONE := "All done for today?"
 const GLOW_NEAR_FROM := 0.35            # a hand this close to the cauldron starts its glow...
@@ -72,8 +83,8 @@ const TOUR_DIM := 0.25          # what help isn't showing fades a little (story 
 const TOUR_OPENING := "Need a little reminder? I'll show you."
 const TOUR_LINES: Dictionary[StringName, String] = {
 	&"cauldron": "Tap the cauldron to find your games.",
-	&"game": "Pinch a bubble to choose.",
-	&"house": "This little house leads to your Virtual Workshop.",
+	&"game": "Point at the one you want, then pinch.",
+	&"pet": "Hold out your hand, and your pet will hop on.",
 	&"gear": "When you're ready to finish, lift the gear.",
 }
 const LABEL_QUIET := 1.2        # seconds of Onion's quiet before a label may play
@@ -102,14 +113,14 @@ var carry: Carry
 var lanterns: Array[Lantern] = []   # the workshop's warm lanterns (decor only, never pressed)
 var ambience: HubAmbience           # the quiet fireplace crackle under the hub
 var current: Summonable
-var state := &"idle"            # &"hub", &"game", &"check_in", &"home", &"closing", &"closed"
+var state := &"idle"            # &"hub", &"pet" (choosing it or a present), &"game", &"check_in", &"closing", &"closed"
 var check_in_board: WorkshopCheckIn
 var _offered_check_in: Place
 var played: Array[StringName] = []
 ## Saved per child: games played, one-time lines (design chat, Nov 18).
 var memory: HubMemory
-## The stones badge on the house.
-var badge: StonesBadge
+## The child's pet, or null when the module is unplugged.
+var companion: Companion
 ## The menu has been opened by the child at least once.
 var ever_opened := false
 var _picked: StringName = &""
@@ -121,8 +132,7 @@ var _games_said := 0
 var _hub_since := 0.0           # when the hub last began waiting (seconds)
 var _quiet_since := 0.0         # when Onion last finished a line (a story line: sound labels don't count)
 var _labels: Dictionary = {}    # the sound labels said so far (text → true), so they never hold up the next one
-var _label_turn := 0            # bumped by each new label: a cut label doesn't go on to say its count
-var _label_now := ""            # the label being said (with its count), "" once it has finished
+var _label_now := ""            # the label being said, "" once it has finished
 var _clock := 0.0               # game time, seconds (unpaused)
 var _clock_real := 0.0          # time that runs while paused too (the pause bubble's own clock)
 var _paused_at := 0.0            # when the pause's bubbles came (_clock_real)
@@ -132,12 +142,18 @@ var _touring := false
 var _tour_id := 0
 var _cauldron_hover := false
 var _pause_lit: Impression       # the pause bubble lit now (▶ or ✕), or null
-var _asked_for: Summonable        # the game staff chose on their page: the hub starts it as soon as it can
+var _asked_for: Summonable        # the first game, or the one staff chose on their page: the hub starts it as soon as it can
+var _goodbye_asked := false       # staff said goodbye on their page
+var _presents: Array[StringName] = []   # the presents to choose from now
+var _given := false                      # the child gave a present this visit
+var _offered: Array[Impression] = []    # the games last offered
+var _woke: Impression                   # the game offered now for the first time, or null
 var _pinch_frame := -1              # the frame a lit bubble last took a pinch (the ray's select of it is the same pinch)
 var _pieces: Dictionary[StringName, Impression] = {}   # every game's bubble, shown or not
 
 
 func _ready() -> void:
+	add_to_group(&"activity_scenery")   # out of sight as a whole (Main.show_activity)
 	process_mode = Node.PROCESS_MODE_ALWAYS   # sees the pause come and go
 	App.hub = self
 	Events.headset_worn.connect(func() -> void:
@@ -148,9 +164,9 @@ func _ready() -> void:
 # --- Staff, from their page --------------------------------------------------------------------------
 
 ## Starts the game [param id] at [param level_id] (empty: the one that comes next for this child), locked or not.
-## A game being played stops first. False when the hub cannot: a goodbye, a check-in, the Virtual Workshop.
+## A game being played stops first. False when the hub cannot: a goodbye, a check-in.
 func play(id: StringName, level_id: StringName) -> bool:
-	if state not in [&"hub", &"game"]:
+	if state not in [&"hub", &"pet", &"game"]:
 		return false
 	_asked_for = _activity(id)
 	_asked_for.level = _asked_for.task().level_by_id(level_id)
@@ -158,10 +174,17 @@ func play(id: StringName, level_id: StringName) -> bool:
 	return true
 
 
+## Time is up: the game being played stops and the goodbye plays.
+func say_goodbye() -> void:
+	if state in [&"hub", &"pet", &"game"]:
+		_goodbye_asked = true
+		stop_game()
+
+
 ## Runs the workshop until the closing has played. [param first]: a DEV jump's game to start with
 ## (&"shelf" / &"dots"; &"motion" = &"dots"), or &"". [param welcome]: the opening's own flow (first visit).
-## [param closing]: the visit's closing (MotionVisit.closing). [param home]: goes to Wei's room and back.
-func run(on: Workshop, list: Array, first := &"", welcome := false, closing := Callable(), home := Callable()) -> void:
+## [param closing]: the visit's closing (MotionVisit.closing).
+func run(on: Workshop, list: Array, first := &"", welcome := false, closing := Callable()) -> void:
 	workshop = on
 	for a in list:
 		activities.append(a as Summonable)
@@ -194,18 +217,28 @@ func run(on: Workshop, list: Array, first := &"", welcome := false, closing := C
 	var activity := _activity(first)
 	for game in activities:
 		_pieces[game.id()] = _make_piece(game)
-	_offer_games()
+		_pieces[game.id()].hide()
+		ring.add_child(_pieces[game.id()])
+	companion = App.module(&"Companion") as Companion
+	if companion != null:
+		companion.settle_at(_nook())
+		companion.come()
+		companion.turned.connect(_on_pet_turned)
+	Events.report(&"hub_opened", {pet_on = companion != null and companion.on, pet = companion.pet if companion != null else &""})
+	if _has_pet() and companion.owed:
+		_presents = companion.offered()
+	_offer()
 	if workshop != null:
 		workshop.attend(_rim())
-	if not played.is_empty():
-		_show_house(_stones())   # a later visit: the house is there from the start
 	if activity != null:
 		ever_opened = true   # a jump: the child is past the first tap; the game starts at once
 		await _run(activity)
-	elif welcome:
+	elif welcome or not memory.been_here():
 		_welcome()   # not awaited: talk never blocks play (story chat, Nov 18)
+	else:
+		_hello_again()
 	while true:
-		await _visit(home)
+		await _visit()
 		state = &"closing"
 		await _closing_starts()
 		if closing.is_valid():
@@ -217,7 +250,7 @@ func run(on: Workshop, list: Array, first := &"", welcome := false, closing := C
 
 
 ## The hub's own loop, until the visit ends (the gear lifted out and let go).
-func _visit(home: Callable) -> void:
+func _visit() -> void:
 	while true:
 		_picked = &""
 		var choice := await _hub()
@@ -226,18 +259,8 @@ func _visit(home: Callable) -> void:
 			continue
 		if choice == &"gear_finish":
 			break
-		if choice == &"gear_home":
-			if home.is_valid():
-				if memory == null or memory.first_time(&"house_come"):
-					Onion.line(COME_ALONG, self)   # not awaited: the child goes in at once (story chat)
-				state = &"home"
-				carry.stop()
-				_show_lanterns(false)
-				ambience.fade_out()
-				await ring.sink(_mouth(), 0.9)   # the bubbles sink: nothing over the Virtual Workshop
-				await home.call()
-				_show_lanterns(true)
-				await ring.rise(_mouth())
+		if ItemDef.find(choice) != null:
+			await _take(ItemDef.find(choice))
 			continue
 		await _run(_activity(choice))
 
@@ -283,6 +306,7 @@ func _restart() -> bool:
 		await workshop.gear_out(Vector3(socket.x, seat.y - GEAR_SEAT, socket.z) + toward * 0.14)   # clear of the socket, toward the child
 	var gear := workshop.gear_node() if workshop != null else null
 	if gear != null:
+		carry.back_when_lost = false   # only the child puts it back
 		carry.begin(gear, seat)
 		var waited := 0.0
 		var shown := false
@@ -297,6 +321,7 @@ func _restart() -> bool:
 			if carry.held:
 				_demo.stop()
 		_demo.stop()
+		carry.back_when_lost = true
 	# Quick wake-up: the gears turn, the lanterns glow again, the fire comes back; then the menu.
 	if workshop != null:
 		workshop.start_gears()
@@ -306,6 +331,8 @@ func _restart() -> bool:
 		lantern.appear(1.0)
 	ambience.hub()
 	await get_tree().create_timer(0.8, false).timeout
+	if _has_pet():
+		companion.come()
 	state = &"hub"
 	_hub_since = _clock
 	await ring.rise(_mouth())
@@ -335,7 +362,9 @@ func _hub() -> StringName:
 		workshop.float_to(_onion_spot(), 1.0)
 	var waited := 0.0
 	var cued := &""
-	while _picked == &"" and (_asked_for == null or _opening):
+	var lit: Impression = null
+	# A choice made while the world is paused waits as well: no game starts with nobody wearing the headset.
+	while get_tree().paused or (_picked == &"" and ((_asked_for == null and not _goodbye_asked) or _opening)):
 		await get_tree().process_frame
 		if get_tree().paused or _opening:
 			continue
@@ -351,15 +380,21 @@ func _hub() -> StringName:
 			_demo.stop()
 			cued = &""
 			waited = 0.0
-		if ring.lit != null or _touring:
+		if ring.lit != lit or _touring:
+			lit = ring.lit
 			waited = 0.0   # a hand is choosing, or help is showing it already
-		if cued == &"" and waited > (CUE_AFTER if played.is_empty() else CUE_LATER):
+		if cued == &"" and waited > (CUE_AFTER if played.size() < KNOWS_BUBBLES else CUE_LATER) and _clock - _quiet_since > LABEL_QUIET:
 			cued = &"pinch"
-			_demo.aim_pinch(ring.leader().target)
+			_demo.aim_pinch((ring.leader() if lit == null else lit).target)
+			if lit != null:   # it found one, and waits for something to happen
+				Onion.line(TOUR_LINES[&"game"], self)
 	_stop_tour()
 	_demo.stop()
 	_subtitles_at(NAN)
-	if _asked_for != null:
+	if _goodbye_asked:
+		_picked = &"gear_finish"
+		_goodbye_asked = false
+	elif _asked_for != null:
 		_picked = _asked_for.id()
 		_asked_for = null
 	print("HUB choice: ", _picked)
@@ -398,6 +433,18 @@ func _make_piece(activity: Summonable) -> Impression:
 	return piece
 
 
+## Puts in the menu what the child chooses next: a pet the first time, a present after a game, else a game.
+func _offer() -> void:
+	var items: Array[StringName] = Companion.PETS if _to_choose_pet() else _presents
+	if items.is_empty():
+		_offer_games()
+		return
+	var pieces: Array[Impression] = []
+	for id in items:
+		pieces.append(Impression.make_item(ItemDef.find(id)))
+	ring.show_games(pieces, (pieces.size() - 1) / 2)
+
+
 ## Puts the games to choose from in the menu: straight ahead the one to play next (the first open game not played
 ## yet, else the one left alone longest), beside it the last ones played.
 func _offer_games() -> void:
@@ -410,15 +457,72 @@ func _offer_games() -> void:
 	shown.insert(ahead, next)
 	var pieces: Array[Impression] = []
 	pieces.assign(shown.map(func(id: StringName) -> Impression: return _pieces[id]))
+	_woke = pieces[ahead] if not _offered.is_empty() and pieces[ahead] not in _offered and next not in played else null
+	_offered = pieces
 	ring.show_games(pieces, ahead)
+
+
+## The child chose [param item]: their pet, or a present for it. Then the games rise.
+func _take(item: ItemDef) -> void:
+	state = &"pet"
+	_demo.stop()
+	var from := ring.impressions.filter(func(piece: Impression) -> bool: return piece.item == item)[0].bubble.global_position as Vector3
+	_presents = []
+	await ring.sink(_mouth(), 0.6)
+	if item.kind == ItemDef.Kind.PET:
+		await companion.adopt(item.id, from)
+		await Onion.line(YOURS, self)
+	else:
+		await companion.give(item.id, from)
+		_given = true
+	if not companion.on:   # staff turned it off meanwhile
+		companion.leave()
+	_offer()
+	await _back_to_games()
+
+
+func _has_pet() -> bool:
+	return companion != null and companion.is_here()
+
+
+func _to_choose_pet() -> bool:
+	return companion != null and companion.to_choose()
+
+
+## Staff turned the pet on or off while the child is here.
+func _on_pet_turned() -> void:
+	_presents = []
+	if current != null or state not in [&"hub", &"game"]:
+		return   # the hub looks again when it comes back
+	companion.leave()
+	companion.come()
+	_picked = &""
+	_offer()
+
+
+## The menu rises with what to choose next, and Onion says what is new or what the pet would like.
+func _back_to_games() -> void:
+	var with_pet := companion != null and companion.on
+	if _to_choose_pet() or played.size() >= COME_BY_THEMSELVES:
+		await ring.rise(_mouth())
+	_subtitles_at(SUBTITLE_OVER)
+	_picked = &""
+	state = &"hub"
+	if companion != null and companion.on != with_pet:   # staff turned it while the menu rose
+		_on_pet_turned()
+	if _to_choose_pet():   # staff started a game before the child had one
+		_speak_of_choice()
+	else:
+		_speak_of_next()   # not awaited: presses on the bubbles work while Onion talks
 
 
 func _run(activity: Summonable) -> void:
 	if activity == null:
 		return
 	state = &"game"
-	if badge != null:
-		badge.land_all()
+	_presents = []   # not chosen before staff started this game: this game brings its own
+	if companion != null:
+		companion.leave()
 	Lantern.quiet = true    # steady glow, no embers: nothing moves on its own beside a task
 	ambience.game()
 	current = activity
@@ -429,6 +533,14 @@ func _run(activity: Summonable) -> void:
 		await ring.sink(_mouth(), 0.9)   # Megan, Nov 18: the pieces sink into the cauldron with the fog during a game
 	if workshop != null:
 		workshop.attend(null)
+	while get_tree().paused and not _exited:   # the headset came off, or staff paused
+		await get_tree().process_frame
+	if _exited:   # staff stopped it while the menu was closing
+		if _asked_for != activity:
+			activity.level = null
+		current = null
+		await _after_game(false, activity)
+		return
 	print("HUB game: ", activity.id())
 	# Wei's bench board can reach the socket at the front right too (Megan's laptop test, Nov 18): it always fades
 	# under the board during the shelf, as before (the layout's zones miss the board's real edge on some tables).
@@ -437,6 +549,8 @@ func _run(activity: Summonable) -> void:
 		workshop.hide_socket(true)
 	var reach := workshop.layout.reach_used() if workshop != null and workshop.layout != null else EntryLayout.REACH_USUAL
 	cauldron_menu.begin_game(activity, reach)
+	if memory != null:
+		memory.first_time(&"game")
 	activity.summon(_workspace())
 	cauldron_menu.place_clear()
 	var outcome: StringName = await activity.finished
@@ -451,29 +565,54 @@ func _run(activity: Summonable) -> void:
 		memory.mark_played(activity.id())
 	elif not played.has(activity.id()):
 		played.append(activity.id())
-	var stones_before := _stones()
-	var grew := activity.id() == &"shelf" and activity.played_level != null \
-			and not App.main.progress.is_done(activity.task(), activity.played_level)
-	var stones := _award(activity, outcome)
-	grew = grew and not _exited and stones > 0
+	var finished := not _exited and outcome != &"interrupted"
+	if finished:
+		App.main.progress.complete(activity.task(), activity.played_level)
+	if activity.id() == &"shelf":
+		_pieces[&"shelf"].set_rows(_shelf_rows())
 	activity.fold()
 	cauldron_menu.end_game()
 	current = null
 	ever_opened = true
-	var before := ring.impressions
-	_offer_games()
-	if ring.door == null:
-		_show_house(stones_before)   # from after the first game
-	else:
-		badge.set_count(stones_before)
-	await ring.rise(_mouth())   # and the menu rises again by itself, back at the hub
-	var woke := ring.leader()
-	if woke in before or woke.kind in played:
-		woke = null
-	else:
-		_play(&"unlock", woke.global_position)
+	await _after_game(finished, activity)
+
+
+## What the child finds after [param activity]: a present to choose if it was [param finished], or the games.
+func _after_game(finished: bool, activity: Summonable) -> void:
+	if _has_pet():
+		companion.come()
+		if finished:
+			companion.earn()
+			_presents = companion.offered()
+	_offer()
+	if finished and not _presents.is_empty():
+		await _thank(activity.played_level)
+	elif finished:
+		await _back_to_games()
+	elif _asked_for == null and not _goodbye_asked:   # not for staff's next game or goodbye
+		await ring.rise(_mouth())   # left early: the menu is back, and nobody makes anything of it
+		_subtitles_at(SUBTITLE_OVER)
+
+
+## The pet is happy about [param level], Onion says why, and there is a present to choose.
+func _thank(level: TaskLevel) -> void:
 	_subtitles_at(SUBTITLE_OVER)
-	_after_game(woke, stones, grew)   # not awaited: presses on the bubbles work while Onion talks and stones fly
+	_say_thanks(level)   # not awaited: the child may choose at once
+	await ring.rise(_mouth())
+
+
+func _say_thanks(level: TaskLevel) -> void:
+	await companion.glad()
+	if companion.presents.is_empty():
+		await Onion.line(MEANS_THANKS, self)
+	if _choosing_present():
+		await Onion.line(level.thanks, self)
+	if _choosing_present() and not _given:
+		await Onion.line(CHOOSE, self)
+
+
+func _choosing_present() -> bool:
+	return state != &"pet" and not _presents.is_empty()
 
 
 ## Offer one due check-in at a time, once the child has played a game at its place.
@@ -506,6 +645,8 @@ func _run_check_in(place: Place) -> void:
 	if check_ins == null or place == null or not check_ins.due(place):
 		return
 	state = &"check_in"
+	if companion != null:
+		companion.leave()
 	SceneMarker.show_text("Check-in")
 	carry.stop()
 	Lantern.quiet = true
@@ -526,6 +667,8 @@ func _run_check_in(place: Place) -> void:
 		Events.say(place.check_in.farewell)
 	else:
 		check_in_board.returning()
+	if _has_pet():
+		companion.come()
 	await ring.rise(_mouth(), 0.8)
 	check_in_board.clear_status()
 
@@ -541,7 +684,7 @@ func _on_check_in_round(_trial: StringName, condition: Dictionary) -> void:
 		check_in_board.place_status(session.trial.focus_point())
 	check_in_board.show_round(index, condition.skill)
 	if index == 0 and condition.skill == &"global_motion":
-		Events.say("Magic dots! Sweep your hand the way they flow.")
+		Events.say("Magic dots! Put your hand on the ball, then throw it the way they go.")
 
 
 ## Ends the game being played, if there is one: its ✕, or staff. Its round is dropped (interrupted).
@@ -554,7 +697,8 @@ func stop_game() -> void:
 	_exited = true
 	print("HUB exit: ", current.id())
 	Events.report(&"task_exited", {activity = current.id()})
-	current.leave()
+	if cauldron_menu.in_game:   # else it never comes up
+		current.leave()
 
 
 func _closing_starts() -> void:
@@ -566,6 +710,9 @@ func _closing_starts() -> void:
 	ambience.fade_out(3.0)
 	if ring.visible:
 		await ring.sink(_mouth())   # Scene 10: the bubbles sink quietly into the cauldron first
+	if _has_pet():
+		companion.sleep()
+		await Onion.line(SLEEPY, self)
 
 
 # --- Building ----------------------------------------------------------------------------------------
@@ -577,15 +724,11 @@ func _build_ring() -> void:
 	ring.visible = false   # closed: the child's tap on the cauldron opens it
 	ring.opened = false
 	ring.chosen.connect(func(impression: Impression) -> void:
-		_pick(&"gear_home" if impression == ring.door else impression.kind))
+		_pick(impression.kind))
 	ring.hovered.connect(func(impression: Impression) -> void:
 		# A soft glass tink, a note higher up the scale for each bubble along the arc, then its name.
 		var step := ring.impressions.find(impression)
 		_play(&"hover_tink", impression.global_position, Sounds.step(step if step >= 0 else -2))
-		if impression == ring.door:
-			# Its name, then the count (design chat, Nov 18: "Seven stones"). The teaser line is cut.
-			_label(impression.label(), false, StonesBadge.spoken(badge.count if badge != null else _stones()))
-			return
 		_label(impression.label()))
 	Events.help_requested.connect(_tour)
 	Events.selected.connect(func(_hand: StringName, target: Target, _o: Vector3, _d: Vector3) -> void: _on_press(target, true))
@@ -595,11 +738,9 @@ func _build_ring() -> void:
 			cauldron_menu.place_clear())
 	Events.touched.connect(func(_hand: StringName, target: Target) -> void: _on_press(target, false))
 	Events.button.connect(_on_lit_pinch)
-	Events.reported.connect(func(what: StringName, data: Dictionary) -> void:
+	Events.reported.connect(func(what: StringName, _data: Dictionary) -> void:
 		if what == &"check_in_asked":
-			_refresh_check_in_offer()
-		elif what == &"player_menu" and data.get("button") == &"menu_cheat":
-			_cheat())
+			_refresh_check_in_offer())
 
 
 ## A bubble already lit by proximity also takes a pinch when the ray misses it.
@@ -681,6 +822,7 @@ func _build_carry() -> void:
 	carry.name = "HubCarry"
 	add_child(carry)
 	carry.seat_depth = GEAR_SEAT
+	carry.back_when_lost = true
 	carry.dock_feedback = false
 	var gear := workshop.gear_node() if workshop != null else null
 	var socket: Node3D = workshop.get("_mechanism") if workshop != null else null
@@ -705,7 +847,9 @@ func _build_carry() -> void:
 		_play(&"power_up", _gear_at())
 		if workshop != null:
 			workshop.start_gears()
-		_spin_gear(true))
+		_spin_gear(true)
+		if state == &"hub":
+			_begin_carry())   # and it can be lifted again
 	carry.released.connect(func(docked: bool) -> void:
 		if not docked:
 			print("HUB gear out: the visit ends")
@@ -716,6 +860,8 @@ func _begin_carry() -> void:
 	var gear := workshop.gear_node() if workshop != null else null
 	if gear == null or not gear.visible:
 		return
+	if carry.has_docked():   # set back in earlier
+		carry.reset()
 	carry.begin(gear, gear.global_position + Vector3.UP * GEAR_SEAT)
 
 
@@ -736,14 +882,6 @@ func _hang_lanterns() -> void:
 	lanterns = Lantern.hang_style(self, _mouth(), App.reality.placement_frame().origin, middle)
 	for lantern in lanterns:
 		lantern.appear(2.0)
-
-
-func _show_lanterns(on: bool) -> void:
-	for lantern in lanterns:
-		lantern.visible = on
-	var rafters := get_node_or_null(^"Rafters") as Node3D
-	if rafters != null:
-		rafters.visible = on
 
 
 func _pick(id: StringName) -> void:
@@ -812,14 +950,14 @@ func _cauldron_step(delta: float) -> void:
 ## ([constant LABEL_QUIET] s) and not in the hub's first [constant LABEL_SETTLE] s, so a label never stacks
 ## on a line (Megan, Nov 18, issue 5). A newer label cuts an older one at once, and labels never make each other
 ## wait (Megan, Nov 18 5:14). True if it was said.
-func _label(text: String, anywhere := false, then := "") -> bool:
+func _label(text: String, anywhere := false) -> bool:
 	if text == "" or (state != &"hub" and not anywhere):
 		return false
 	var now := _clock
 	if now - _hub_since < LABEL_SETTLE or now - _quiet_since < LABEL_QUIET:
 		return false
 	if text == _label_now:
-		return false   # the same bubble again: its name is still going (with its count)
+		return false   # the same bubble again: its name is still going
 	var voice := App.module(&"Voice")
 	if voice != null and voice.has_method(&"speaking") and voice.speaking() != "":
 		# Megan, Nov 18 5:14: the name must match where the hand is now. A label still playing is cut and the new
@@ -829,25 +967,15 @@ func _label(text: String, anywhere := false, then := "") -> bool:
 		voice.skip()
 	print("HUB label: ", text)
 	_labels[text] = true
-	if then != "":
-		_labels[then] = true
-	_label_turn += 1
-	var turn := _label_turn
 	_label_now = text
 	(func() -> void:
 		await Onion.line(text, self)
-		if not is_instance_valid(self):
-			return   # the hub went (a scene change) mid-name
-		if then != "" and turn == _label_turn:   # not cut by the next bubble's name: then its count
-			await get_tree().create_timer(0.3, false).timeout   # a short breath, then the count
-			if turn == _label_turn:
-				await Onion.line(then, self)
-		if is_instance_valid(self) and turn == _label_turn:
+		if is_instance_valid(self) and _label_now == text:
 			_label_now = "").call()
 	return true
 
 
-# --- The house and the stones (design chat, Nov 18, `claude/DESIGN_STONES_AND_LEVELS.md`) -------------------
+# --- What comes next ----------------------------------------------------------------------------------
 
 ## Previously played games stay unlocked, including games opened from the staff page.
 func _unlocked(activity: Summonable) -> bool:
@@ -856,64 +984,19 @@ func _unlocked(activity: Summonable) -> bool:
 	return activity.is_available() and (id in played or before.all(func(game: StringName) -> bool: return game in played))
 
 
-## The house below the games, its stones badge showing [param stones].
-func _show_house(stones: int) -> void:
-	var house := Impression.make(&"house")
-	ring.set_door(house)
-	badge = StonesBadge.attach(house, stones)
-
-
-## The menu's Cheat button (testing; Home adds the 50 stones): every game played and open, every level finished.
-func _cheat() -> void:
-	for activity in activities:
-		if memory != null:
-			memory.mark_played(activity.id())
-		elif not played.has(activity.id()):
-			played.append(activity.id())
-		if activity.task() != null:
-			App.main.progress.finish_all(activity.task())
-	_offer_games()
-	_pieces[&"shelf"].set_rows(_shelf_rows(), 0.4)
-	_refresh_check_in_offer()
-	if badge != null:
-		(func() -> void: badge.set_count(_stones())).call_deferred()   # Home adds the stones after its report
-
-
 ## The shelf piece's rows: 1 + shelf levels finished, at most 4.
 func _shelf_rows() -> int:
 	var shelf := _activity(&"shelf")
 	return mini(1 + (shelf.done_levels().size() if shelf != null else 0), 4)
 
 
-func _stones() -> int:
-	var inventory := App.module(&"Inventory")
-	return inventory.count(&"magic_stone") if inventory != null else 0
-
-
-## A game's stones (§3: effort, never accuracy): its level's first / repeat reward (Wei's TaskProgress, which
-## also marks it done) when it ran to its end, whatever the score; 1 when the child left it by the ✕ (the level
-## isn't marked done). Returns how many.
-func _award(activity: Summonable, outcome: StringName) -> int:
-	if _exited:
-		var inventory := App.module(&"Inventory")
-		if inventory == null:
-			return 0
-		inventory.add(&"magic_stone", 1)
-		Events.report(&"stones_for_trying", {activity = activity.id()})
-		return 1
-	if outcome == &"interrupted" or activity.task() == null or activity.played_level == null:
-		return 0
-	return App.main.progress.complete(activity.task(), activity.played_level)
-
-
-## The earning moment (§2, §4): [param stones] rise from the brew into the house's badge, one clink each; a
-## first-time shelf level grows the shelf a row; the first time ever, Onion says what they're for.
 ## The first visit's welcome (story chat, Nov 18): "Welcome to the workshop.", a fond look round, "It's a bit
 ## particular…", the cauldron clicks ready and the menu opens by itself, "Well, this one's ready for us!". Not awaited:
 ## a tap on the cauldron works throughout, and the rest stops once the menu is open.
 var _welcoming := false
 func _welcome() -> void:
 	_welcoming = true
+	memory.first_time(&"welcome")
 	await Onion.line(WELCOME, self)
 	if workshop != null and not ring.opened:
 		for look: Vector3 in [Vector3(-0.8, 0.5, -1.2), Vector3(0.8, 0.4, -1.2)]:   # affectionately round the room
@@ -926,75 +1009,77 @@ func _welcome() -> void:
 		await get_tree().create_timer(BREATH, false).timeout
 		_play(&"unlock", _mouth())   # the mechanism clicks ready
 		cauldron_menu.glow = 1.0
-		# The menu opens by itself with the next playable game in front.
-		_open_menu()
-		if workshop != null:
-			workshop.attend(_mouth() + Vector3.UP * 0.25)
-		await Onion.line(READY, self)
-		if workshop != null:
-			workshop.attend(null)
+		if _to_choose_pet() or _choosing_present():
+			_open_menu()   # by itself, with the pets or the presents
+			if workshop != null:
+				workshop.attend(_mouth() + Vector3.UP * 0.25)
+			await _speak_of_choice()
+			if workshop != null:
+				workshop.attend(null)
+		else:
+			await _speak_of_next()
+	elif _to_choose_pet() or _choosing_present():   # the child opened the menu during the welcome
+		await _speak_of_choice()
 	_welcoming = false
 
 
-## After a game, once the menu is back (not awaited): a game that just opened gets its lines (the dots, the first
-## time: "Oh! Looks like we've woken another one!" / "The Dots are awake…"; story chat, Nov 18), then the stones.
-func _after_game(woke: Impression, stones: int, grew: bool) -> void:
-	var other_line := {&"shelf": SHELF_AWAKE, &"butterflies": BUTTERFLIES_BACK, &"turn_to_fit": CUP_DIFFERENT,
-			&"odd_color": ODD_COLOR_AWAKE, &"stir": SHAPES_HIDING}
-	if woke != null and woke.kind in other_line and (memory == null or memory.first_time(StringName("%s_awake" % woke.kind))):
-		woke.touched()
+## A present to choose; or a pet: Onion needs the child's help with it, so the child is the one who looks after it.
+func _speak_of_choice() -> void:
+	if _choosing_present():
+		await Onion.line(CHOOSE, self)
+		return
+	await Onion.line(MEET, self)
+	if state == &"hub" and _to_choose_pet():
+		await Onion.line(WHO, self)
+
+
+## A child who has been here before: the pet is happy to see them, a short hello, and the menu is there.
+func _hello_again() -> void:
+	if _has_pet():
+		await companion.glad()
+	await Onion.line(HELLO_AGAIN, self)
+	if state != &"hub":
+		return
+	if not ring.opened and not _opening and (_to_choose_pet() or _choosing_present() or played.size() >= COME_BY_THEMSELVES):
+		await _open_menu()
+	if _to_choose_pet() or _choosing_present():
+		await _speak_of_choice()
+	else:
+		await _speak_of_next()
+
+
+## Once the menu is back with the games: a game that just opened gets its line the first time, then the pet asks for
+## the game straight ahead. The first few are not in the menu: they start on the table after the pet's wish.
+func _speak_of_next() -> void:
+	var next := ring.leader()
+	var woke := _woke != null and memory.first_time(StringName("%s_awake" % next.kind))
+	if woke:
+		if ring.opened:
+			next.touched()
+		var at := next.global_position if ring.opened else _mouth()
+		_play(&"unlock", at)
 		if workshop != null:
-			workshop.attend(woke.global_position)
-		await Onion.line(other_line[woke.kind], self)
-		if workshop != null:
-			workshop.attend(null)
-		if state != &"hub":
-			if badge != null:
-				badge.land_all()
-			return
-		await get_tree().create_timer(BREATH, false).timeout
-	if woke != null and woke.kind == &"dots" and (memory == null or memory.first_time(&"dots_awake")):
-		if workshop != null:
-			workshop.attend(woke.global_position)
-		await Onion.line(DOTS_WOKE, self)
+			workshop.attend(at)
+		await Onion.line(AWAKE[next.kind], self)
 		if state == &"hub":
 			await get_tree().create_timer(BREATH, false).timeout
-			await Onion.line(DOTS_AWAKE, self)
+			if next.kind == &"dots" and not _has_pet():
+				await Onion.line(DOTS_AWAKE, self)
 		if workshop != null:
 			workshop.attend(null)
-		if state != &"hub":
-			if badge != null:
-				badge.land_all()
-			return
-		await get_tree().create_timer(BREATH, false).timeout
-	await _stones_rise(stones, grew)
-
-
-func _stones_rise(stones: int, grew: bool) -> void:
-	if badge == null or stones <= 0:
-		return
-	var mine := badge
-	await mine.fly_in(self, _mouth() + Vector3.UP * 0.03, stones, func(at: Vector3) -> void:
-		_play(&"stone_clink", at))
-	if not is_instance_valid(mine) or state != &"hub":
-		return
-	if grew:
-		_pieces[&"shelf"].set_rows(_shelf_rows(), 0.4)
-	if memory != null and &"stones" in memory.said:
-		return
-	var house := ring.door
-	if house == null or not ring.opened:
-		return
-	if memory != null:
-		memory.first_time(&"stones")
-	if workshop != null:
-		workshop.attend(house.global_position)   # Onion turns to the house; it glows while Onion speaks
-	house.set_waiting(0.8)
-	await Onion.line(STONES_YOURS, self)
-	await get_tree().create_timer(BREATH, false).timeout
-	await Onion.line(STONES_SPEND, self)
-	if is_instance_valid(house):
-		house.set_waiting(0.0)
+	var by_itself := played.size() < COME_BY_THEMSELVES
+	if state == &"hub" and _picked == &"":
+		if _has_pet():
+			await companion.ask(App.head().global_position if by_itself else next.bubble.global_position)
+			if state == &"hub":
+				await Onion.line(_activity(next.kind).next_level().wish, self)
+			companion.done_asking()
+			if not by_itself and state == &"hub" and _picked == &"" and memory.first_time(&"game_bubbles"):
+				await Onion.line(TOUR_LINES[&"game"], self)   # the first games came by themselves: this one is in a bubble
+		elif by_itself and not woke:
+			await Onion.line(READY, self)
+	if by_itself and state == &"hub" and _picked == &"" and not ring.opened and not _opening:
+		_asked_for = _activity(next.kind)
 
 
 # --- Pausing a game at the cauldron -----------------------------------------------------------------------
@@ -1103,7 +1188,7 @@ func _tour() -> void:
 	print("HUB help starts")
 	var steps: Array[StringName] = [&"cauldron"]
 	if ring.opened:
-		steps.assign([&"game", &"house", &"gear"] if ring.door != null else [&"game", &"gear"])
+		steps.assign([&"game", &"pet", &"gear"] if _has_pet() else [&"game", &"gear"])
 	var gear := workshop.gear_node() if workshop != null else null
 	await Onion.line(TOUR_OPENING, self)
 	if mine != _tour_id or state != &"hub":
@@ -1112,14 +1197,17 @@ func _tour() -> void:
 	for step in steps:
 		if mine != _tour_id or state != &"hub":
 			break
-		var shown: Impression = {&"game": ring.leader(), &"house": ring.door}.get(step)
-		for piece in ring._all():
+		var shown := ring.leader() if step == &"game" else null
+		for piece in ring.impressions:
 			piece.set_dim(0.0 if piece == shown else TOUR_DIM)
 		_play(&"hover_tink", _mouth(), Sounds.step(-1))
 		if step == &"cauldron":
 			_demo.tap(_rim())
 		elif shown != null:
 			_demo.aim_pinch(shown.target)
+		elif step == &"pet":
+			_demo.stop()
+			companion.glad()
 		elif gear != null:
 			_demo.pinch_lift(gear)
 		var began := _clock
@@ -1142,7 +1230,7 @@ func _stop_tour() -> void:
 func _end_tour() -> void:
 	_touring = false
 	_demo.stop()
-	for piece in ring._all():
+	for piece in ring.impressions:
 		piece.set_dim(0.0)
 
 
@@ -1153,6 +1241,13 @@ func _activity(id: StringName) -> Summonable:
 		if a.id() == id:
 			return a
 	return null
+
+
+## The pet's place on the table, facing the child.
+func _nook() -> Transform3D:
+	var eye := App.reality.placement_frame().origin
+	var at := workshop.layout.pet_spot() if workshop != null and workshop.layout != null else App.reality.in_front(0.6, 0.4).origin
+	return Transform3D(Basis.looking_at(Vector3(eye.x - at.x, 0.0, eye.z - at.z), Vector3.UP, true), at)
 
 
 ## The cauldron's rim at the child's side (where the teaching hand taps).

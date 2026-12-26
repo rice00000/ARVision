@@ -53,7 +53,7 @@ trial = ExtResource("4_motion")
 ray = false
 rounds = 3
 difficulty = 0.0
-intro = "Last one. Watch the dots. Sweep your hand the way they flow, then hold still. Get it right and you break the wall!"
+intro = "Last one. Put your hand on the ball and watch the dots. Throw it the way they go. Three good throws break the wall!"
 pause_between = 3.0
 
 [resource]

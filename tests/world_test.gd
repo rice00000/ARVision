@@ -79,37 +79,11 @@ func test_legacy_progress_stays_with_the_level_when_a_new_card_is_inserted() -> 
 	expect(progress.is_done(task, size) and progress.is_done(WALL, WALL.levels[1]), "converted IDs round-trip")
 
 
-func test_each_level_pays_its_configured_first_and_repeat_reward() -> void:
+func test_a_finished_level_is_done_with_a_trophy() -> void:
 	await boot()
-	var task := Task.new()
-	task.resource_path = "res://build/test_rewards/tidy_shelf.tres"
-	task.levels = TIDY.levels.duplicate()
-	var level := task.levels[0].duplicate() as TaskLevel
-	level.first_reward = 5
-	level.repeat_reward = 1
-	task.levels[0] = level
-	var progress := App.main.progress
-	expect_eq(progress.reward(task, level), 5, "the first reward shown")
-	expect_eq(progress.complete(task, level), 5, "the first reward paid")
-	Save.reload()
-	expect_eq(progress.reward(task, level), 1, "the repeat reward shown after loading")
-	expect_eq(progress.complete(task, level), 1, "the repeat reward paid")
-	expect_eq(App.module(&"Inventory").count(&"magic_stone"), 6, "both rewards persisted")
-	expect_eq(progress.reward(task, task.levels[1]), 3, "another level has its own first reward")
-
-
-func test_level_completion_plays_one_reward_line_with_the_trophy() -> void:
-	await boot()
-	var said := record(Events.said)
-	var ended := record(App.module(&"Voice").line_finished)
-	var magic := App.module(&"Magic")
 	App.world._complete(TIDY, TIDY.levels[0])
-	expect(magic.has_node(^"LevelCelebration"), "the trophy appears immediately")
-	expect_eq(said, [["You earned 3 magic stones!"]], "speech starts with the trophy")
-	expect(await until(func() -> bool: return ended.size() == 1), "the first reward plays to the end")
-	await App.world._complete(TIDY, TIDY.levels[0])
-	expect_eq(ended, [["You earned 3 magic stones!", true], ["You earned 2 magic stones!", true]],
-		"only the reward lines play, and completion waits for the voice")
+	expect(App.module(&"Magic").has_node(^"LevelCelebration"), "the trophy appears immediately")
+	expect(App.main.progress.is_done(TIDY, TIDY.levels[0]), "the level is done")
 
 
 func test_turning_to_the_table_unfolds_its_menu() -> void:

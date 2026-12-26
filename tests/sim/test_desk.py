@@ -27,7 +27,7 @@ class StudyDesk(SimCase):
                 self.assertTrue(end["success"] and end["data"]["first_try"])
                 self.assertEqual(end["data"]["ending"], "studying")
                 phases = [e["data"]["phase"] for e in sim.events("reported") if e["what"] == "desk_ending"]
-                self.assertEqual(phases, ["arriving", "sitting", "opening", "studying"])
+                self.assertEqual(phases, ["arriving", "opening", "studying"])
                 self.assert_log_ok(sim)
                 sim.close()
 

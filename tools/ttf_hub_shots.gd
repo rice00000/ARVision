@@ -31,7 +31,6 @@ func _ready() -> void:
 		return _hub != null and _hub.state == &"hub" and not _hub.ring.turning, 1800)
 	await _pause(1.0)
 	_hub.ring.visible = false   # a game runs: the menu has sunk into the cauldron
-	_hub.exit_token.visible = true
 	_save_setup()
 	var activity := TurnToFitActivity.new()
 	activity.server_override = true

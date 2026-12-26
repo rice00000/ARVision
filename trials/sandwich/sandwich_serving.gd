@@ -75,13 +75,6 @@ func _plate() -> void:
 	_halo.hide()
 	for star in _sparkles:
 		star.hide()
-	var ticket := Node3D.new()
-	add_child(ticket)
-	ticket.position = Vector3(0, 0.146, -0.064)
-	ticket.rotation.x = -0.38
-	Visuals.box(ticket, Vector3(0.194, 0.044, 0.005), Vector3.ZERO, Visuals.material(Visuals.DEEP))
-	Visuals.box(ticket, Vector3(0.194, 0.002, 0.005), Vector3(0, 0.022, 0), Visuals.material(Visuals.GOLD, true))
-	Visuals.label(ticket, "READY TO SERVE", Vector3(0, 0, 0.003), 0.00043)
 
 
 func stop() -> void:

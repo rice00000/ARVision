@@ -24,6 +24,7 @@ func expect_eq(actual: Variant, expected: Variant, what: String) -> void:
 
 ## Starts a scene without autoplay: call App.session.run(), App.world.run()
 ## or the Intro's Entry.run(). A plan overrides the scene's adventure.
+## The player already knows how to throw the motion game's ball: MotionTutorial.forget() for a test of the lesson.
 ## [param check_ins] plugs in the parked CheckIns module (docs/check-ins.md).
 func boot(plan: SessionPlan = null, scene := &"find_object", check_ins := false) -> void:
 	app = load("res://main.tscn").instantiate()
@@ -36,6 +37,7 @@ func boot(plan: SessionPlan = null, scene := &"find_object", check_ins := false)
 		app.get_node(^"Modules").add_child(module)
 	add_child(app)
 	input = App.sim_input
+	MotionTutorial.mark_taught()
 	await frames(2)
 
 
@@ -97,6 +99,44 @@ func select(at: Vector3, side := &"right") -> void:
 	await frames(1)
 	input.click(side, &"trigger_click")
 	await frames(1)
+
+
+## Moves a hand from [param from] to [param to] over [param seconds], a step per physics tick.
+func glide(side: StringName, from: Vector3, to: Vector3, seconds: float) -> void:
+	var steps := maxi(1, roundi(seconds * Engine.physics_ticks_per_second))
+	for i in steps:
+		input.set_hand(side, Transform3D(Basis.IDENTITY, from.lerp(to, float(i + 1) / steps)))
+		await get_tree().physics_frame
+
+
+## Rests [param side]'s hand on the motion game's ball until it has it.
+func take_ball(side: StringName, ball := _round_ball()) -> void:
+	await until(func() -> bool: return ball.state == ThrowBall.State.WAITING)
+	input.set_hand(side, Transform3D(Basis.IDENTITY, ball.global_position))
+	await until(ball.held)
+
+
+## Takes the ball and waits until it lights up.
+func light_ball(side: StringName, ball := _round_ball()) -> void:
+	await take_ball(side, ball)
+	await until(func() -> bool: return ball.state == ThrowBall.State.ARMED)
+
+
+## Takes the ball, waits until it lights up and throws it along [param flow] (in the frame of the dots, straight ahead).
+func throw_ball(side: StringName, flow: Vector3, ball := _round_ball()) -> void:
+	if ball.state != ThrowBall.State.ARMED:
+		await light_ball(side, ball)
+	await throw_now(side, flow)
+
+
+func throw_now(side: StringName, flow: Vector3) -> void:
+	var from := App.rig.hand(side).global_position
+	await glide(side, from, from + App.reality.placement_frame().basis * flow * 0.3, 0.3)
+	await frames(2)
+
+
+func _round_ball() -> ThrowBall:
+	return App.session.trial.get_node(^"Ball")
 
 
 ## One action on the staff page, and what the page shows after it.

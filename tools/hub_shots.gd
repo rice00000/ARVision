@@ -1,14 +1,14 @@
 extends Node
-## Pictures of the workshop hub (Scenes 7–11, Hub chat Nov 17) for the full-pass review, to build/hub_flow/:
+## Pictures of the workshop hub with the child's pet (docs/workshop.md, docs/pet.md), to build/hub_flow/:
 ##   xvfb-run -a -s "-screen 0 1280x800x24" godot --rendering-driver opengl3 --xr-mode off --path . \
-##       res://tools/hub_shots.tscn -- --profile=test_capture --mode=play
-## It runs the workshop flow from its welcome.
+##       res://tools/hub_shots.tscn -- --profile=test_capture --mode=play [--later]
+## A first visit, from choosing the pet to the goodbye. With --later: a child with many presents, a paused game, the
+## dots and the handover question.
 
 var _out := ProjectSettings.globalize_path("res://build/hub_flow")
 var _n := 0
 var _line := ""
 var _hub: WorkshopController
-var _visit: MotionVisit
 
 
 func _ready() -> void:
@@ -23,92 +23,122 @@ func _ready() -> void:
 	(App.rig.head as Camera3D).fov = 80.0
 	Events.said.connect(func(text: String) -> void: _line = text)
 	app.autostart = true
+	var later := OS.get_cmdline_user_args().has("--later")
+	if later:
+		_companion().load_state({pet = &"pet_cat", presents = [&"toy_ball", &"plant", &"bowl", &"toy_chest", &"lamp"]})
+		HubMemory.get_or_make().played.append_array([&"real_life", &"shelf", &"butterflies"])
 	var entry: Entry = app.get_node(^"Intro/Entry")
-	entry.plan_at_start = false   # plan the room now (as the tests do), then hand over to the first visit
+	entry.plan_at_start = false   # plan the room now (as the tests do), then hand over to the workshop
 	entry.run()
 	await _until(func() -> bool: return entry.tools_ready and entry.zones_available() and entry.get("_layout") != null, 2400)
-	await _pause(1.0)
 	_look(-0.6)
-	entry.call(&"_to_workshop", false)
-	await _until(func() -> bool: return App.main.current_scene == &"first_visit" and not App.main.switching)
-	await _until(func() -> bool:
-		_hub = app.find_child("WorkshopController", true, false) as WorkshopController
-		return _hub != null and _hub.state == &"hub" and not _hub.ring.turning, 1800)
-	var hub := _hub
-	await _pause(0.6)
-	await _shot("s7_hub_closed", "Scene 7: the first visit: the menu closed: the ☰ over the brew, the cauldron glowing softly")
-	await _until(func() -> bool: return hub.ring.opened and not hub.ring.turning)
-	await _pause(1.5)
-	await _shot("s7_bubbles_first", "Scene 7: Everyday Objects, the only game yet")
-	_press(hub, &"real_life")
-	await _pause(0.12)
-	await _shot("s7_chosen_pop", "Scene 7: Everyday Objects chosen")
-	await _pause(0.35)
-	await _shot("s7_chosen_title", "Scene 7: Everyday Objects title")
-	await _until(func() -> bool: return hub.state == &"game" and App.session.running and App.session.trial != null)
-	await _pause(0.8)
-	await _shot("s7_first_desk", "Ready to Study: three props to match on the desk")
-	await _finish_rounds()
-	await _until(func() -> bool: return hub.state == &"hub" and not hub.ring.turning, 1800)
-	await _shot("s8_shelf_unlocked", "Find Objects opens after the desk")
-	_press(hub, &"shelf")
-	await _until(func() -> bool: return hub.state == &"game" and App.session.running and App.session.trial != null)
-	await _pause(4.0)
-	await _shot("s8_shelf_game", "Scene 8: the shelf plays; the bubbles sank in; the exit token by the cauldron")
-	await _finish_rounds()
-	await _until(func() -> bool: return hub.state == &"hub" and not hub.ring.turning and hub.ring.door != null, 1800)
-	await _pause(1.5)
-	await _shot("s8_back_dots_and_door", "Scene 8→7: back at the hub: the dots opened between the two games played, the Virtual Workshop house below")
-	_look(-0.75)
-	await _pause(0.3)
-	await _shot("s7_bubbles_lower", "Scene 7: looking a little lower: the arc and the door")
-	var cam := App.rig.head as Camera3D
-	var was := cam.global_transform
-	cam.look_at(hub.ring.global_position + Vector3.DOWN * 0.05)
-	await _pause(0.3)
-	await _shot("s7_menu_looked_at", "Scene 7: looking straight at the menu, as a child does")
-	cam.global_transform = was
-	_look(-0.6)
-	_press(hub, &"dots")
-	await _until(func() -> bool:
-		_visit = App.main.get_node_or_null(^"FirstVisit/Visit/Motion") as MotionVisit
-		return _visit != null and _visit.in_motion() and App.session.trial != null, 2400)
-	_look(-0.25)
-	await _pause(3.0)
-	await _shot("s9_dots_dimmed", "Scene 9: the dots, the room dimmed, subtitles under the cloud")
-	await _finish_rounds()
-	await _until(func() -> bool: return hub.state == &"hub" and not hub.ring.turning, 2400)
-	_look(-0.6)
-	await _pause(1.0)
-	await _shot("s9_back_to_hub", "Scene 9→7: dim cleared, back at the hub, the menu up again")
-	# Scene 11: the door and back.
-	Events.selected.emit(&"right", hub.ring.door.target, Vector3.ZERO, Vector3.FORWARD)
-	var home := App.module(&"Home")
-	await _pause(0.9)
-	await _shot("s11_door_chosen", "Scene 11: the door chosen: its bubble pops, the rest sink in")
-	await _until(func() -> bool: return home.is_open)
-	await _pause(1.5)
-	await _shot("s11_weis_room", "Scene 11: Virtual Workshop")
-	home.close()
-	await _until(func() -> bool: return hub.state == &"hub" and not hub.ring.turning, 1800)
-	await _pause(0.8)
-	await _shot("s11_back", "Scene 11: back at the hub, the menu up again")
-	# Scene 10: the gear lifted out.
-	hub.carry.picked_up.emit()
-	await _pause(1.5)
-	await _shot("s10_all_done", "Scene 10: the gear lifted: \"All done for today?\"")
-	hub.carry.released.emit(false)
-	await _pause(0.6)
-	await _shot("s10_menu_sinks", "Scene 10: let go away from the socket: the bubbles sink into the cauldron")
-	await _until(func() -> bool: return hub.state == &"closed", 3600)
-	await _pause(1.0)
-	await _shot("s10_closed", "Scene 10: after the goodbye; the socket faded")
+	entry.call(&"_to_workshop", later)
+	await _until(func() -> bool: return App.hub != null and App.main.current_scene == &"first_visit" and not App.main.switching)
+	_hub = App.hub
+	if later:
+		await _later()
+	else:
+		await _first_visit()
 	get_tree().quit()
 
 
-func _press(hub: WorkshopController, kind: StringName) -> void:
-	for impression in hub.ring.impressions:
-		if is_instance_valid(impression) and impression.kind == kind:
+func _first_visit() -> void:
+	await _menu()
+	await _pause(1.0)
+	await _shot("pets", "The first visit: who will you look after?")
+	_press(&"pet_dog")
+	await _until(func() -> bool: return _companion().pet == &"pet_dog")
+	await _pause(0.25)
+	await _shot("pet_hops", "The dog hops from its bubble to the table")
+	await _pause(1.2)
+	await _shot("pet_home", "At its place")
+	await _until(func() -> bool: return _line == _hub._activity(&"real_life").next_level().wish)
+	await _pause(0.5)
+	await _shot("first_wish", "What the dog needs; then the first game starts by itself")
+	await _playing()
+	await _pause(1.0)
+	await _shot("game", "Ready to Study: no pet in sight")
+	await _finish_rounds()
+	await _menu()
+	await _pause(0.6)
+	await _shot("presents", "Thanks, and a present to choose")
+	HubMemory.get_or_make().played.append_array([&"shelf", &"butterflies"])   # past the games that come by themselves
+	_press(&"bowl")
+	await _until(func() -> bool: return _companion().presents.size() == 1)
+	await _pause(0.35)
+	await _shot("present_flies", "The food bowl on its way")
+	await _menu()
+	await _pause(1.0)
+	await _shot("next_wish", "The next game opened, with what the dog needs now")
+	_look_at_pet()
+	await _pause(0.5)
+	await _shot("pet_looked_at", "Looking at the dog and its bowl")
+	_look(-0.6)
+	_hub.carry.picked_up.emit()
+	await _pause(1.0)
+	_hub.carry.released.emit(false)
+	await _until(func() -> bool: return _line == WorkshopController.SLEEPY)
+	await _pause(0.5)
+	await _shot("sleepy", "The goodbye: the dog lies down")
+	Engine.time_scale = 3.0
+	await _until(func() -> bool: return _hub.state == &"closed", 1800)
+	Engine.time_scale = 1.0
+	await _shot("closed", "After the goodbye")
+
+
+func _later() -> void:
+	await _menu()
+	await _pause(1.0)
+	await _shot("later_menu", "Many visits later: three games, the cat and its last four presents")
+	_look_at_pet()
+	await _pause(0.5)
+	await _shot("later_pet", "Looking at the cat")
+	_look(-0.6)
+	_press(&"shelf")
+	await _playing()
+	Events.selected.emit(&"right", _hub.cauldron_menu.target, Vector3.ZERO, Vector3.FORWARD)
+	await _until(func() -> bool: return _hub.stop_bubble != null)
+	await _pause(0.6)
+	await _shot("pause", "The shelf paused: ▶ and ✕ over the cauldron")
+	Events.selected.emit(&"right", _hub.stop_bubble.target, Vector3.ZERO, Vector3.FORWARD)
+	await _menu()
+	_press(&"dots")
+	await _playing()
+	_look(-0.25)
+	await _pause(3.0)
+	await _shot("dots", "The dots, the room dimmed, subtitles under the cloud")
+	_hub.stop_game()
+	await _menu()
+	_look(-0.35)
+	var handover := App.module(&"Handover") as Handover
+	handover.enabled = true
+	handover.same_child()
+	await _pause(1.0)
+	await _shot("handover", "The headset is back on: is this your pet?")
+	handover.answer(true)
+	_companion().load_state({})
+	handover.same_child()
+	await _pause(1.0)
+	await _shot("handover_no_pet", "The same for a child without a pet")
+	handover.answer(true)
+
+
+func _companion() -> Companion:
+	return App.module(&"Companion")
+
+
+## The hub waits with its menu open.
+func _menu() -> void:
+	await _until(func() -> bool: return _hub.state == &"hub" and _hub.ring.opened and not _hub.ring.turning, 2400)
+
+
+func _playing() -> void:
+	await _until(func() -> bool: return App.session.running and App.session.trial != null and App.session.trial.is_running(), 2400)
+
+
+func _press(kind: StringName) -> void:
+	for impression in _hub.ring.impressions:
+		if impression.kind == kind:
 			Events.selected.emit(&"right", impression.target, Vector3.ZERO, Vector3.FORWARD)
 
 
@@ -136,9 +166,14 @@ func _look(pitch: float) -> void:
 	App.rig.head.rotation = Vector3(pitch, 0.0, 0.0)
 
 
+func _look_at_pet() -> void:
+	App.rig.head.look_at((_companion().find_child("Nook", true, false) as Node3D).global_position + Vector3.UP * 0.06)
+
+
 func _shot(file: String, what: String) -> void:
 	await RenderingServer.frame_post_draw
 	_n += 1
 	var name := "%02d_%s.png" % [_n, file]
 	get_viewport().get_texture().get_image().save_png(_out.path_join(name))
-	print("SHOT ", name, " | ", what, " | line: ", _line)
+	print("SHOT ", name, " | ", what, " | line: ", _line, " | draws ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
+			" triangles ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME))

@@ -33,7 +33,7 @@ var _left := false         # the child left the shelf early (the exit token)
 
 func run() -> void:
 	_onion = App.main.get_node_or_null(^"Workshop") as Workshop
-	Events.celebrate = false   # the hub's stones replace Wei's trophy and fanfare in the workshop
+	Events.celebrate = false   # in the workshop the pet's thanks stand for Wei's trophy and fanfare
 	HubMemory.get_or_make()    # the child's saved look is the base view from here
 	App.reality.apply_view(App.session.base_view)
 	if not App.reality.is_settled:
@@ -50,9 +50,6 @@ func run() -> void:
 	var home := App.module(&"Home")
 	if home != null and &"hide_entry" in home:
 		home.hide_entry = true   # the gear is the child's menu now (Scene 7/9)
-	if home != null and &"workshop" in home:
-		home.workshop = true     # Wei's room from the house: no Menu, a cauldron to go back, teal stones
-	HomeUI.teal_stones = true
 	controller = WorkshopController.new()
 	controller.name = "WorkshopController"
 	add_child(controller)
@@ -65,7 +62,7 @@ func run() -> void:
 	start_level = &""
 	var welcome := invite
 	invite = false
-	await controller.run(_onion, list, first, welcome, _motion.closing, _go_home)
+	await controller.run(_onion, list, first, welcome, _motion.closing)
 
 
 ## The workshop's games, in the order the cauldron and the staff page list them.
@@ -79,14 +76,9 @@ static func games(visit: FirstVisit = null, motion: MotionVisit = null) -> Array
 			TurnToFitActivity.new()]
 
 
-## Scene 11: Home on the gear → Wei's room and back (MotionVisit has the fade).
-func _go_home() -> void:
-	await _motion.visit_home()
-
-
 ## The shelf activity, once: [param level] (the hub's pick). Shadow Match with Onion's tutorial until this child
 ## has finished it; any other level (or a replay) as Wei's own. Returns &"done" (every round won), &"left" (not
-## all won, or left early) or &"interrupted". The hub gives the stones (WorkshopController).
+## all won, or left early) or &"interrupted".
 func play_shelf(level: TaskLevel = null) -> StringName:
 	_shelf_plays += 1
 	_left = false
@@ -118,14 +110,11 @@ func play_shelf(level: TaskLevel = null) -> StringName:
 	# A pick-up ends the lines at once (talk never blocks play).
 	if not _started:
 		await say("Oh! I'd nearly forgotten about these.")
-	if not _started:
-		await _breath()
+	if await _still_waiting():
 		await say("Finding their place is usually my job. Care to join me?")
-	if not _started:
-		await _breath()
+	if await _still_waiting():
 		await say("The shapes on the shelf show where things go.")
-	if not _started:
-		await _breath()
+	if await _still_waiting():
 		await say("Go on. Pick this one up." if App.session.trial.layout().things.size() == 1
 				else "Pick whichever one you'd like to start with.")
 	if _onion != null:
@@ -137,6 +126,13 @@ func play_shelf(level: TaskLevel = null) -> StringName:
 	_reminder.queue_free()
 	_reminder = null
 	return outcome[0]
+
+
+## A breath, and the child has not started (or left) by the end of it.
+func _still_waiting() -> bool:
+	if not _started:
+		await _breath()
+	return not _started
 
 
 func _invitation_open() -> bool:
@@ -212,10 +208,6 @@ func _on_reported(what: StringName, data: Dictionary) -> void:
 
 func _exit_tree() -> void:
 	Events.celebrate = true
-	HomeUI.teal_stones = false
-	var home := App.module(&"Home") if App != null else null
-	if home != null and is_instance_valid(home) and &"workshop" in home:
-		home.workshop = false
 	Tidy.onion_voice = false
 	Tidy.shelf_frame = Transform3D.IDENTITY   # the opening's planned bench ends with the first visit
 	Entry.show_sim_props(true)

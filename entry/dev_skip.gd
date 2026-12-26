@@ -6,9 +6,8 @@ extends CanvasLayer
 ##   * setup panel: Skip setup, then Start
 ##   * the opening (Scenes 1-6): the next part, played fast; after the reveal, into the hub (with its welcome)
 ##   * a game: every remaining round won (the shelf, the dots, the butterflies); Turn to fit: the go ends as a
-##     full go (Megan, Nov 18 6:05: skip works in every game, for prototype testing). Either way the hub gives the
-##     game's stones and opens the next game, as after a real one.
-##   * Wei's room: back to the workshop
+##     full go (Megan, Nov 18 6:05: skip works in every game, for prototype testing). Either way the hub goes on
+##     as after a real one: a present for the pet, then the next game.
 ##   * the hub, menu closed: open it; menu open: the leading game
 ##   * otherwise, Onion talking: cut the line
 
@@ -65,6 +64,12 @@ func skip() -> void:
 		home.close()
 		_say("back to the workshop")
 		return
+	var tutorial := App.main.find_child("MotionTutorial", true, false) as MotionTutorial
+	if tutorial != null:
+		MotionTutorial.mark_taught()
+		tutorial.stop()
+		_say("the throw is learned")
+		return
 	if hub != null:
 		if hub.state == &"game" and App.session.running:
 			_finish_rounds()
@@ -105,7 +110,7 @@ func skip() -> void:
 	_say("nothing to skip here")
 
 
-## Ends Turn to fit's go now, as a full go ("done": the hub gives its stones). False if no go is running.
+## Ends Turn to fit's go now, as a full go ("done"). False if no go is running.
 static func finish_go(activity: TurnToFitActivity) -> bool:
 	if activity == null or activity.current == null or not is_instance_valid(activity.current):
 		return false

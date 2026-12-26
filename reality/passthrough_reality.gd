@@ -42,6 +42,7 @@ func kind() -> String:
 
 
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	is_settled = false
 	get_viewport().transparent_bg = true
 	var environment := get_world_3d().environment
@@ -74,7 +75,9 @@ func _ready() -> void:
 		App.xr.user_presence_changed.connect(func(worn: bool) -> void:
 			if worn:
 				_seat_again()
-				Events.headset_worn.emit())
+				Events.headset_worn.emit()
+			else:
+				Events.headset_off.emit())
 
 
 # -- the seat ------------------------------------------------------------------
@@ -201,6 +204,9 @@ func _rescan_table() -> void:
 
 
 func _process(delta: float) -> void:
+	# A game paused at the cauldron waits for a pinch there: from another chair the child might not reach it.
+	if get_tree().paused and App.pause_reasons() != [&"cauldron"]:
+		return
 	if not reads_tables:
 		if _seating:
 			_watch_the_wearer(delta)

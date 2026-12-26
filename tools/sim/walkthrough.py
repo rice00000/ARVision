@@ -112,15 +112,18 @@ def walk(sim):
     child.play_round(started, ["right"])
     # Read the flow.
     started = sim.run_until("trial_started")
-    cloud = sim.observe()["stimuli"]["cloud"]
-    child.actor.look_at(tuple(cloud["position"]))
-    sim.wait(1.5)
-    capture(sim, "14-motion-cloud", f"Read the flow: {started['condition']['values']['signal_dots']} of 200 dots go "
+    ball = child.ball("waiting")
+    child.actor.look_at(tuple(ball["ball"]))
+    capture(sim, "14-motion-ball", "The ball waits in front of the chest; no dots until a hand is on it")
+    child.actor.hold("right", tuple(ball["ball"]))
+    child.actor.look_at(tuple(sim.observe()["stimuli"]["cloud"]["position"]))
+    child.ball("armed")
+    capture(sim, "15-motion-cloud", f"Read the flow: {started['condition']['values']['signal_dots']} of 200 dots go "
             f"{started['condition']['values']['heading']}")
-    child.actor.sweep("right", Child.world(cloud, (1, 0, 0)))
+    child.let_fly("right", "armed")
     sim.wait(0.7)
     check(sim.observe()["stimuli"]["cloud"]["alignment"] == 1.0, "aligned")
-    capture(sim, "15-motion-success-streaks", "Right sweep: every dot joins the flow as a streak")
+    capture(sim, "16-motion-success-streaks", "Thrown right: every dot joins the flow as a streak")
     sim.run_until("session_finished", timeout=30)
 
 
@@ -140,11 +143,10 @@ def walk_desk(sim):
         if i == 3:
             child.actor.look_at(middle)
             capture(sim, "18-desk-four-placed", "Four objects placed: their outlines are gone, the last remains")
-    # Look up to include the child-sized person arriving on the far side of the table.
     child.actor.look_at((middle[0], middle[1] + 0.15, middle[2] - 0.12))
-    capture(sim, "19-desk-arriving", "With everything tidy, a student walks to the chair")
+    capture(sim, "19-desk-arriving", "With everything tidy, a friend hops up behind the desk")
     sim.wait(2.6)
-    capture(sim, "20-desk-studying", "The student sits down, opens the notebook and writes")
+    capture(sim, "20-desk-studying", "The notebook opens and the pencil writes")
     sim.run_until("trial_ended", timeout=10)
     check(sim.events("trial_ended")[-1]["success"], "the study animation completes before the result")
 

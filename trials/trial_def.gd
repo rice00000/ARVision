@@ -64,6 +64,7 @@ func _condition(level: float, help_after: float, values: Dictionary, round_index
 	round_condition.help_after = help_after
 	round_condition.round_index = round_index
 	round_condition.probe = probe
+	round_condition.size_scale = Vision.size_scale
 	for axis in axes:
 		var scale := Vision.scale(axis.scaled_by)
 		if pins.has(axis.name):

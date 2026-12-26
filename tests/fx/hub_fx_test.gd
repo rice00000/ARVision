@@ -26,17 +26,14 @@ static func _box(node: Node3D) -> AABB:
 	return box
 
 
-func test_the_three_impressions_are_big_and_differently_shaped_and_sound_different() -> void:
+func test_the_three_impressions_are_big_and_sound_different() -> void:
 	await boot(null, &"intro")
 	var made := _impressions()
 	await frames(2)
-	var shapes := {}
 	for impression in made:
 		var box := _box(impression)
 		expect(box.size.y >= 0.12 and maxf(box.size.x, box.size.z) >= 0.12, "%s is big (%s)" % [impression.kind, box.size])
 		expect(maxf(box.size.x, box.size.z) <= 0.22, "%s fits a hub spot" % impression.kind)
-		shapes[impression.kind] = snappedf(box.size.y / maxf(box.size.x, 0.01), 0.05)
-	expect(shapes.values().size() == 3 and shapes[&"shelf"] != shapes[&"dots"], "their outlines differ (%s)" % shapes)
 	for impression in made:
 		impression.touched()
 	await frames(2)

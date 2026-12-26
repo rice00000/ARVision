@@ -47,15 +47,15 @@ class Unplugged(SimCase):
         self.assertFalse(observation["paused"])
         self.assertIsNone(observation["staff"])
 
-    def test_without_the_inventory_pets_stay_out_of_the_way(self):
-        sim = self.launch(SHORT, unplug=["Inventory"])
+    def test_without_the_pet_sessions_still_run(self):
+        sim = self.launch(SHORT, unplug=["Companion", "Handover"])
         Child(sim, seed=3).play()
         self.assertEqual(len(self.round_ends(sim)), 4)
         self.assert_log_ok(sim)
 
     def test_everything_optional_unplugged(self):
         sim = self.launch("demo", unplug=["Voice", "Feedback", "Detector", "Facilitator", "Magic", "Picks",
-                                         "Inventory", "Rooms", "Decor", "Pets", "Home", "Sound", "Music", "Trajectory"])
+                                         "Companion", "Handover", "FrameRate", "Home", "Sound", "Music", "Trajectory"])
         self.assertEqual(sim.observe()["modules"], [])
         Child(sim, perception="strong", seed=4).play()
         self.assertEqual(len(self.round_ends(sim)), 18)

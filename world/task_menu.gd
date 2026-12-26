@@ -288,17 +288,15 @@ func _button(task: Task, level: TaskLevel, next: bool) -> Target:
 		look.add_child(picture)
 		label.position.x += PICTURE + PICTURE_INSET
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		label.width = (CARD.x - PICTURE - PICTURE_INSET - 0.06) / label.pixel_size # clear of the reward
+		label.width = (CARD.x - PICTURE - PICTURE_INSET - 0.06) / label.pixel_size
 	look.add_child(label)
-	var stones := progress.reward(task, level)
-	var reward := _label("∞" if endless else ("◆ %d" % stones if stones > 0 else ""), 36)
-	reward.name = "Reward"
-	reward.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	reward.position = Vector3(CARD.x * 0.5 - 0.012, 0, 0.008)
-	reward.modulate = GOLD_COLOR
-	look.add_child(reward)
+	var mark := _label("∞" if endless else "", 36)
+	mark.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	mark.position = Vector3(CARD.x * 0.5 - 0.012, 0, 0.008)
+	mark.modulate = GOLD_COLOR
+	look.add_child(mark)
 	if next:
-		for text in [label, reward]:
+		for text in [label, mark]:
 			text.modulate = INK_COLOR
 			text.outline_size = 0
 	if level.ladder() and Ladders.rounds(level.ladder()) > 0:

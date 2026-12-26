@@ -63,6 +63,9 @@ const MAX_TILT := 0.6
 ## Radius of the socket's outline, metres.
 const HINT_RADIUS := 0.0725
 
+## A gear lost from sight in the hand goes back into its socket, instead of onto the table: nothing was decided.
+var back_when_lost := false
+
 # --- Set by Entry (see Entry._configure_interaction), with sensible fallbacks ---
 ## The tabletop's height (world y). NAN: worked out from the socket.
 var table_y := NAN
@@ -350,11 +353,14 @@ func _release() -> void:
 		_settle()
 
 
-## Tracking lost, a pause, or the scene leaving: settled quietly, never docked.
+## Tracking lost, a pause, or the scene leaving: settled quietly, never set in ([member back_when_lost] aside).
 func _let_go() -> void:
 	if not held:
 		return
 	held = false
+	if back_when_lost:
+		_dock()
+		return
 	released.emit(false)
 	_settle()
 

@@ -88,12 +88,13 @@ func _test_index(profile: StringName) -> String:
 
 ## A case may switch saves. The next case starts on the pinned profile, with a fresh save list.
 func _reset_saves(profile: StringName) -> void:
-	for save in Profile.saves():
+	for save in Profile.saves() + Profile.removed():
 		if String(save).begins_with(String(profile) + "_s"):
 			Profile.id = save
 			Profile.wipe()
 	Profile.id = profile
 	DirAccess.remove_absolute(_test_index(profile))
+	Profile._book = null
 	Profile.wipe()
 
 

@@ -147,3 +147,29 @@ func test_the_next_round_starts_with_a_fresh_heap() -> void:
 	await frames(2)
 	expect_eq((trial.get("_heap") as Node3D).get_child_count(), 4, "only its own shapes")
 	expect_eq([trial.layout().waves, trial.layout().moving], [0, ""], "nothing left over")
+
+
+func test_a_pinch_at_a_shape_never_presses_the_button_behind_it() -> void:
+	var trial := await _start()
+	var spot := _spot(trial, false)
+	var along := (spot - (App.head().global_position + Vector3.DOWN * 0.2)).normalized()
+	var button: Node3D = trial.get("_tutorial_button")
+	button.global_transform = Transform3D(Basis.looking_at(along), spot + along * 0.3)
+	await wait(0.1)
+	var pressed := record(Events.selected)
+	await _pinch(spot)
+	expect(pressed.all(func(what: Array) -> bool: return not what[1] is UITarget), "no button")
+	expect_eq(trial.answers, 1, "the shape")
+	await _pinch(spot - along * 0.15)
+	expect(pressed.any(func(what: Array) -> bool: return what[1] is UITarget), "pointed at from this side of the board, the button works")
+	expect_eq(trial.answers, 1, "and picks no shape")
+	button.hide()
+	button.position.y -= 10.0
+	var cauldron := Target.sphere(&"side_menu", 0.06)
+	cauldron.collision_layer = Pointer.SIDE_MENU_LAYER
+	app.add_child(cauldron)
+	cauldron.global_position = spot + along * 0.3
+	var paused := record(Events.side_menu_pinch)
+	await _pinch(spot)
+	expect(paused.is_empty() and trial.answers == 2, "nor does the cauldron behind the board take it")
+	await shutdown()

@@ -637,6 +637,35 @@ func _things_zone(phases := SHELF) -> Zone:
 	return z
 
 
+## The table round the child's pet: a circle this big, metres, with the pet at its front and the presents beside
+## and behind it.
+const PET_ROOM := 0.18
+const PET_FRONT := 0.07
+
+
+## Where the child's pet lives between games: on the table, in reach, as near straight ahead as it fits beside the
+## cauldron and the socket. (A game's bench may stand there: the pet is away during games.)
+func pet_spot() -> Vector3:
+	var pot := _circle(&"pot", cauldron_after, CAULDRON_WIDTH * 0.5, 0.0)
+	var plate := _rect(&"plate", mechanism_after, _panel_half(), mechanism_yaw_after, 0.0)
+	var best := _on_table(eye + ahead * 0.6, TABLE_MARGIN)
+	var best_score := -INF
+	for angle in range(-40, 45, 5):
+		for out: float in [0.4, 0.45, 0.5, 0.55, 0.6, 0.65, 0.7]:
+			var at := eye + toward(angle) * out
+			at.y = table_y()
+			var nook := _circle(&"pet", at + toward(angle) * PET_FRONT, PET_ROOM, 0.0)
+			if not _on_the_table(nook):
+				continue
+			var clear := minf(gap(nook, pot), gap(nook, plate))
+			var score := minf(clear, 0.0) * 30.0 - absf(angle) * 0.004 - absf(out - 0.45)
+			if score > best_score:
+				best_score = score
+				best = at
+	best.y = table_y()
+	return best
+
+
 ## True when [param z] stands clear of the bench, the shelf and the things.
 func _clear_of_bench(z: Zone, keep := GAP) -> bool:
 	return gap(z, _bench_zone()) >= keep and gap(z, _shelf_zone()) >= keep and gap(z, _things_zone()) >= keep

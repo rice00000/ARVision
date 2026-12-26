@@ -29,6 +29,8 @@ var save_key := "levels"
 
 ## Chosen on the command line.
 var _pin: StringName = &""
+## The list of saves, as its file has it.
+var _book: ConfigFile
 var _levels: Dictionary[StringName, float] = {}
 var _streaks: Dictionary[StringName, int] = {}
 
@@ -64,10 +66,12 @@ func path(file := "") -> String:
 
 ## The saves on this headset, oldest first.
 func saves() -> Array[StringName]:
-	var found: Array[StringName] = []
-	for save: String in _index().get_value("profiles", "saves", []):
-		found.append(StringName(save))
-	return found
+	return _listed("saves")
+
+
+## The saves staff took off the list. Their files stay, and stay in the data export.
+func removed() -> Array[StringName]:
+	return _listed("removed")
 
 
 ## What the panel calls [param save]: its name, else "Save 2".
@@ -88,18 +92,40 @@ func played(save: StringName) -> int:
 ## Adds an empty save called [param title] and returns its id. Does not switch to it.
 func new_save(title := "") -> StringName:
 	var known := saves()
+	var taken := known + removed()
 	var number := 1
-	while known.has(StringName("%ss%d" % [_prefix(), number])):
+	while taken.has(StringName("%ss%d" % [_prefix(), number])):
 		number += 1
 	var save := StringName("%ss%d" % [_prefix(), number])
-	_remove(ProjectSettings.globalize_path(ROOT + String(save))) # left by a wiped test profile
+	if not _pin.is_empty():
+		_remove(ProjectSettings.globalize_path(ROOT + String(save))) # left by a wiped test profile
 	known.append(save)
 	_list(known)
 	if not title.is_empty():
-		var index := _index()
-		index.set_value("names", String(save), title)
-		index.save(_index_path())
+		rename(save, title)
 	return save
+
+
+func rename(save: StringName, title: String) -> void:
+	_write("names", String(save), title)
+
+
+## Takes [param save] off the list. Not the one in use.
+func remove(save: StringName) -> void:
+	var gone := removed()
+	var known := saves()
+	known.erase(save)
+	gone.append(save)
+	_list(known, gone)
+
+
+## Puts a removed [param save] back on the list.
+func restore(save: StringName) -> void:
+	var gone := removed()
+	var known := saves()
+	gone.erase(save)
+	known.append(save)
+	_list(known, gone)
 
 
 ## Plays [param save] from where it left off: the game in play ends and starts again.
@@ -112,6 +138,15 @@ func switch(save: StringName) -> void:
 		_remember()
 		Log.close()
 		Save.reload())
+
+
+## Whether several children share this headset, so it asks who is playing ([Handover]).
+func shared() -> bool:
+	return _index().get_value("profiles", "shared", true)
+
+
+func set_shared(on: bool) -> void:
+	_write("profiles", "shared", on)
 
 
 ## Every skill whose staircase has moved.
@@ -147,21 +182,39 @@ func wipe() -> void:
 	Log.close()
 	_remove(ProjectSettings.globalize_path(path()))
 	if not _pin.is_empty() and id == _pin:
-		_list([_pin])
+		_list([_pin], [])
 	Save.reload()
 
 
 func _remember() -> void:
-	var index := _index()
-	index.set_value("profiles", "current", String(id))
-	index.save(_index_path())
+	_write("profiles", "current", String(id))
 
 
-func _list(known: Array[StringName]) -> void:
+func _listed(which: String) -> Array[StringName]:
+	var found: Array[StringName] = []
+	for save: String in _index().get_value("profiles", which, []):
+		found.append(StringName(save))
+	return found
+
+
+func _list(known: Array[StringName], gone := removed()) -> void:
 	var index := _index()
 	index.set_value("profiles", "saves", known.map(func(save: StringName) -> String: return String(save)))
+	index.set_value("profiles", "removed", gone.map(func(save: StringName) -> String: return String(save)))
+	_keep(index)
+
+
+func _write(section: String, key: String, value: Variant) -> void:
+	var index := _index()
+	index.set_value(section, key, value)
+	_keep(index)
+
+
+## Through a temporary file: a headset that dies while writing never loses the list.
+func _keep(index: ConfigFile) -> void:
 	DirAccess.make_dir_recursive_absolute(_index_path().get_base_dir())
-	index.save(_index_path())
+	index.save(_index_path() + ".tmp")
+	DirAccess.rename_absolute(_index_path() + ".tmp", _index_path())
 
 
 func _index_path() -> String:
@@ -173,9 +226,10 @@ func _prefix() -> String:
 
 
 func _index() -> ConfigFile:
-	var index := ConfigFile.new()
-	index.load(_index_path())
-	return index
+	if _book == null:
+		_book = ConfigFile.new()
+		_book.load(_index_path())
+	return _book
 
 
 func _remove(folder: String) -> void:

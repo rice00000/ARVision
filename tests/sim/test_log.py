@@ -26,7 +26,7 @@ class ResearchLog(SimCase):
                 self.assertEqual(data["skill"], line["skill"])
                 if not line["success"]:
                     self.assertTrue(data["timed_out"], "only the clock ends a round unsolved")
-                    continue  # its picks / attempts are not logged (reported as a gap)
+                    continue
                 {"find": lambda: self.assertEqual(data["picks"][-1], data["values"]["target"]),
                  "point_real": lambda: self.assertEqual(data["object"], data["values"]["object"]),
                  "motion": lambda: self.assertIsInstance(data["attempts"][0]["direction"], list)}[data["trial"]]()
@@ -37,10 +37,10 @@ class ResearchLog(SimCase):
         self.assertEqual(lines[-1]["type"], "session_end")
 
     def test_the_checker_catches_broken_logs(self):
-        good = [{"type": "session", "profile": "test", "reality": "sim", "time": 1},
+        good = [{"type": "session", "profile": "test", "reality": "sim", "mode": "dev", "device": "", "version": "1", "time": 1},
                 {"type": "trial_start", "trial": "find", "condition": self.condition(), "time": 2},
                 {"type": "trial_end", "skill": "s", "success": True, "time": 3,
-                 "data": {**self.condition(), "seconds": 1.0, "tries": 0, "hint": 0, "first_try": True}},
+                 "data": {**self.condition(), **self.measures(), "first_try": True}},
                 {"type": "event", "what": "level", "time": 3,
                  "data": {"skill": "s", "first_try": True, "before": 0.3, "after": 0.4}}]
         self.assertEqual(research_log.problems(good), [])
@@ -60,10 +60,10 @@ class ResearchLog(SimCase):
 
     def test_the_checker_follows_a_ladder(self):
         on = {**self.condition(), "ladder": "s.game", "step": 2, "steps": 4}
-        good = [{"type": "session", "profile": "test", "reality": "sim", "time": 1},
+        good = [{"type": "session", "profile": "test", "reality": "sim", "mode": "dev", "device": "", "version": "1", "time": 1},
                 {"type": "trial_start", "trial": "find", "condition": on, "time": 2},
                 {"type": "trial_end", "skill": "s", "success": True, "time": 3,
-                 "data": {**on, "seconds": 1.0, "tries": 0, "hint": 0, "first_try": True}},
+                 "data": {**on, **self.measures(), "first_try": True}},
                 {"type": "event", "what": "step", "time": 3, "data": {"ladder": "s.game", "first_try": True,
                  "outcome": "right", "before": 2, "after": 3, "steps": 4, "held": False}}]
         self.assertEqual(research_log.problems(good), [])
@@ -77,6 +77,11 @@ class ResearchLog(SimCase):
             lines = json.loads(json.dumps(good))
             lines[3]["data"].update(change)
             self.assertTrue(any(problem in found for found in research_log.problems(lines)), problem)
+
+    @staticmethod
+    def measures():
+        return {"seconds": 1.0, "answers": 1, "tries": 0, "first_answer_seconds": 1.0, "first_answer_right": True,
+                "hint": 0, "help_asked": False, "eye_distance": 0.5}
 
     @staticmethod
     def condition():

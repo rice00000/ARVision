@@ -16,7 +16,7 @@ func _ready() -> void:
 	Events.level_won.connect(_celebrate)
 
 
-func _celebrate(_task: StringName, _level: int, _stones: int) -> void:
+func _celebrate(_task: StringName, _level: int) -> void:
 	if not Events.celebrate:
 		return
 	var clip := Sprite3D.new()

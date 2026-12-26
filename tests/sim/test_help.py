@@ -96,6 +96,7 @@ class Help(SimCase):
         sim = self.launch(plan(block("motion", rounds=1, difficulty=1.0, pins={"direction": 2})))
         child = Child(sim, seed=5)
         started = sim.run_until("trial_started")
+        child.actor.hold("right", tuple(child.ball("waiting")["ball"]))
         child.actor.wait(20)
         self.assertEqual(self.reports(sim, "hint"), [], "no help by itself")
         cloud = sim.observe()["stimuli"]["cloud"]
@@ -103,7 +104,7 @@ class Help(SimCase):
         child.actor.help("left")
         cloud = sim.observe()["stimuli"]["cloud"]
         self.assertEqual(cloud["signal_count"], cloud["dot_count"], "help: every dot follows the flow")
-        child.play_round(started, ["right"])
+        child.let_fly(child.ball("armed")["heading"], "armed")
         self.assertEqual(self.round_ends(sim)[0]["data"]["hint"], 1)
 
     def test_motion_ends_when_the_child_does_not_respond(self):
@@ -113,7 +114,7 @@ class Help(SimCase):
         child.play_round(started, ["freeze"])
         end = self.round_ends(sim)[0]
         self.assertTrue(end["data"]["timed_out"] and not end["success"])
-        self.assert_close(end["t"] - started["t"], 30.0, 2 * FRAME, "motion time limit")
+        self.assert_close(end["t"] - started["t"], 45.0, 2 * FRAME, "motion time limit")
         self.assertEqual(self.reports(sim, "hint"), [], "still no help by itself")
 
     def test_motion_check_in_ignores_help(self):

@@ -9,6 +9,9 @@ extends Module
 ## frames to tools/cv_server.py (YOLO on a PC; the rendered tests use it). Both
 ## YOLO backends' boxes are turned back into places in the room. Auto uses sim in
 ## the simulated room and headset on a Quest.
+##
+## It looks only while the session plan has a trial that needs it ([member TrialDef.requires]): on a Quest each look
+## takes a camera picture and about 0.3 s of a processor core.
 
 enum Backend { AUTO, SIM, REMOTE, HEADSET }
 
@@ -35,6 +38,7 @@ var detections: Array[Detection] = []
 var _http := HTTPRequest.new()
 ## The Yolo Android plugin; null off Android.
 var _yolo: Object = Engine.get_singleton(&"Yolo") if Engine.has_singleton(&"Yolo") else null
+var _opened := false
 var _frame: CameraFrame
 var _waiting := false
 var _since := 0.0
@@ -48,7 +52,6 @@ func _ready() -> void:
 	add_child(_http)
 	_http.request_completed.connect(_on_reply)
 	if _yolo:
-		_yolo.open(FileAccess.get_file_as_bytes(MODEL))
 		_yolo.connect(&"detected", func(reply: String) -> void: _on_seen(JSON.parse_string(reply)))
 
 
@@ -57,10 +60,17 @@ func _process(delta: float) -> void:
 	if _since < interval:
 		return
 	_since = 0.0
+	if not _needed():
+		return
 	if backend == Backend.SIM or (backend == Backend.AUTO and App.reality is SimReality):
 		_publish(_see_sim())
 	elif not _waiting:
 		_send_frame()
+
+
+func _needed() -> bool:
+	return App.session != null and App.session.plan != null \
+		and App.session.plan.blocks.any(func(block: Block) -> bool: return name in block.trial.requires)
 
 
 ## The detection of [param label] in view now, or null.
@@ -103,6 +113,9 @@ func _send_frame() -> void:
 	if backend == Backend.REMOTE:
 		_http.request_raw(server, PackedStringArray(["Content-Type: image/jpeg"]), HTTPClient.METHOD_POST, jpeg)
 	else:
+		if not _opened:
+			_opened = true
+			_yolo.open(FileAccess.get_file_as_bytes(MODEL))
 		_yolo.detect(jpeg)
 
 

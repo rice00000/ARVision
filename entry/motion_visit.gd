@@ -14,9 +14,9 @@ const QUIET_END := 3.0
 const DIM := preload("res://content/views/dim.tres")
 const HAZE_IN := 2.0
 const HAZE_OUT := 1.5
-## Onion's calm lines during the rounds (Scene 9, Megan approved): a wrong sweep, and a nudge before the 30 s
-## time-out (once per round). Help stays silent.
-const WRONG_LINE := "Have another look. Which way are they moving?"
+## Onion's calm lines during the rounds (Scene 9, Megan approved): a wrong throw, and a nudge before the
+## time-out (once per round, when the ball is in the hand). Help stays silent.
+const WRONG_LINE := "They were going this way. Let's try again."
 const NUDGE_LINE := "Take your time. Watch them for a moment."
 const NUDGE_AFTER := 20.0
 ## Subtitles sit under the dot cloud while the dots are up (degrees below the horizon, straight ahead).
@@ -29,8 +29,9 @@ var _first_success := false
 var _in_motion := false
 var _plays := 0                  # dots visits so far (the demonstration is the first time only)
 var _round_serial := 0           # counts rounds, so a nudge only speaks in the round it was timed for
-var _answered := false           # the child swept in this round
+var _watching := false           # the child has the ball and has not thrown it yet
 var _left := false               # the exit token ended the dots early
+var _tutorial: MotionTutorial    # while it runs
 
 @onready var _narrator := get_parent()
 
@@ -41,8 +42,10 @@ func _ready() -> void:
 	Events.reported.connect(func(what: StringName, _data: Dictionary) -> void:
 		if not _in_motion:
 			return
+		if what == &"motion_grab":
+			_watching = true
 		if what == &"motion_attempt":
-			_answered = true
+			_watching = false
 		if what == &"motion_wrong":
 			_narrator.say(WRONG_LINE))
 
@@ -50,8 +53,6 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	Motion.onion_voice = false
 	Lantern.dimmed = 0.0
-	if _veil_node != null and is_instance_valid(_veil_node):
-		_veil_node.queue_free()
 
 
 func in_motion() -> bool:
@@ -84,8 +85,10 @@ func run_motion() -> StringName:
 		await _narrator.say("But look—some of them are moving together.")
 		await get_tree().create_timer(0.7, false).timeout
 		await _narrator.say("Watch which way they go.")
-		await _tutorial(arrived)
-		await _narrator.say("Your turn! Sweep your hand the same way the dots are moving.")
+		if MotionTutorial.needed() and not _left:
+			await _teach(arrived)
+		else:
+			arrived.queue_free()
 	SceneMarker.show_text("Motion")
 	Motion.onion_voice = true
 	_in_motion = true
@@ -98,7 +101,8 @@ func run_motion() -> StringName:
 	var block := _plan.blocks[0]
 	var block_view := block.view
 	block.view = DIM   # every round runs (and is logged) in the dimmed room
-	await App.session.play(_plan, false)
+	if not _left:
+		await App.session.play(_plan, false)
 	block.view = block_view
 	_in_motion = false
 	if dev != null:
@@ -129,6 +133,8 @@ func leave() -> void:
 	if not _in_motion and _plays == 0:
 		return
 	_left = true
+	if _tutorial != null:
+		_tutorial.stop()
 	App.session.stop()   # the ✕ leaves the whole level, not just its block
 
 
@@ -195,54 +201,6 @@ func closing() -> void:
 	SceneMarker.show_text("End of session")
 
 
-## Scene 11: Home on the gear → Wei's room (his VR room, pets, stones, shop), through a slow, stationary fade
-## to dark, and back to the workshop exactly as it was. The room is Wei's Home module (☰ Menu → My room).
-func visit_home() -> void:
-	var home := App.module(&"Home")
-	if home == null or not home.has_method(&"open"):
-		return
-	await _fade(true)
-	Events.room_requested.emit()
-	await _fade(false)
-	while home.get(&"is_open"):
-		await get_tree().process_frame
-	await _fade(true)
-	await _fade(false)
-
-
-## A slow fade to dark and back (no camera movement), the same in and out of Wei's room.
-## A black sphere on the head, not a 2D layer: 2D layers don't reach the headset.
-func _fade(to_dark: bool, seconds := 0.8) -> void:
-	var material := _veil()
-	var tween := create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
-	tween.tween_property(material, ^"albedo_color:a", 1.0 if to_dark else 0.0, seconds)
-	await tween.finished
-	_veil_node.visible = material.albedo_color.a > 0.0
-
-
-var _veil_node: MeshInstance3D
-func _veil() -> StandardMaterial3D:
-	if _veil_node == null or not is_instance_valid(_veil_node):
-		_veil_node = MeshInstance3D.new()
-		_veil_node.name = "HomeVeil"
-		var sphere := SphereMesh.new()
-		sphere.radius = 0.25
-		sphere.height = 0.5
-		sphere.flip_faces = true
-		_veil_node.mesh = sphere
-		var material := StandardMaterial3D.new()
-		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		material.cull_mode = BaseMaterial3D.CULL_DISABLED
-		material.no_depth_test = true
-		material.render_priority = 127   # over everything, the room's panels included
-		material.albedo_color = Color(0, 0, 0, 0)
-		_veil_node.material_override = material
-		App.head().add_child(_veil_node)
-	_veil_node.visible = true
-	return _veil_node.material_override
-
-
 func _on_trial_ended(_skill: StringName, success: bool, _data: Dictionary) -> void:
 	if not _in_motion:
 		return
@@ -258,15 +216,13 @@ func _on_trial_started(_trial: StringName, _condition: Dictionary) -> void:
 	if not _in_motion:
 		return
 	_round_serial += 1
-	_answered = false
+	_watching = false
 	var serial := _round_serial
 	await get_tree().create_timer(NUDGE_AFTER, false).timeout
-	if _in_motion and serial == _round_serial and not _answered:
-		_narrator.say(NUDGE_LINE)   # once per round, before the 30 s time-out
+	if _in_motion and serial == _round_serial and _watching:
+		_narrator.say(NUDGE_LINE)   # once per round, before the time-out
 
 
-## The unscored demonstration (chat A's MotionTutorial): dots at full coherence, the teaching hand's
-## sideways sweep, Wei's effect once; nothing logged, no round. Onion turns to follow it.
 ## The intro's dots: how many (of all) move together on "But look—some of them are moving together."
 const ARRIVAL_TOGETHER := 0.35
 ## Their entrance: from this far below and behind the cloud's place (under the table's far edge), over this long.
@@ -296,17 +252,17 @@ func _arrive() -> MotionCloud:
 	return cloud
 
 
-func _tutorial(arrived: MotionCloud = null) -> void:
-	var tutorial := MotionTutorial.new()
-	add_child(tutorial)
-	var condition := _motion_condition()
+## The throw, shown and practised ([MotionTutorial]): unscored, no round. Onion turns to follow it.
+func _teach(arrived: MotionCloud) -> void:
+	_tutorial = MotionTutorial.new()
+	add_child(_tutorial)
 	var frame := _tutorial_frame()
-	tutorial.effect_started.connect(func() -> void:
+	_tutorial.effect_started.connect(func() -> void:
 		if _onion != null:
 			_onion.attend(frame.origin))
-	tutorial.play(condition, frame, arrived)
-	await tutorial.settled
-	tutorial.queue_free()
+	_tutorial.play(_motion_condition(), frame, arrived)
+	await _tutorial.settled
+	_tutorial = null
 	if _onion != null:
 		_onion.attend(null)
 

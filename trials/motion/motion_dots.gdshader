@@ -74,7 +74,7 @@ void process() {
 			USERDATA1.z = 1.0;
 		}
 		float t = flight_progress;
-		// The curve starts along the sweep and bends into the fixed impact point.
+		// The curve starts along the throw and bends into the fixed impact point.
 		vec3 bend = target * 0.65;
 		vec3 centre = mix(bend * t, mix(bend, flight_target, t), t);
 		// Flatten the cloud into the opening's footprint while keeping dots across its whole face.

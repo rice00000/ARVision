@@ -1,7 +1,7 @@
 extends Trial
 ## Read the flow: a seated 3D random-dot motion task. A cloud of dots floats
 ## ahead; some of them (coherence) move one way, the rest are noise. The child
-## sweeps a hand the way the flow goes and holds still.
+## takes a ball ([ThrowBall]), looks, and throws it the way the flow goes.
 ## Original design and shader by Megan (Mgharv), ported from XRVision.
 ##
 ## Axes: coherence (driven), competing (1 = the noise is one opposite flow, 0 =
@@ -13,135 +13,285 @@ extends Trial
 ## it, where dots fade in and out, gets extra dots at the same density, so
 ## [code]dots[/code] stay in the lit part and the signal share is the same.
 ## The dots' own shimmer plays from the cloud, looping, while they are shown.
-## Sweeps come from the rig, no pinch ([signal Events.sweeping]). The moment a
-## hand has gone the right way, the round is won. A sweep the wrong way counts a
-## try once that hand stops ([signal Events.swept]); one that turns straight into
-## the right way was a wind-up and counts nothing. Sweeps that set off in the
-## first [constant ARM_SECONDS] of a round are hands settling from the last
-## round, before the dots could be read: ignored. The flow stays the same until
-## the child finds it. While a judged sweep goes on, a white streak and a whoosh
-## show the hand was seen ([SweepTrail]), right or wrong alike.
-## Hint 1: every dot follows the flow.
-## With [member break_wall] (the tech demo), a right sweep also breaks the wall ahead.
 ##
-## Log (for the staff page's results, Nov 17; log only, stimuli and judging unchanged): every
-## motion_attempt, motion_windup, motion_round_interrupted and the round's trial_end carry
-## [method log_stamp]: the log version, the play mode, whether the level was pinned, and a
+## The dots start once the ball is in a hand. The ball lights up after a first look, and the side it
+## is then thrown to is the answer, given once. A right throw wins the round. After a wrong one every dot
+## shows the way they went, then the ball comes back and the dots draw a new way at the same coherence, so
+## trying one side after the other wins nothing. A throw before the ball lights up, or up, down or to a side
+## the dots never go, is no answer: the ball springs back and the same dots go on.
+## Hint 1: every dot follows the flow.
+## With [member break_wall] each right throw cracks the wall ahead, and the third breaks it ([WallBreak]);
+## the cracks last from round to round. The first time a player comes to it, [MotionTutorial] teaches the throw.
+##
+## Log (for the staff page's results): motion_attempt (a throw that answers), motion_grab, motion_early and
+## motion_dropped (thrown no way the dots go, or let go), motion_round_interrupted and the round's
+## trial_end carry [method log_stamp]: the log version, the play mode, whether the level was pinned, and a
 ## per-run round number, so a round's lines join up and dev or pinned runs never mix with play.
 ## A round that ends without being won (skipped, timed out, or the scene left) logs
-## motion_round_interrupted {trial, round, coherence_shown, help, seconds_shown, reason, ...}.
+## motion_round_interrupted; [code]grabs[/code] 0 there means the ball was never taken.
 
 const HEADINGS: Array[StringName] = [&"right", &"left", &"toward", &"away"]
 ## Flow of each heading in the cloud's frame: its -Z points away from the child.
 const FLOWS: Array[Vector3] = [Vector3.RIGHT, Vector3.LEFT, Vector3.BACK, Vector3.FORWARD]
-const ARM_SECONDS := 0.8
+const LATERAL := 5
+## How long every dot shows the way they went after a wrong throw, seconds.
+const SHOW_SECONDS := 1.5
+## Another look once help has come, seconds.
+const HELP_LOOK_SECONDS := 3.5
+## A ball nobody takes is spoken of after this long (sooner as a block starts), then again every so often, seconds.
+const REMIND_GRAB_AFTER := 6.0
+const REMIND_GRAB_FIRST := 1.0
+const REMIND_GRAB_EVERY := 10.0
+## A thrown ball that hits nothing flies this far, metres.
+const THROW_DISTANCE := 1.5
+const GRAB_LINE := "Put your hand on the ball."
+const THROW_LINE := "Throw!"
+const EARLY_LINE := "Wait until the ball lights up, then throw."
+const DROPPED_LINE := "Throw it the way the dots go."
 ## Version of the motion log lines. 1 = before Nov 17 (no log_version field). 2 adds
 ## motion_round_interrupted and [method log_stamp]. 3 (hub, Nov 17) adds view_dim, the room's dimming
-## during the round, so dimmed and undimmed rounds never pool. Raise it whenever a motion line changes meaning.
-const LOG_VERSION := 3
+## during the round, so dimmed and undimmed rounds never pool. 4: the answer is a thrown ball, not a sweep; each
+## try has its own heading. Raise it whenever a motion line changes meaning.
+const LOG_VERSION := 4
+
+enum Stage { GRAB, LOOK, SHOW, WON }
 
 ## Rounds started in this run; each round logs its own number ([code]round_serial[/code]).
 static var _rounds_started := 0
 
-## Tech demo: a right sweep breaks the real wall ahead ([WallBreak]).
+## Right throws crack and break the real wall ahead ([WallBreak]).
 @export var break_wall := false
 ## While Onion leads the motion route, it supplies the success and help narration.
 static var onion_voice := false
 @export var wall_style: WallBreak.Style = WallBreak.Style.CRACK
 
 var _rng := RandomNumberGenerator.new()
-## The cloud's frame, frozen at the start of the round; sweeps are judged in it.
+var _stage := Stage.GRAB
+## The cloud's frame, frozen at the start of the round; throws are judged in it.
 var _frame := Transform3D.IDENTITY
+var _home := Vector3.ZERO
 var _flow := Vector3.RIGHT
 var _dots := 0
 ## Dots following the flow now (all of them once help is on).
 var _signal_dots := 0
 var _tolerance := 0.0
 var _attempts: Array[Dictionary] = []
-## Per hand, its latest wrong-way sweep, waiting for the hand to stop.
-var _wrong: Dictionary[StringName, Dictionary] = {}
+var _grabs := 0
+var _early_throws := 0
+var _drops := 0
+## The round ended with the ball lit in the hand.
+var _never_dared := false
+## When these dots were first seen, and when the ball lit up (round seconds).
+var _seen_at := 0.0
+var _lit_at := 0.0
+var _show_until := 0.0
+var _remind_grab_at := 0.0
 ## This round's number in the run, and the share of dots following the flow as it began (before any help).
 var _serial := 0
 var _coherence_start := 0.0
 var _tutorial: MotionTutorial
-var _resume_at := ARM_SECONDS
+## The wall being broken, from its first crack.
+var _wall: WallBreak
 
 @onready var _cloud: MotionCloud = $Cloud
 @onready var _shimmer: AudioStreamPlayer3D = $Cloud/Shimmer
-@onready var _trails: Dictionary[StringName, SweepTrail] = {&"left": $LeftTrail, &"right": $RightTrail}
+@onready var _ball: ThrowBall = $Ball
 
 
-## Judges one sweep: [param displacement] in the cloud's frame. Only its level
-## part counts: the flow never rises or falls.
-static func classify(displacement: Vector3, expected: Vector3, tolerance: float) -> Dictionary:
-	var angle := rad_to_deg(Vector3(displacement.x, 0.0, displacement.z).angle_to(expected))
-	return {correct = angle <= tolerance, angle_degrees = angle, direction = displacement.normalized(),
-		distance_metres = displacement.length()}
+func _ready() -> void:
+	super()
+	_ball.taken.connect(_on_taken)
+	_ball.armed.connect(_on_armed)
+	_ball.early.connect(_on_early)
+	_ball.thrown.connect(_on_thrown)
+	_ball.slipped.connect(func(hand: StringName) -> void: _on_dropped(hand, &"let_go"))
 
 
 func _setup(round_condition: TrialCondition) -> void:
 	_attempts.clear()
-	_wrong.clear()
-	_resume_at = ARM_SECONDS
+	_grabs = 0
+	_early_throws = 0
+	_drops = 0
+	_tutorial_active = false
 	_rng.randomize()
-	var pinned := int(round_condition.value(&"direction"))
-	var heading := pinned - 1
-	if pinned == 0 or pinned == 5:
-		heading = _rng.randi_range(0, 1 if pinned == 5 else HEADINGS.size() - 1)
-	_flow = FLOWS[heading]
 	_dots = int(round_condition.value(&"dots"))
-	var coherence: float = round_condition.value(&"coherence")
-	var signal_dots := roundi(coherence * _dots)
+	_signal_dots = roundi(float(round_condition.value(&"coherence")) * _dots)
 	_tolerance = round_condition.value(&"tolerance")
 	_frame = App.reality.in_front(MotionCloud.distance(round_condition))
+	_home = ThrowBall.home(App.reality.placement_frame())
 	_cloud.global_transform = _frame
-	var trial_seed := _rng.randi_range(1, 1000000)
-	_signal_dots = signal_dots
 	_rounds_started += 1
 	_serial = _rounds_started
-	_coherence_start = float(signal_dots) / _dots
-	_cloud.show_flow(round_condition, _flow, _signal_dots, trial_seed)
-	_shimmer.play()
-	round_condition.set_value(&"heading", HEADINGS[heading])
-	round_condition.set_value(&"plane", &"lateral" if heading < 2 else &"depth")
-	round_condition.set_value(&"flow", _flow)
-	round_condition.set_value(&"signal_dots", signal_dots)
-	round_condition.set_value(&"seed", trial_seed)
-	instruct("Watch the dots. Sweep your hand the way most of them go.", false)
+	_coherence_start = float(_signal_dots) / _dots
+	round_condition.set_value(&"signal_dots", _signal_dots)
+	_draw()
+	instruct("Put your hand on the ball, watch the dots, and throw it the way most of them go.", false)
+	Events.trajectory_dynamic.emit(&"throw_ball", _ball.pose, {kind = "throw_ball", radius_m = _ball.radius(), compact = true})
+	if break_wall and condition.step > 0 and not condition.probe and MotionTutorial.needed():
+		_replay_tutorial(tutorial_intro)
+	else:
+		_offer_ball(REMIND_GRAB_FIRST if condition.round_index == 0 and not condition.probe else REMIND_GRAB_AFTER)
 
 
 func focus_point() -> Vector3:
 	return _cloud.global_position
 
 
-func _on_sweeping(hand: StringName, from: Vector3, to: Vector3, duration: float) -> void:
-	var onset := seconds() - duration
-	if onset < _resume_at:
+## Draws a new way for the dots, not shown yet.
+func _draw() -> void:
+	var pinned := int(condition.value(&"direction"))
+	var heading := pinned - 1
+	if pinned == 0 or pinned == LATERAL:
+		heading = _rng.randi_range(0, _ways().size() - 1)
+	_flow = FLOWS[heading]
+	var trial_seed := _rng.randi_range(1, 1000000)
+	_cloud.hide()
+	_cloud.show_flow(condition, _flow, _signal_dots, trial_seed)
+	_shimmer.stop()
+	condition.set_value(&"heading", HEADINGS[heading])
+	condition.set_value(&"plane", &"lateral" if heading < 2 else &"depth")
+	condition.set_value(&"flow", _flow)
+	condition.set_value(&"seed", trial_seed)
+
+
+## The ways the dots may go this round, so the sides a throw can mean.
+func _ways() -> Array[Vector3]:
+	return FLOWS.slice(0, 2) if int(condition.value(&"direction")) == LATERAL else FLOWS
+
+
+func _offer_ball(remind_after: float) -> void:
+	_stage = Stage.GRAB
+	_ball.wait_at(_home)
+	_remind_grab_at = seconds() + remind_after
+
+
+func _process(delta: float) -> void:
+	super(delta)
+	if not is_running() or _tutorial_active:
 		return
-	_trails[hand].show_sweep(from, to)
-	var result := classify(_frame.basis.inverse() * (to - from), _flow, _tolerance)
-	result.merge({trial = condition.trial, round = condition.round_index, hand = hand, from = from,
-		onset_seconds = onset, duration_seconds = duration,
-		help = hint_level, coherence_shown = float(_signal_dots) / _dots}, true)
-	result.merge(log_stamp(), true)
-	if not result.correct:
-		_wrong[hand] = result
+	if _stage == Stage.SHOW and seconds() >= _show_until:
+		_draw()
+		_offer_ball(REMIND_GRAB_AFTER)
+	elif _stage == Stage.GRAB and seconds() >= _remind_grab_at:
+		_remind_grab_at = seconds() + REMIND_GRAB_EVERY
+		say(GRAB_LINE)
+
+
+func _on_taken(hand: StringName) -> void:
+	_grabs += 1
+	_stage = Stage.LOOK
+	_report(&"motion_grab", {hand = hand, seconds = snappedf(seconds(), 0.001)})
+	if not _cloud.visible:
+		_cloud.show()
+		_cloud.restart()
+		_shimmer.play()
+		_seen_at = seconds()
+		if _attempts.is_empty():
+			wait_for_help(condition.help_after)
+		if _wall:
+			_wall.fade()
+
+
+func _on_armed() -> void:
+	_lit_at = seconds()
+	say(THROW_LINE)
+
+
+func _on_early(hand: StringName) -> void:
+	_early_throws += 1
+	_report(&"motion_early", {hand = hand, look_seconds = snappedf(seconds() - _seen_at, 0.001)})
+	say(EARLY_LINE)
+	_wait_again()
+
+
+func _on_dropped(hand: StringName, reason: StringName) -> void:
+	_drops += 1
+	_report(&"motion_dropped", {hand = hand, reason = reason})
+	_wait_again()
+
+
+## The ball is on its way back; the same dots go on.
+func _wait_again() -> void:
+	_stage = Stage.GRAB
+	_remind_grab_at = seconds() + REMIND_GRAB_AFTER
+
+
+func _on_thrown(hand: StringName, way: Vector3) -> void:
+	var local := _frame.basis.inverse() * way
+	var ways := _ways()
+	var side := ThrowBall.side(local, ways, _tolerance)
+	if side < 0:
+		_ball.spring_home()
+		say(DROPPED_LINE)
+		_on_dropped(hand, &"no_side")
 		return
-	# A wrong sweep that set off elsewhere was a wind-up; this sweep's own start bending in is not.
-	var windups := _wrong.values().filter(func(wrong: Dictionary) -> bool: return wrong.from != from)
-	for windup: Dictionary in windups:
-		Events.report(&"motion_windup", windup) # stamped with the attempt fields above
-	_wrong.clear()
+	var result := {correct = ways[side] == _flow, side = HEADINGS[side],
+		angle_degrees = snappedf(rad_to_deg(local.angle_to(_flow)), 0.1), direction = local.normalized(),
+		distance_metres = local.length(), hand = hand, seed = condition.value(&"seed"), help = hint_level,
+		coherence_shown = float(_signal_dots) / _dots, look_seconds = snappedf(seconds() - _seen_at, 0.001),
+		answer_seconds = snappedf(seconds() - _lit_at, 0.001)}
+	result.merge(log_stamp())
 	_attempts.append(result)
-	Events.report(&"motion_attempt", result)
+	_report(&"motion_attempt", result)
+	if result.correct:
+		_right(way)
+	else:
+		_wrong(way)
+
+
+func _right(way: Vector3) -> void:
+	_stage = Stage.WON
 	judge(&"good", _cloud.global_position)
+	if break_wall and not condition.probe:
+		_strike()
+	else:
+		_ball.fly_to(_ball.global_position + way.normalized() * THROW_DISTANCE, MotionCloud.FLIGHT_SECONDS)
+		_cloud.align()
+		if not onion_voice:
+			say("Yes! Now they all go together.")
+	finish(true, {first_attempt_correct = _attempts[0].correct})
+
+
+## The ball and the dots hit the wall together.
+func _strike() -> void:
+	if _wall == null:
+		var eye := App.head().global_position
+		_wall = WallBreak.stand(eye, eye.direction_to(_frame.origin), wall_style)
+	var breaks := _wall.cracks == WallBreak.CRACKS.size()
+	_ball.fly_to(_wall.global_position, MotionCloud.FLIGHT_SECONDS)
+	_wall.strike(_cloud, _frame.basis * _flow, breaks).tween_callback(_shimmer.stop)
 	if not onion_voice:
-		say("Yes! Now they all go together.")
-	_show_success()
-	finish(true, {attempts = _attempts.duplicate(), windups = windups.size(),
-		first_attempt_correct = _attempts[0].correct, first_onset_seconds = _attempts[0].onset_seconds,
-		response_onset_seconds = result.onset_seconds, gesture_seconds = result.duration_seconds,
-		angle_degrees = result.angle_degrees})
+		say("Yes! You broke the wall!" if breaks else "Yes! The wall is cracking.")
+	if breaks:
+		_wall = null
+
+
+## Every dot shows the way they went; then the ball comes back, and the dots draw again.
+func _wrong(way: Vector3) -> void:
+	_stage = Stage.SHOW
+	_show_until = seconds() + SHOW_SECONDS
+	judge(&"bad", _cloud.global_position)
+	count_try()
+	_ball.fly_to(_ball.global_position + way.normalized() * THROW_DISTANCE, MotionCloud.FLIGHT_SECONDS)
+	_cloud.set_signal_dots(_dots)
+	if onion_voice:   # in the workshop Onion says its own calm line (Scene 9, Megan Nov 17): MotionVisit hears this
+		Events.report(&"motion_wrong", {trial = condition.trial, round = condition.round_index})
+	else:
+		say("Not that way. They went this way. Try again.")
+
+
+## A lost round is too hard only for a child who threw the wrong way, or had the ball lit and never dared to: one
+## who never took it, or only threw early, has not learned the throw yet.
+func too_hard() -> bool:
+	return not _attempts.is_empty() or _never_dared
+
+
+func before_help() -> String:
+	return "" if _cloud.visible else GRAB_LINE
+
+
+func _report(what: StringName, data: Dictionary) -> void:
+	Events.report(what, data.merged({trial = condition.trial, round = condition.round_index}).merged(log_stamp()))
 
 
 ## What every motion log line of this round carries (log version 2).
@@ -169,8 +319,10 @@ func finish(success: bool, extra: Dictionary = {}) -> void:
 	if not is_running():
 		return
 	if not success:
+		_never_dared = _ball.state == ThrowBall.State.ARMED
 		_log_interrupted(&"timed_out" if extra.get("timed_out", false) else &"ended_unwon")
-	super(success, extra.merged(log_stamp(), true))
+	super(success, extra.merged({attempts = _attempts.duplicate(), grabs = _grabs, early_throws = _early_throws,
+		drops = _drops}).merged(log_stamp()))
 
 
 ## The facilitator skipped the round (see [Trial]).
@@ -182,23 +334,18 @@ func abandon() -> void:
 
 ## A round that ended without being won. Its first attempt, if there was one, still counts.
 func _log_interrupted(reason: StringName) -> void:
-	var first := {}
-	if not _attempts.is_empty():
-		var attempt: Dictionary = _attempts[0]
-		first = {correct = attempt.correct, help = attempt.help, coherence_shown = attempt.coherence_shown,
-			onset_seconds = attempt.onset_seconds}
-	var data := {trial = condition.trial, round = condition.round_index,
-		coherence_shown = float(_signal_dots) / maxi(_dots, 1), help = hint_level,
+	_report(&"motion_round_interrupted", {coherence_shown = float(_signal_dots) / _dots, help = hint_level,
 		seconds_shown = snappedf(seconds(), 0.001), reason = reason, attempts = _attempts.size(),
-		first_attempt = first}
-	Events.report(&"motion_round_interrupted", data.merged(log_stamp(), true))
-func _show_success() -> void:
-	if not break_wall or condition.probe:
-		_cloud.align()
-		return
-	var flow := _frame.basis * _flow
-	var flight := WallBreak.strike_with(_cloud, App.head().global_position, flow, wall_style)
-	flight.tween_callback(_shimmer.stop)
+		first_attempt = {} if _attempts.is_empty() else _attempts[0], grabs = _grabs, early_throws = _early_throws,
+		drops = _drops})
+
+
+## What the simulated child sees of the ball.
+func layout() -> Dictionary:
+	var ball := _tutorial.ball if _tutorial else _ball
+	return {ball = ball.global_position, home = _home, radius = ball.radius(), hand = ball.hand,
+		state = (ThrowBall.State.find_key(ball.state) as String).to_lower(), teaching = _tutorial != null,
+		heading = HEADINGS[maxi(_tutorial.heading, 0)] if _tutorial else condition.value(&"heading")}
 
 
 func _replay_tutorial(text: String) -> void:
@@ -206,56 +353,48 @@ func _replay_tutorial(text: String) -> void:
 		say(text)
 		return
 	_tutorial_active = true
-	_wrong.clear()
-	_cloud.hide()
-	_shimmer.stream_paused = true
-	Events.say(text)
+	_clear()
 	_tutorial = MotionTutorial.new()
 	add_child(_tutorial)
-	_tutorial.play(condition, _frame)
+	_tutorial.play(condition, _frame, null, text)
 	await _tutorial.settled
-	_tutorial.queue_free()
 	_tutorial = null
-	_cloud.show()
-	_shimmer.stream_paused = false
-	_resume_at = maxf(ARM_SECONDS, seconds() + 0.35)
+	if not is_running():
+		return
 	_tutorial_active = false
+	_draw()
+	_offer_ball(REMIND_GRAB_FIRST)
+
+
+func _clear() -> void:
+	_cloud.hide()
+	_shimmer.stop()
+	_ball.put_away()
 
 
 func _teardown() -> void:
 	if _tutorial:
 		_tutorial.stop()
-		_tutorial.queue_free()
-		_tutorial = null
-
-
-## The hand stopped after going the wrong way: that was its answer.
-func _on_swept(hand: StringName) -> void:
-	if not _wrong.has(hand):
-		return
-	var result: Dictionary = _wrong[hand]
-	_wrong.erase(hand)
-	_attempts.append(result)
-	Events.report(&"motion_attempt", result)
-	judge(&"bad", _cloud.global_position)
-	count_try()
-	if onion_voice:   # in the workshop Onion says its own calm line (Scene 9, Megan Nov 17): MotionVisit hears this
-		Events.report(&"motion_wrong", {trial = condition.trial, round = condition.round_index})
-	else:
-		say("Not that way. Watch the dots and try again.")
+	if _stage != Stage.WON:
+		_clear()
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_PAUSED:
-		_wrong.clear()
-	elif what == NOTIFICATION_EXIT_TREE and is_running():
+	if what != NOTIFICATION_EXIT_TREE:
+		return
+	if is_running():
 		_log_interrupted(&"left") # the scene changed or the app closed mid-round
+	if _wall and _wall.is_inside_tree():
+		_wall.heal()
 
 
 ## Help: every dot follows the flow.
 func _hint(_level: int) -> void:
 	_signal_dots = _dots
 	_cloud.set_signal_dots(_signal_dots)
+	if not _cloud.visible or _stage == Stage.SHOW:
+		return
+	_ball.look_longer(HELP_LOOK_SECONDS)
 	judge(&"hint", _cloud.global_position)
 	if not onion_voice:
-		say("Now every dot goes the same way. Watch, then sweep.")
+		say("Now every dot goes the same way. Watch, then throw.")

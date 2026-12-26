@@ -25,6 +25,9 @@ const HOOP_ENTRY_SECONDS := 0.1
 const TO_NET_SECONDS := 0.3
 const FREE_SECONDS := 2.4
 const IN_NET_SCALE := 0.7
+## Out of sight behind the child ([member gaze]) it flies this much faster, from this many degrees off the gaze.
+const HURRY := 3.0
+const OUT_OF_SIGHT := 80.0
 ## Positions inside the bag, reused in arrival order.
 const BAG_SPOTS: Array[Vector3] = [
 	Vector3(-0.045, 0.025, 0.07), Vector3(0.045, 0.025, 0.07),
@@ -38,6 +41,8 @@ var band := 0.15
 ## How fast they fly (m/s); [member slow] scales it (help).
 var speed := 0.2
 var slow := 1.0
+## Where the child faces, once they wait for the last ones to come round; ZERO: all fly at [member speed] everywhere.
+var gaze := Vector3.ZERO
 var rng := RandomNumberGenerator.new()
 
 var _state := PackedInt32Array()
@@ -254,6 +259,8 @@ func _direction(i: int) -> Vector3:
 func _fly(i: int, delta: float) -> void:
 	_aim[i] = rotate_toward(_aim[i], _aim_to[i], TURN * delta)
 	var velocity := _direction(i) * speed * slow
+	if gaze != Vector3.ZERO and rad_to_deg((_pos[i] - centre).slide(Vector3.UP).angle_to(gaze.slide(Vector3.UP))) > OUT_OF_SIGHT:
+		velocity *= HURRY
 	_flutter[i] += delta * 2.3
 	var flutter := sin(_flutter[i]) * 0.035
 	var level := centre.y + _height[i]

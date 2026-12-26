@@ -9,7 +9,7 @@ const NORMAL := preload("res://content/views/normal.tres")
 var save_key := "hub"
 ## Game ids played at least once (finished or left), the longest ago first.
 var played: Array[StringName] = []
-## One-time lines already said (&"stones", &"more").
+## One-time lines already said (&"welcome", &"shelf_awake").
 var said: Array[StringName] = []
 
 
@@ -52,6 +52,11 @@ func first_time(line: StringName) -> bool:
 	said.append(line)
 	Save.request()
 	return true
+
+
+## This child has been in the workshop before, or started a game in it (staff can send them straight to one).
+func been_here() -> bool:
+	return &"welcome" in said or &"game" in said or not played.is_empty()
 
 
 ## What the room shows in the hub (no game): the child's own filter, but Normal for one that lights only a game's focus.

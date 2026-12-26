@@ -4,7 +4,7 @@
 
 - **Play:** butterflies circle the seated child, 0.72 m from the eyes. The net lies on the table. The child reaches and pinches it, and it stays in that hand. The handle runs along the hand's aim ray (the cursor's ray on the PC), so the hoop is where the child aims. A hoop jump longer than 0.15 m in one tick is treated as tracking re-finding the hand, not a swing.
 - **Net:** the moving hoop checks every butterfly along its path. Depth gets extra reach (0.25 m, compared with 0.15 m across and up or down). Each catch flies through the hoop. The bag holds six and lets the oldest fly out as new ones arrive.
-- **Catch them all** (`butterfly.tres`, skill `butterfly_catch`): meet each butterfly head-on. Chasing it counts as a wrong try. Catch every butterfly to finish the round. Speed ranges from 0.1 to 0.4 m/s.
+- **Catch them all** (`butterfly.tres`, skill `butterfly_catch`): meet each butterfly head-on. Chasing it counts as a wrong try. Catch every butterfly to finish the round. Speed ranges from 0.1 to 0.4 m/s. The last two fly three times faster while out of sight behind the child, so nobody waits half a lap; in sight they keep the level's speed.
 - **Swarm** (`butterfly_swarm.tres`, skill `butterfly_swarm`): global motion with 90 butterflies.
   - A share of the swarm (coherence, 1 to 0.2) flies round with the flow; the rest fly every way, and half the noise trades places each second.
   - A swing against the flow wins when it ends with at least one catch. It scoops each butterfly it meets. With the flow counts as a try once the net stops. Turning straight into the right way forgives the wind-up (`catch_windup`).

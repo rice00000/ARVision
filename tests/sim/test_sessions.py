@@ -19,7 +19,9 @@ class ShippedPlans(SimCase):
         self.assertEqual([e["data"]["trial"] for e in ends], ["find"] * 14 + ["point_real"] * 3 + ["motion"] * 4)
         self.assertTrue(all(e["data"]["probe"] == (i < 3) for i, e in enumerate(ends)))
         self.assertTrue(all(e["data"]["level"] == 0.3 for e in ends[:3]), "the check-in runs at its fixed level")
-        self.assertEqual(len(self.reports(sim, "level")), 18, "every scored training round moves the staircase")
+        dazed = sum(kind == "motion" and "freeze" in taken for kind, _, taken in child.played)
+        self.assertEqual(len(self.reports(sim, "level")), 18 - dazed,
+                         "every scored training round moves the staircase, but the dots whose ball was never touched")
         views = [e["data"]["view"]["title"] for e in ends]
         self.assertEqual(views, ["Normal"] * 8 + ["High contrast"] * 3 + ["Spotlight"] * 3 + ["Normal"] * 7)
         said = [e["text"] for e in sim.events("said")]

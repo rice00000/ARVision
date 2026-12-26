@@ -20,6 +20,8 @@ var round_index := 0
 var round_id := ""
 ## Unscored check-in: no help, and the staircase does not move.
 var probe := false
+## The child's [member Vision.size_scale], already in the values.
+var size_scale := 1.0
 ## How the real world was shown (View.to_log()).
 var view: Dictionary = {}
 
@@ -42,5 +44,5 @@ func help_shown() -> bool:
 ## Everything above as one dictionary for the log.
 func to_log() -> Dictionary:
 	return {trial = trial, skill = skill, level = level, ladder = ladder, step = step, steps = steps,
-		help_after = help_after, round = round_index, round_id = round_id, probe = probe, view = view,
+		help_after = help_after, round = round_index, round_id = round_id, probe = probe, view = view, size_scale = size_scale,
 		values = _values.duplicate()}

@@ -20,11 +20,9 @@ const HOMES := {
 }
 
 var _ending: Node3D
-var _celebrating := false
 
 
 func _setup(round_condition: TrialCondition) -> void:
-	_celebrating = false
 	var table := App.reality.work_surface()
 	var seat := App.reality.facing_surface(table)
 	var height := seat.origin.y - App.rig.global_position.y
@@ -59,7 +57,7 @@ func _setup(round_condition: TrialCondition) -> void:
 	_ending = StudyEnding.new()
 	_board.add_child(_ending)
 	_ending.completed.connect(_study_finished)
-	instruct("Match each thing to its outline. Pinch, carry, then let go.")
+	instruct("Put each thing on its picture. Pinch, carry, then let go.")
 
 
 ## The nearest outline underneath the released object, independent of the held object's identity.
@@ -88,7 +86,7 @@ func _wrong_match() -> void:
 func _all_placed() -> void:
 	_celebrating = true
 	_hint_at = 0.0
-	say("All tidy! Someone can study here now.")
+	say("All tidy! Now a friend can study here.")
 	_ending.start(_keys)
 
 
@@ -108,15 +106,9 @@ func _tip() -> void:
 	say("Compare the whole shape, including handles and openings. You can turn a thing in your hand before choosing an outline.")
 
 
-func escalate() -> void:
-	if not _celebrating:
-		super.escalate()
-
-
 func _teardown() -> void:
 	super._teardown()
 	_ending.stop()
-	_celebrating = false
 
 
 func focus_point() -> Vector3:

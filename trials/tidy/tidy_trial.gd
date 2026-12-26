@@ -372,6 +372,7 @@ func _take(hand: StringName, thing: Target) -> void:
 				say("Look again. Which colour is different?")
 				return
 			_odd_found = true
+			answers += 1   # this is the answer; putting it away is not
 			_placement_outline.show()
 			_arm_hint()
 			say("Put it in the marked cubby.")
@@ -485,7 +486,10 @@ func _put(hand: StringName, cell: int) -> void:
 	var rest := _rest(thing, cell)
 	_move(thing, rest, 0.25).set_trans(Tween.TRANS_BOUNCE)
 	Events.play(&"place", rest)
-	judge(&"good", rest)
+	if _match == ODD_COLOUR:
+		Events.feedback.emit(&"good", rest)
+	else:
+		judge(&"good", rest)
 	_unhint()
 	if _match == ODD_COLOUR or _placed.size() == _things.size():
 		if _match == ODD_COLOUR:

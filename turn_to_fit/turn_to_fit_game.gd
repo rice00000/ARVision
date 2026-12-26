@@ -21,7 +21,7 @@ extends Node3D
 ##    Press the button when it fits."
 ## 5. The check-in: "Hold it still. Which shadow is it making?"; the child points at a card; the answer shows.
 ## 6. The ending line (4–5 fits: "There. Everything's found its place.", else "We can come back to these."),
-##    the window goes in place (≤ 0.5 s). The first full go earns magic stones (Wei's first-level reward).
+##    the window goes in place (≤ 0.5 s).
 ## Leaving early (the hub's exit token → [method leave]): the round is logged as interrupted, "We can come back
 ## to these.", the window goes.
 
@@ -47,6 +47,7 @@ const REVEAL := 2.5             # the answer stays up this long after each round
 const FREE_LOOK := 5.0          # the free look's longest wait (first go)
 const FREE_LOOK_TURNED := 0.8   # ...or until the shadow has changed this much (IoU with the first one)
 const CUP_MISSING_AFTER := 2.5  # seconds with no cup before "Hold the cup up…" (once per go)
+const NO_CUP := 60.0            # the free look with no cup this long: the go ends
 const APPEAR := 0.4
 const PROGRESS_FILE := "turn_to_fit_progress.dat"
 const GOLD := Color(0.95, 0.75, 0.20)
@@ -113,10 +114,10 @@ static func load_setup() -> Dictionary:
 static func progress() -> Dictionary:
 	var file := FileAccess.open(Profile.path(PROGRESS_FILE), FileAccess.READ)
 	if file == null:
-		return {goes = 0, stones = false}
+		return {goes = 0}
 	var data: Variant = file.get_var()
 	file.close()
-	return data if data is Dictionary else {goes = 0, stones = false}
+	return data if data is Dictionary else {goes = 0}
 
 
 static func save_progress(data: Dictionary) -> void:
@@ -181,17 +182,26 @@ func leave() -> void:
 		return
 	_ending = true
 	if game.playing:
-		Events.report(&"turn_to_fit_round", {mode = "turn" if game.mode == FitGame.Mode.TURN else "pick",
-			help = FitGame.HELP_NAMES[game.help] if game.mode == FitGame.Mode.TURN else "none",
-			card = matcher.names[game.card] if game.card >= 0 else "", chosen = "", result = "interrupted",
-			seconds = snappedf(game.time, 0.1), score = 0.0, next_help = FitGame.HELP_NAMES[game.help]})
+		_report_unanswered("interrupted")
 		game.playing = false
 	phase = &"left"
 	free_look = false
 	_finish(&"left", COME_BACK)
 
 
+func _report_unanswered(how: String) -> void:
+	Events.report(&"turn_to_fit_round", _what_is_played().merged({chosen = "", result = how,
+		seconds = snappedf(game.time, 0.1), score = 0.0, next_help = FitGame.HELP_NAMES[game.help]}))
+
+
+func _what_is_played() -> Dictionary:
+	return {mode = "turn" if game.mode == FitGame.Mode.TURN else "pick",
+		help = FitGame.HELP_NAMES[game.help] if game.mode == FitGame.Mode.TURN else "none",
+		card = matcher.names[game.card] if game.card >= 0 else ""}
+
+
 func _round_started() -> void:
+	Events.report(&"turn_to_fit_started", _what_is_played())
 	result = {}
 	_reveal_left = 0.0
 	if go.first_blind_now():
@@ -259,12 +269,15 @@ func _step(shape: PackedByteArray, dt: float) -> void:
 			_free_time += dt
 			if _free_time >= FREE_LOOK or ShapeCV.iou(_first_shape, shape) < FREE_LOOK_TURNED:
 				free_look = false
+		elif _missing >= NO_CUP:
+			leave()
 		_draw()
 		return
 	matcher.update(shape, dt)
 	if phase == &"turn" or phase == &"pick":
 		game.update(dt)
 		if go.tick(dt):
+			_report_unanswered("timeout")
 			_end()
 	_draw()
 
