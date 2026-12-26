@@ -5,7 +5,6 @@ extends TestCase
 
 const MotionTrial := preload("res://trials/motion/motion_trial.gd")
 const RANDOM := preload("res://trials/motion/motion.tres")
-const SETTLE := 0.55
 
 
 func test_a_won_round_and_its_attempts_carry_the_stamp() -> void:
@@ -14,8 +13,8 @@ func test_a_won_round_and_its_attempts_carry_the_stamp() -> void:
 	var reports := record(Events.reported)
 	App.session.run()
 	await until(_round_is.bind(0))
-	await _sweep(&"right", Vector3.LEFT)
-	await _sweep(&"right", Vector3.RIGHT)
+	await throw_ball(&"right", Vector3.LEFT)
+	await throw_ball(&"right", Vector3.RIGHT)
 	expect_eq(ended.size(), 1, "one round")
 	var data: Dictionary = ended[0][2]
 	expect_eq(data.log_version, MotionTrial.LOG_VERSION, "log version on the round")
@@ -37,9 +36,9 @@ func test_rounds_get_new_numbers_and_the_staircase_is_named() -> void:
 	var ended := record(Events.trial_ended)
 	App.session.run()
 	await until(_round_is.bind(0))
-	await _sweep(&"right", Vector3.RIGHT)
+	await throw_ball(&"right", Vector3.RIGHT)
 	await until(_round_is.bind(1))
-	await _sweep(&"right", Vector3.RIGHT)
+	await throw_ball(&"right", Vector3.RIGHT)
 	expect_eq(ended.size(), 2, "two rounds")
 	expect_eq(ended[0][2].level_source, "staircase", "no pin, no fixed difficulty")
 	expect_eq(ended[1][2].round_serial, ended[0][2].round_serial + 1, "the next round, the next number")
@@ -51,7 +50,7 @@ func test_a_pinned_level_is_logged_on_the_round() -> void:
 	App.session.run()
 	await until(_round_is.bind(0))
 	App.session.pin(0.5, {source = &"test"})
-	await _sweep(&"right", Vector3.RIGHT)
+	await throw_ball(&"right", Vector3.RIGHT)
 	expect_eq(ended[0][2].level_pinned, true, "pinned while it ran")
 	expect_eq(ended[0][2].level_source, "pinned", "named pinned")
 
@@ -85,7 +84,7 @@ func test_an_interrupted_round_keeps_its_first_answer_and_help() -> void:
 	var reports := record(Events.reported)
 	App.session.run()
 	await until(_round_is.bind(0))
-	await _sweep(&"right", Vector3.LEFT)
+	await throw_ball(&"right", Vector3.LEFT)
 	App.session.trial.escalate()
 	App.session.skip_block()
 	var line: Dictionary = _reports(reports, &"motion_round_interrupted")[0]
@@ -97,13 +96,13 @@ func test_an_interrupted_round_keeps_its_first_answer_and_help() -> void:
 	expect(line.coherence_start < 1.0, "it started lower: %s" % line.coherence_start)
 
 
-func test_help_before_the_first_sweep_is_on_the_attempt() -> void:
+func test_help_before_the_first_throw_is_on_the_attempt() -> void:
 	await boot(plan_of(RANDOM, 1, false, 0.4, null, {&"direction": 1.0}))
 	var reports := record(Events.reported)
 	App.session.run()
 	await until(_round_is.bind(0))
 	App.session.trial.escalate()
-	await _sweep(&"right", Vector3.RIGHT)
+	await throw_ball(&"right", Vector3.RIGHT)
 	var attempt: Dictionary = _reports(reports, &"motion_attempt")[0]
 	expect_eq(attempt.help, 1, "the first attempt was helped")
 
@@ -143,7 +142,7 @@ func test_play_mode_is_stamped_as_play() -> void:
 	var ended := record(Events.trial_ended)
 	App.session.run()
 	await until(_round_is.bind(0))
-	await _sweep(&"right", Vector3.RIGHT)
+	await throw_ball(&"right", Vector3.RIGHT)
 	expect_eq(ended[0][2].session_mode, "play", "play mode on the round")
 	PlayMode.reset_for_tests()
 
@@ -156,22 +155,3 @@ func _reports(reports: Array, what: StringName) -> Array:
 
 func _round_is(index: int) -> bool:
 	return App.session.trial != null and App.session.trial.is_running() and App.session.trial.condition.round_index == index
-
-
-func _sweep(side: StringName, flow: Vector3, length := 0.25) -> void:
-	var seconds := length / 0.8
-	var trial := App.session.trial
-	await until(func() -> bool: return not trial.is_running() or trial.seconds() >= MotionTrial.ARM_SECONDS)
-	var frame: Transform3D = trial.get("_frame")
-	var start := App.head().global_position + Vector3(-0.2 if side == &"left" else 0.2, -0.4, -0.4)
-	input.set_hand(side, Transform3D(Basis.IDENTITY, start))
-	await frames(2)
-	await _glide(side, start, start + frame.basis * flow * length, seconds)
-	await wait(SETTLE)
-
-
-func _glide(side: StringName, from: Vector3, to: Vector3, seconds: float) -> void:
-	var steps := maxi(1, roundi(seconds * Engine.physics_ticks_per_second))
-	for i in steps:
-		input.set_hand(side, Transform3D(Basis.IDENTITY, from.lerp(to, float(i + 1) / steps)))
-		await get_tree().physics_frame

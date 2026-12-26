@@ -1,8 +1,8 @@
 # Research trajectories
 
-The [staff page](staff-page.md) (More → Recording) selects Off, Compact (default), or Full for this save. Recordings use MCAP with Zstandard-compressed chunks in `user://profiles/<id>/trajectory/`. Frames use [Protobuf](../modules/trajectory/trajectory.proto). Events use JSON.
+The [staff page](staff-page.md) (Data → Hand recording) selects Off, Compact (default), or Full for this save. Recordings use MCAP with Zstandard-compressed chunks in `user://profiles/<id>/trajectory/`. Frames use [Protobuf](../modules/trajectory/trajectory.proto). Events use JSON.
 
-- **Compact** writes one file per measured round. At 12 Hz during active play it stores head position and each hand's palm, index tip and thumb tip in signed millimetres. CSV converts to metres and leaves unavailable measurements blank. Compact captures positions for analysis. Use Full to replay aim and rotations.
+- **Compact** writes one file per measured round. At 12 Hz during active play it stores head position and each hand's palm, index tip and thumb tip in signed millimetres. CSV (Data → Head and hands on the page, or the tool below) converts to metres and leaves unavailable measurements blank. Compact captures positions for analysis. Use Full to replay aim and rotations.
 - **Full** continuously stores head, aim and all joint poses every app frame, including menus. Select Full for input replay or rapid movement. `-- --trajectory` selects Full for the run.
 - **Events** use monotonic microseconds. Each segment fixes a coordinate frame until recenter. A round ID links the research log. In Compact, button edges, judgments and tracking changes retain their event times. Marker hand snapshots use millimetres in left/right palm, index, thumb order. Each key_point_tracking hand mask uses two bits per point (valid, tracked). Gap events mark writer backpressure.
 

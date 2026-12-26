@@ -2,8 +2,9 @@ extends Node
 ## Research log (autoload "Log"): one JSON object per line, one file per run,
 ## in <profile>/logs/<start time>.jsonl.
 ##
-## Every line has "type" and "time". Round lines carry the full condition,
-## including the view, so any result traces back to exactly what the child saw.
+## Every line has "type" and "time". The first says which build, headset and mode (dev or play) it was. Round lines
+## carry the full condition, including the view, so any result traces back to exactly what the child saw.
+## docs/data.md says what the team gets out of it.
 
 ## The file being written; empty until the first line.
 var file_path := ""
@@ -16,6 +17,7 @@ func _ready() -> void:
 		write({type = "block", index = index, info = info}))
 	Events.trial_started.connect(func(trial: StringName, condition: Dictionary) -> void:
 		write({type = "trial_start", trial = trial, condition = condition}))
+	Events.picked.connect(func(data: Dictionary) -> void: write({type = "pick", data = data}))
 	Events.trial_ended.connect(func(skill: StringName, success: bool, data: Dictionary) -> void:
 		write({type = "trial_end", skill = skill, success = success, data = data}))
 	Events.view_changed.connect(func(view: Dictionary) -> void:
@@ -66,4 +68,5 @@ func _open() -> void:
 	_file = FileAccess.open(file_path, FileAccess.READ_WRITE if FileAccess.file_exists(file_path) else FileAccess.WRITE)
 	_file.seek_end()
 	_file.store_line(JSON.stringify({type = "session", profile = String(Profile.id),
-		reality = App.reality.kind() if App.reality else "", time = Time.get_unix_time_from_system()}))
+		reality = App.reality.kind() if App.reality else "", mode = PlayMode.name(), device = OS.get_model_name(),
+		version = ProjectSettings.get_setting("application/config/version"), time = Time.get_unix_time_from_system()}))

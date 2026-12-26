@@ -26,12 +26,13 @@ body {
   font-variant-numeric: tabular-nums; -webkit-text-size-adjust: 100%;
   padding: env(safe-area-inset-top) max(16px, env(safe-area-inset-right)) calc(32px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
 }
-main, header, #pair { max-width: 1040px; margin: 0 auto; }
+#app, #pair { max-width: 560px; margin: 0 auto; }
 
-button, input {
+button, input, select {
   font: inherit; color: inherit; background: var(--paper); border: 1px solid var(--line); appearance: none;
   min-height: 52px; padding: 8px 12px; width: 100%;
 }
+select { appearance: auto; }
 button { cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 button:active { background: var(--ink); color: var(--paper); }
 button:disabled { color: var(--quiet); background: var(--wash); border-color: var(--wash); cursor: default; }
@@ -46,19 +47,24 @@ input:focus-visible { outline-offset: -1px; }
 .wrap button { width: auto; min-height: 44px; }
 .quiet { color: var(--quiet); }
 
-header { display: flex; justify-content: space-between; align-items: center; gap: 16px; min-height: 52px; border-bottom: 1px solid var(--ink); }
-#link { display: flex; align-items: center; gap: 8px; }
-#link::before { content: ""; width: 10px; height: 10px; background: var(--go); }
-#link.off::before { background: none; border: 2px solid var(--wrong); }
-#child { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#top { position: sticky; top: 0; z-index: 1; background: var(--paper); }
+header { display: flex; align-items: center; gap: 12px; padding: 12px 0; }
+header h2 { flex: 1; font-size: 1.15rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+header h2::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 10px; background: var(--go); }
+header.off h2::before { background: none; border: 2px solid var(--wrong); }
+header button { width: 128px; }
+nav { display: flex; border-bottom: 1px solid var(--ink); }
+nav button { flex: 1; padding: 8px 0; min-height: 48px; border: 0; background: none; color: var(--quiet); }
+nav button.on { background: none; color: var(--ink); font-weight: 600; box-shadow: inset 0 -3px var(--ink); }
 
 section { padding: 16px 0; border-bottom: 1px solid var(--line); display: grid; gap: 8px; }
+#who { display: grid; gap: 8px; margin-bottom: 8px; }
 h1 { font-size: 1.9rem; line-height: 1.15; font-weight: 650; letter-spacing: -0.02em; text-wrap: balance; }
 h2 { font-size: 1rem; font-weight: 600; }
 .head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
 
+#call, #who { margin-top: 16px; }
 #call { background: var(--call); color: var(--on-call); padding: 12px; font-weight: 600; }
-#bookmark { border: 1px solid var(--ink); padding: 12px; }
 #rounds { display: flex; gap: 10px; min-height: 18px; }
 #rounds svg { width: 18px; height: 18px; fill: none; stroke-width: 2.5; }
 .right { stroke: var(--go); } .right circle { fill: var(--go); } .helped { stroke: var(--quiet); } .wrong { stroke: var(--wrong); }
@@ -81,7 +87,6 @@ summary::after { content: "+"; font-size: 1.4rem; line-height: 1; }
 details[open] > summary::after { content: "\2212"; }
 summary span { margin-left: auto; color: var(--quiet); }
 details > div { display: grid; gap: 12px; padding: 4px 0 20px; }
-#games { gap: 0; padding: 0; }
 #games summary { min-height: 64px; }
 #games summary > div { flex: 1; }
 #games summary > div span { display: block; font-size: .875rem; }
@@ -89,7 +94,7 @@ details > div { display: grid; gap: 12px; padding: 4px 0 20px; }
 #games summary::after { width: 20px; text-align: center; }
 #games .single > summary { cursor: default; }
 #games .single > summary::after { content: none; }
-#games > details:last-child, #more details:last-child { border-bottom: 0; }
+#games > details:last-child, #setup > details:last-child { border-bottom: 0; }
 .list { display: grid; gap: 8px; }
 .list button { text-align: left; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .list button span { color: var(--quiet); font-size: .875rem; }
@@ -101,40 +106,52 @@ img { display: block; width: 100%; height: auto; background: #2b303d; aspect-rat
 #pair { min-height: 90vh; display: grid; align-content: center; gap: 16px; max-width: 360px; }
 #code { font-size: 2.4rem; letter-spacing: .4em; text-align: center; min-height: 80px; padding-left: calc(12px + .4em); }
 
-@media (min-width: 860px) {
-  main { display: grid; grid-template-columns: 5fr 6fr; gap: 0 48px; align-items: start; }
-  #live { position: sticky; top: 0; }
-}
+.save { display: grid; grid-template-columns: 1fr 52px; }
+.save > button:first-child { border-right: 0; }
+.save > button:last-child { justify-content: center; }
+.save > div { grid-column: 1 / -1; border: 1px solid var(--line); border-top: 0; padding: 8px; display: grid; gap: 8px; }
+.name { display: grid; grid-template-columns: 1fr 88px; gap: 8px; }
+progress { width: 100%; height: 6px; accent-color: var(--go); }
 </style>
 </head>
 <body>
 
 <form id="pair" hidden>
-  <h1>Enter the code</h1>
-  <p id="pair_text" class="quiet">It is on the card in the headset, and never changes. To see the card, pinch with the left palm up.</p>
+  <h1>Code</h1>
+  <p id="pair_text" class="quiet">On the card in the headset</p>
   <input id="code" inputmode="numeric" autocomplete="off" maxlength="4" aria-label="Code">
 </form>
 
 <div id="app" hidden>
-<header>
-  <div id="link" role="status">Connected</div>
-  <div id="child"></div>
-</header>
-<main>
-<div id="live">
+<div id="top">
+  <header id="link" role="status">
+    <h2 id="child"></h2>
+    <button id="pause" class="main" data-do="pause">Pause</button>
+  </header>
+  <nav>
+    <button data-tab="now">Now</button><button data-tab="games">Games</button><button data-tab="saves">Saves</button><button data-tab="data">Data</button><button data-tab="setup">Setup</button>
+  </nav>
+</div>
+
+<p id="call" role="alert" hidden>Asked for help</p>
+<div id="who" hidden>
+  <h2 id="who_text"></h2>
+  <div class="row"><button data-do="same_child">Yes</button><button data-do="new_child">New</button><button data-open="saves">Other</button></div>
+</div>
+
+<div id="now">
   <section>
     <h1 id="place"></h1>
-    <p id="now" class="quiet"></p>
+    <p id="line" class="quiet"></p>
     <div id="rounds" role="img"></div>
-    <p id="call" role="alert" hidden>Asked for help</p>
-    <p id="bookmark" hidden>Bookmark this page now. Next time the bookmark opens it, with no code.</p>
-    <button id="pause" class="main" data-do="pause">Pause</button>
+    <button id="goodbye" data-do="goodbye" data-sure="Finish?">Finish</button>
   </section>
 
   <section id="game" hidden>
-    <div class="row" id="in_round">
-      <button id="hint" data-do="hint">Give a hint</button>
-      <button data-do="stop" data-sure="Stop now?">Stop this game</button>
+    <div class="row">
+      <button id="hint" data-do="hint">Hint</button>
+      <button id="skip" data-do="skip" data-sure="Skip?">Skip</button>
+      <button data-do="stop" data-sure="Stop?">Stop</button>
     </div>
     <div id="difficulty">
       <div class="step">
@@ -142,79 +159,86 @@ img { display: block; width: 100%; height: auto; background: #2b303d; aspect-rat
         <div><b id="step"></b><span id="about"></span></div>
         <button id="harder" data-do="harder">Harder</button>
       </div>
-      <button id="stay" data-do="stay"></button>
+      <button id="stay" data-do="stay">Lock step</button>
     </div>
-    <button id="skip" data-do="skip" data-sure="Skip it?">Skip this part</button>
   </section>
 
   <section id="plane">
-    <div class="head"><h2>Table height</h2><p id="height_how" class="quiet"></p></div>
+    <h2>Table</h2>
     <div class="step">
-      <button data-do="down" aria-label="Lower the table by 2 cm">Lower</button>
-      <div><b id="height"></b><span>below the eyes</span></div>
-      <button data-do="up" aria-label="Raise the table by 2 cm">Raise</button>
+      <button data-do="down">Lower</button>
+      <div><b id="height"></b><span>below eyes</span></div>
+      <button data-do="up">Raise</button>
     </div>
     <div class="row">
-      <button id="align" data-do="align">Set from hands</button>
+      <button id="align" data-do="align">Set by hands</button>
       <button data-do="face">Bring in front</button>
     </div>
+    <p id="guessed" class="quiet">Height is a guess: the child's hands were not seen on the table</p>
   </section>
 </div>
 
-<div>
-  <details id="games_part" open>
-    <summary><h2 id="games_title">Start a game</h2></summary>
-    <div id="games"></div>
-  </details>
-  <section id="more">
-    <h2>More</h2>
-    <div>
-      <details id="look"><summary>How it looks<span id="look_now"></span></summary><div>
-        <p id="own_view" class="quiet"></p>
-        <h2>Start from</h2><div class="wrap" id="presets"></div>
-        <h2>Filter</h2><div class="wrap" id="filters"></div>
-        <div class="values" id="values"></div>
-        <button data-do="look_reset">Reset to normal</button>
-      </div></details>
-      <details><summary>Children</summary><div>
-        <div class="list" id="children"></div>
-        <form id="new_child" class="row"><input id="name" maxlength="20" autocomplete="off" placeholder="Name" aria-label="Name"><button>New child</button></form>
-        <p class="quiet">Each child keeps their own progress and look. Switching starts the opening.</p>
-      </div></details>
-      <details><summary>Difficulty and progress</summary><div>
-        <div class="values" id="ladders"></div>
-        <table><tbody id="skills"></tbody></table>
-        <button id="check_in" data-do="check_in">Offer a check-in next</button>
-      </div></details>
-      <details id="results"><summary>Dots results</summary><div>
-        <div class="wrap" id="groups"></div>
-        <div class="wrap" id="kinds"></div>
-        <img id="graph" alt="Graph of the dots rounds chosen above">
-        <div class="row"><button id="scope"></button><button id="task">Next task</button></div>
-      </div></details>
-      <details id="trajectory"><summary>Recording<span id="recording"></span></summary><div>
-        <div class="wrap" id="modes"></div>
-        <p class="quiet">Hands and objects during rounds. Compact is enough for replay.</p>
-      </div></details>
-      <details><summary>Session</summary><div>
-        <button data-do="opening" data-sure="Start again?">Start again from the opening</button>
-        <button data-do="hub" data-sure="Leave for the workshop?">Go to the workshop</button>
-        <button data-do="end" data-sure="Close the app?">End session and close the app</button>
-      </div></details>
-      <details><summary>Developer<span id="mode"></span></summary><div>
-        <div class="wrap" id="jumps"></div>
-        <div class="wrap">
-          <button data-do="mode">Switch dev / play</button>
-          <button id="zones" data-do="zones">Zones</button>
-          <button data-do="room_intro">Room intro</button>
-          <button data-do="cup_setup">Cup setup</button>
-        </div>
-        <p id="credits" class="quiet"></p>
-      </div></details>
-    </div>
+<div id="games"></div>
+
+<div id="saves">
+  <section>
+    <div class="list" id="children"></div>
+    <form id="new_child" class="name"><input id="name" maxlength="20" autocomplete="off" placeholder="Study code" aria-label="Study code"><button>New</button></form>
   </section>
+  <details id="gone"><summary>Removed</summary><div class="list" id="removed"></div></details>
 </div>
-</main>
+
+<div id="data">
+  <section>
+    <select id="whose" aria-label="Whose data"></select>
+    <div class="list" id="exports">
+      <button data-kind="results">Results<span>CSV</span></button>
+      <button data-kind="movement">Head and hands<span>CSV</span></button>
+      <button data-kind="everything">Everything<span>raw files</span></button>
+    </div>
+    <progress id="bar" hidden></progress>
+    <p id="exported" class="quiet" role="status" hidden></p>
+  </section>
+  <details id="results"><summary>Dots results</summary><div>
+    <div class="wrap" id="groups"></div>
+    <div class="wrap" id="kinds"></div>
+    <img id="graph" alt="Graph of the dots rounds chosen above">
+    <div class="row"><button id="scope"></button><button id="task">Next task</button></div>
+  </div></details>
+  <details id="trajectory"><summary>Hand recording<span id="recording"></span></summary><div>
+    <div class="wrap" id="modes"></div>
+  </div></details>
+</div>
+
+<div id="setup">
+  <details><summary>Look<span id="look_now"></span></summary><div>
+    <p id="own_view" class="quiet"></p>
+    <div class="wrap" id="presets"></div>
+    <h2>Filter</h2><div class="wrap" id="filters"></div>
+    <div class="values" id="values"></div>
+    <button data-do="look_reset">Reset</button>
+  </div></details>
+  <details><summary>Difficulty</summary><div>
+    <div class="values" id="ladders"></div>
+    <table><tbody id="skills"></tbody></table>
+    <button id="check_in" data-do="check_in">Offer a check-in</button>
+  </div></details>
+  <details><summary>Session</summary><div>
+    <button id="shared" data-do="shared">Ask who is playing</button>
+    <button data-do="opening" data-sure="Restart?">Restart from the opening</button>
+    <button data-do="hub" data-sure="Leave?">Go to the workshop</button>
+    <button data-do="end" data-sure="Close?">Close the app</button>
+  </div></details>
+  <details><summary>Developer<span id="mode"></span></summary><div>
+    <div class="wrap" id="jumps"></div>
+    <div class="wrap">
+      <button data-do="mode">Dev / play</button>
+      <button id="zones" data-do="zones">Zones</button>
+      <button data-do="cup_setup">Cup setup</button>
+    </div>
+    <p id="credits" class="quiet"></p>
+  </div></details>
+</div>
 </div>
 
 <script>
@@ -223,8 +247,8 @@ const CODE = "staff_code";
 // The code is in the link (#1234, which a browser never sends), so a bookmark opens the page by itself.
 let code = /^#\d{4}$/.test(location.hash) ? location.hash.slice(1) : localStorage.getItem(CODE) || "";
 onhashchange = () => location.reload();
-let playing = false;
 let known = "";          // what the folded part was read for
+let child = "", graphed = "";   // whose play it is, and whose results are drawn
 let results = null, chosen = {kind: "outcomes", group: "play", scope: "visit", task: 0};
 
 class Refused extends Error {}
@@ -242,15 +266,15 @@ async function ask(path, body) {
 function pair(status) {
   $("app").hidden = true;
   if ($("pair").hidden) { $("pair").hidden = false; $("code").value = ""; $("code").focus(); }
-  if (status === 429) $("pair_text").textContent = "Too many wrong codes. Wait a minute, then try again.";
-  else if (code) $("pair_text").textContent = "That is not the code. It is on the card in the headset.";
+  if (status === 429) $("pair_text").textContent = "Too many tries. Wait a minute";
+  else if (code) $("pair_text").textContent = "Wrong code. It is on the card in the headset";
   code = "";
 }
 $("code").oninput = async () => {
   if (!/^\d{4}$/.test($("code").value)) return;
   code = $("code").value;
   $("code").value = "";
-  try { show(await (await ask("/state")).json()); $("bookmark").hidden = false; } catch (e) { offline(e); }
+  try { show(await (await ask("/state")).json()); } catch (e) { offline(e); }
 };
 $("pair").onsubmit = e => e.preventDefault();
 
@@ -266,8 +290,9 @@ document.onvisibilitychange = () => { if (!document.hidden && code) ask("/state"
 function offline(e) {
   if (e instanceof Refused) return;
   $("link").className = "off";
-  $("link").textContent = "Can't reach the headset";
-  if ($("app").hidden && $("pair").hidden) { $("app").hidden = false; $("place").textContent = "Waiting for the headset"; }
+  $("pause").hidden = true;
+  text("child", "Headset not reachable");
+  if ($("app").hidden && $("pair").hidden) { $("app").hidden = false; }
 }
 
 const text = (id, value) => { if ($(id).textContent !== value) $(id).textContent = value; };
@@ -286,21 +311,24 @@ function show(s) {
   $("pair").hidden = true;
   $("app").hidden = false;
   $("link").className = "";
-  text("link", s.away ? "Headset menu is open" : "Connected");
+  $("pause").hidden = false;
   text("child", s.child);
   const g = s.game;
   text("place", g ? g.title : s.place);
-  const now = [];
+  const now = s.off ? ["Headset off"] : s.away ? ["Headset menu open"] : [];
   if (g) {
     if (g.level) now.push(g.level);
     if (g.check_in) now.push("Check-in");
     if (g.round) now.push(g.of > 0 ? `Round ${g.round} of ${g.of}` : `Round ${g.round}`, clock(g.seconds));
-    if (g.tries) now.push(g.tries === 1 ? "1 wrong try" : `${g.tries} wrong tries`);
+    if (g.tries) now.push(`${g.tries} wrong`);
     if (g.hints) now.push(g.hints === 1 ? "1 hint" : `${g.hints} hints`);
-  } else if (s.done) now.push("Starts again when the headset is put on");
-  text("now", now.join("  ·  "));
+  }
+  text("line", now.join("  ·  "));
   marks(g ? g.rounds : []);
   $("call").hidden = !(g && g.asked);
+  $("who").hidden = !s.asking;
+  text("who_text", `Still ${s.child}?`);
+  $("goodbye").hidden = !s.can_end || !!g;
 
   const pause = $("pause");
   pause.dataset.do = s.paused ? "resume" : "pause";
@@ -312,7 +340,6 @@ function show(s) {
     $("hint").disabled = !g.can_hint || s.paused;
     $("hint").hidden = $("difficulty").hidden = !g.playing;
     $("skip").hidden = !(g.blocks > 1);
-    if (g.blocks > 1) label($("skip"), `Skip this part (${g.block} of ${g.blocks})`);
     if (g.playing) {
       text("step", `Step ${g.step} of ${g.steps}`);
       text("about", g.about);
@@ -320,20 +347,24 @@ function show(s) {
       $("harder").disabled = g.step >= g.steps;
       $("stay").dataset.do = g.held ? "adapt" : "stay";
       $("stay").className = g.held ? "on" : "";
-      text("stay", g.held ? "Staying on this step. Tap to adapt again" : "Stay on this step");
+      text("stay", g.held ? "Step locked" : "Lock step");
     }
   }
 
   $("plane").hidden = !s.plane.seated;
   text("height", `${s.plane.cm} cm`);
-  text("height_how", s.plane.set ? "set for this child" : "usual height");
-  text("align", s.plane.aligning ? "Hands flat on the table…" : "Set from hands");
+  $("guessed").hidden = s.plane.set;
+  text("align", s.plane.aligning ? "Hands flat…" : "Set by hands");
   $("align").className = s.plane.aligning ? "on" : "";
 
-  if (playing !== !!g) { playing = !!g; $("games_part").open = !g; }   // in a game, the others fold away
-  text("games_title", g ? "Change game" : "Start a game");
   const reading = s.child + s.place + (g ? g.title + g.level : "");
   if (reading !== known) { known = reading; readMore(); }
+  if (s.child !== child) {   // never the last child's rounds under this one's name
+    child = s.child;
+    graphed = "";
+    $("graph").removeAttribute("src");
+  }
+  if (child !== graphed && $("results").open) readResults();
 }
 
 function marks(rounds) {
@@ -345,26 +376,33 @@ function marks(rounds) {
   $("rounds").setAttribute("aria-label", "Last rounds: " + rounds.map(r => MARKS[r][0]).join(", "));
 }
 
+// --- pages ---
+
+const TABS = [...document.querySelectorAll("[data-tab]")];
+function open(name) {
+  TABS.forEach(t => { t.className = t.dataset.tab === name ? "on" : ""; $(t.dataset.tab).hidden = t.dataset.tab !== name; });
+  if (code) readMore();
+  scrollTo(0, 0);
+}
+
 // --- buttons ---
 
 // A button with data-sure asks once more in its own place.
-function label(button, words) {
-  if (button.dataset.words) button.dataset.words = words; else if (button.textContent !== words) button.textContent = words;
-}
 function unsure(button) {
   if (!button.dataset.words) return;
   button.classList.remove("sure");
-  button.innerHTML = "";
-  button.textContent = button.dataset.words;
+  button.innerHTML = button.dataset.words;
   delete button.dataset.words;
 }
 document.addEventListener("click", async e => {
+  const tab = e.target.closest("[data-tab], [data-open]");
+  if (tab) return open(tab.dataset.tab || tab.dataset.open);
   const button = e.target.closest("button[data-do]");
   document.querySelectorAll("button.sure").forEach(b => b !== button && unsure(b));
   if (!button) return;
   if (button.dataset.sure && !button.dataset.words) {
-    button.dataset.words = button.textContent;
-    button.textContent = button.dataset.sure + " Tap again";
+    button.dataset.words = button.innerHTML;
+    button.textContent = button.dataset.sure;
     button.classList.add("sure");
     setTimeout(() => unsure(button), 4000);
     return;
@@ -424,30 +462,31 @@ async function readMore() {
     d.open = open.has(game.id);
     list.className = "list";
     list.append(...game.levels.map(level => side(button(level.title, "play", {game: game.id, level: level.id}),
-      level === next ? "next for this child" : level.done ? "done" : "")));
+      level === next ? "next" : level.done ? "done" : "")));
     d.append(list);
     return d;
   }));
 
   const l = m.look;
   text("look_now", l.filter);
-  text("own_view", l.own_view ? `This game shows its own look: ${l.own_view}` : "");
+  text("own_view", l.own_view ? `This game: ${l.own_view}` : "");
   $("own_view").hidden = !l.own_view;
   fill("presets", l.presets.map(p => button(p, "preset", {to: p}, p === l.preset)));
   fill("filters", l.filters.map(f => button(f, "filter", {to: f}, f === l.filter)));
   fill("values", l.values.map(([field, name, value]) => stepper(value, name, "look", {field})));
 
-  fill("children", m.children.map(c => {
-    const when = c.now ? "playing now" : c.played ? new Date(c.played * 1000).toLocaleDateString(undefined, {day: "numeric", month: "short", year: "numeric"}) : "not played yet";
-    const b = side(button(c.name, "child", {id: c.id}, c.now), when);
-    b.disabled = c.now;
-    b.dataset.sure = `Switch to ${c.name}?`;
-    return b;
-  }));
+  if (!$("children").querySelector("input:focus")) fill("children", m.children.map(c => save(c, m)));
+  $("gone").hidden = !m.removed.length;
+  fill("removed", m.removed.map(c => side(button(c.name, "restore", {id: c.id}), "Restore")));
+  names = m.children.concat(m.removed).map(c => c.name);
+  const whose = $("whose").value;
+  fill("whose", [new Option("All children", ""), ...m.children.concat(m.removed).map(c => new Option(c.name, c.id))]);
+  $("whose").value = whose;
+  $("shared").className = m.shared ? "on" : "";
   fill("ladders", m.ladders.map(l => {
     const card = document.createElement("div");
-    card.append(stepper(l.title, `Step ${l.step} of ${l.steps}, ` + (l.rounds ? `${l.rounds} rounds played` : "not played yet"),
-      "ladder", {id: l.id}, l.step <= 1, l.step >= l.steps), button(l.held ? "Staying on this step" : "Stay on this step",
+    card.append(stepper(l.title, `Step ${l.step} of ${l.steps}`,
+      "ladder", {id: l.id}, l.step <= 1, l.step >= l.steps), button(l.held ? "Step locked" : "Lock step",
       "ladder_stay", {id: l.id, on: !l.held}, l.held));
     return card;
   }));
@@ -457,7 +496,7 @@ async function readMore() {
     return tr;
   }));
   $("check_in").hidden = !m.check_in;
-  if (m.check_in) { $("check_in").disabled = m.check_in.asked; text("check_in", m.check_in.asked ? "Check-in comes next" : "Offer a check-in next"); }
+  if (m.check_in) { $("check_in").disabled = m.check_in.asked; text("check_in", m.check_in.asked ? "Check-in is next" : "Offer a check-in"); }
   $("trajectory").hidden = !m.trajectory;
   if (m.trajectory) {
     text("recording", m.trajectory.status);
@@ -468,20 +507,103 @@ async function readMore() {
   $("zones").hidden = !m.developer.zones;
   text("credits", m.credits);
 }
-document.querySelectorAll("#more details").forEach(d => d.addEventListener("toggle", () => {
+document.querySelectorAll("#data details, #setup details").forEach(d => d.addEventListener("toggle", () => {
   if (d.open) d.id === "results" ? readResults() : readMore();
 }));
+
+// --- saves ---
+
+let names = [], opened = "";   // the save whose name, pet and Remove are unfolded
+function save(c, m) {
+  const row = document.createElement("div"), more = document.createElement("button");
+  const when = c.now ? "loaded" : c.played ? new Date(c.played * 1000).toLocaleDateString(undefined, {day: "numeric", month: "short", year: "numeric"}) : "new";
+  const load = side(button(c.name, "child", {id: c.id}, c.now), when);
+  load.disabled = c.now;
+  load.dataset.sure = `Load ${c.name}?`;
+  more.textContent = "⋯";
+  more.ariaLabel = `Change ${c.name}`;
+  more.onclick = () => { opened = opened === c.id ? "" : c.id; readMore(); };
+  row.className = "save";
+  row.append(load, more);
+  if (opened !== c.id) return row;
+  const box = document.createElement("div"), form = document.createElement("form"), field = $("name").cloneNode();
+  field.id = "";
+  field.value = c.name;
+  form.className = "name";
+  form.append(field, Object.assign(document.createElement("button"), {textContent: "Rename"}));
+  form.onsubmit = e => {
+    e.preventDefault();
+    if (field.value.trim() !== c.name && taken(field)) return;
+    document.activeElement.blur();
+    opened = "";
+    act({do: "rename", id: c.id, name: field.value});
+  };
+  box.append(form);
+  if (c.now && m.pet) box.append(button(m.pet.on ? "Pet on" : "Pet off", "pet", {id: c.id, on: !m.pet.on}, m.pet.on));
+  if (!c.now) { const b = button("Remove", "remove", {id: c.id}); b.dataset.sure = `Remove ${c.name}?`; box.append(b); }
+  row.append(box);
+  return row;
+}
+// Two saves with one name would be one child in the data, also when one of them was removed.
+function taken(field) {
+  field.setCustomValidity(names.includes(field.value.trim()) ? "Name already used" : "");
+  field.oninput = () => field.setCustomValidity("");
+  return !field.reportValidity();
+}
 $("new_child").onsubmit = e => {
   e.preventDefault();
+  if (taken($("name"))) return;
   act({do: "new_child", name: $("name").value});
   $("name").value = "";
+};
+
+// --- the data ---
+
+// The headset packs it, then every byte comes over; only a whole file is saved.
+const pause = ms => new Promise(done => setTimeout(done, ms));
+$("exports").onclick = async e => {
+  const kind = e.target.closest("button")?.dataset.kind;
+  if (!kind) return;
+  const say = (words, part) => { $("exported").hidden = false; text("exported", words); $("bar").value = part; };
+  const megabytes = bytes => bytes < 1e6 ? Math.ceil(bytes / 1e3) + " KB" : (bytes / 1e6).toFixed(1) + " MB";
+  const whose = $("whose").value ? $("whose").selectedOptions[0].text : "all", all = [...$("exports").children];
+  all.forEach(b => b.disabled = true);
+  $("bar").hidden = false;
+  say("Packing…", 0);
+  try {
+    const {id} = await (await ask("/export?" + new URLSearchParams({kind, save: $("whose").value}))).json();
+    for (let packed = {}, lost = 0; !packed.ready; await pause(400)) {
+      try { packed = await (await ask("/export?id=" + id)).json(); lost = 0; } catch (e) { if (+e.message === 404 || ++lost > 60) throw e; continue; }   // else out of reach for now
+      $("bar").value = packed.progress;
+    }
+    const answer = await fetch("/file?id=" + id, {headers: {"X-Code": code}});
+    if (!answer.ok) throw new Error(answer.status);
+    const size = +answer.headers.get("Content-Length"), parts = [], reader = answer.body.getReader();
+    let got = 0;
+    for (let piece = await reader.read(); !piece.done; piece = await reader.read()) {
+      parts.push(piece.value);
+      got += piece.value.length;
+      say(`${megabytes(got)} of ${megabytes(size)}`, got / size);
+    }
+    if (got !== size) throw new Error("cut off");
+    const link = document.createElement("a"), now = new Date();
+    const day = new Date(now - now.getTimezoneOffset() * 60000).toISOString().slice(0, 16).replace(":", "").replace("T", "_");
+    link.href = URL.createObjectURL(new Blob(parts, {type: "application/zip"}));
+    link.download = `arvision_${kind}_${whose.replace(/[^\p{L}\p{N}_-]+/gu, "-")}_${day}.zip`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+    say(`Saved, ${megabytes(size)}`, 1);
+  } catch (e) { say("Not saved. Try again", 0); }
+  $("bar").hidden = true;
+  all.forEach(b => b.disabled = false);
 };
 
 // --- results ---
 
 const KINDS = {outcomes: "Rounds", timing: "Time", coherence: "Coherence"};
 async function readResults() {
-  try { results = await (await ask("/results")).json(); } catch (e) { return offline(e); }
+  graphed = child;
+  try { results = await (await ask("/results")).json(); } catch (e) { graphed = ""; return offline(e); }
   if (!results.groups.find(g => g.id === chosen.group && g.rounds)) chosen.group = results.open;
   drawResults();
 }
@@ -500,16 +622,20 @@ async function drawResults() {
     .map(k => pick(KINDS[k], {kind: k, scope: k === "coherence" ? "all" : "visit"}, k === chosen.kind)));
   text("scope", chosen.scope === "all" ? "All visits" : "This visit");
   $("task").hidden = chosen.kind !== "coherence" || group.tasks.length < 2;
+  const whose = child;
   try {
     const picture = await (await ask("/graph?" + new URLSearchParams(chosen))).blob();
+    if (whose !== child) return;
     URL.revokeObjectURL($("graph").src);
     $("graph").src = URL.createObjectURL(picture);
-  } catch (e) { offline(e); }
+  } catch (e) { graphed = ""; offline(e); }
 }
 $("scope").onclick = () => { chosen.scope = chosen.scope === "all" ? "visit" : "all"; drawResults(); };
 $("task").onclick = () => { chosen.task++; drawResults(); };
 
-if (code) tick(); else { pair(); tick(); }
+open("now");
+if (!code) pair();
+tick();
 </script>
 </body>
 </html>

@@ -33,7 +33,10 @@ const LAST_ROUNDS := 10
 ## These need a round, which may have ended since the page last looked.
 const IN_A_BLOCK: Array[StringName] = [&"hint", &"easier", &"harder", &"stay", &"adapt", &"skip"]
 const TRAJECTORY_MODES: Array[StringName] = [&"off", &"compact", &"full"]
-const CREDITS := "Study desk models. Notebook and Pencil by Poly by Google, CC BY 3.0, via Poly Pizza (poly.pizza/m/aXVPyk0zekf, poly.pizza/m/3Sd2klX0_s4, creativecommons.org/licenses/by/3.0/): rescaled, rotated, grouped; outlines derived. Mug: Kenney. Headphones: CreativeTrio. Student, chair, plant: Quaternius. Wood: Rob Tuytel, Poly Haven. All CC0."
+const CREDITS := "Study desk: wood by Rob Tuytel (Poly Haven), CC0."
+
+## Packed data nobody fetched is thrown away after this long.
+const UNCLAIMED_USEC := 600_000_000
 
 var server := StaffServer.new()
 var card := StaffCard.new()
@@ -43,7 +46,11 @@ var _games: Array[Dictionary] = []
 ## The rounds since the game began, newest last: &"right", &"helped" or &"wrong".
 var _rounds: Array[StringName] = []
 var _child_name := ""
+var _reached := false
 var _hands: FlatHands
+## Data being packed for the page, by id, and those that are ready.
+var _exports: Dictionary[String, DataExport] = {}
+var _packed: Array[String] = []
 var _align_left := 0.0
 var _step_left := 0.0
 var _actions: Dictionary[StringName, Callable] = {
@@ -53,9 +60,11 @@ var _actions: Dictionary[StringName, Callable] = {
 	&"adapt": _stay.bind(false), &"skip": _skip, &"stop": _stop, &"play": _play, &"opening": _go.bind(&"opening"),
 	&"hub": _go.bind(&"hub"),
 	&"preset": _preset, &"filter": _filter, &"look": _look, &"look_reset": Vision.reset,
-	&"child": _child, &"new_child": _new_child, &"check_in": _check_in,
+	&"child": _child, &"new_child": _new_child, &"rename": _rename, &"remove": _remove, &"restore": _restore,
+	&"same_child": _same_child, &"shared": _shared, &"pet": _pet,
+	&"goodbye": _goodbye, &"check_in": _check_in,
 	&"ladder": _ladder, &"ladder_stay": _ladder_stay,
-	&"trajectory": _trajectory, &"mode": _mode, &"jump": _jump, &"zones": _zones, &"room_intro": _room_intro,
+	&"trajectory": _trajectory, &"mode": _mode, &"jump": _jump, &"zones": _zones,
 	&"cup_setup": _cup_setup, &"end": _end,
 }
 
@@ -82,6 +91,8 @@ func _ready() -> void:
 	Events.trial_ended.connect(_on_round)
 	Events.scene_changing.connect(func() -> void: _step_left = 0.0)
 	if not PlayMode.testing_now():
+		for left in DirAccess.get_files_at(DataExport.FOLDER):   # packed but never fetched
+			DirAccess.remove_absolute(DataExport.FOLDER.path_join(left))
 		server.start()
 		tell_staff()
 
@@ -98,8 +109,10 @@ func _exit_tree() -> void:
 
 
 func _process(delta: float) -> void:
-	if card.visible and server.connected():
-		card.shut_address()
+	if server.connected() != _reached:
+		_reached = not _reached
+		if _reached:
+			card.shut_address()   # opened by hand later, it stays: another phone may need the code
 	if _hands:
 		_align_left -= delta
 		if _hands.watch(delta, true):
@@ -130,9 +143,59 @@ func _answer(route: String, asked: Dictionary) -> Variant:
 			return _results.about()
 		"GET /graph":
 			return await _results.picture(asked)
+		"GET /export":
+			return _export(asked)
+		"GET /file":
+			return _file(asked)
 		"POST /do":
 			return act(asked)
 	return null
+
+
+## Starts packing the data, or says how far it is: {kind, save} (no save: all) -> {id}, {id} -> {id, progress, ready}.
+func _export(asked: Dictionary) -> Variant:
+	if not asked.has("id"):
+		var export := DataExport.of_this_headset(StringName(str(asked.get("save", ""))))
+		export.kind = StringName(str(asked.get("kind", "")))
+		for old: String in _packed.filter(func(packed: String) -> bool: return Time.get_ticks_usec() - int(packed) > UNCLAIMED_USEC):
+			_packed.erase(old)
+			_exports.erase(old)
+			DirAccess.remove_absolute("%s/%s.zip" % [DataExport.FOLDER, old])
+		var id := str(Time.get_ticks_usec())
+		export.path = "%s/%s.zip" % [DataExport.FOLDER, id]
+		Events.report(&"facilitator", {do = "export", kind = export.kind})
+		_exports[id] = export
+		_pack(export, id)
+		return {id = id}
+	if not _exports.has(asked.id):
+		return null
+	return {progress = _exports[asked.id].progress, ready = asked.id in _packed}
+
+
+## Beside play, on a thread of its own. One that failed (no room left) is gone, and the page says so.
+func _pack(export: DataExport, id: String) -> void:
+	var worker := Thread.new()
+	worker.start(export.pack, Thread.PRIORITY_LOW)
+	while worker.is_alive():
+		await get_tree().process_frame
+	var error: Error = worker.wait_to_finish()
+	if error == OK:
+		_packed.append(id)
+	else:
+		push_error("[Export] %s: %s" % [error_string(error), export.path])
+		_exports.erase(id)
+		DirAccess.remove_absolute(export.path)
+
+
+## The packed file, once: the server deletes it after sending.
+func _file(asked: Dictionary) -> FileAccess:
+	var id := str(asked.get("id", ""))
+	if id not in _packed:
+		return null
+	_packed.erase(id)
+	var path := _exports[id].path
+	_exports.erase(id)
+	return FileAccess.open(path, FileAccess.READ)
 
 
 ## What is happening now. Asked for all the time, so nothing here reads a file.
@@ -140,8 +203,11 @@ func state() -> Dictionary:
 	var hub := App.hub
 	if _child_name.is_empty():
 		_child_name = Profile.label()
+	var handover := App.module(&"Handover") as Handover
 	return {child = _child_name, place = _place(), done = hub != null and hub.state == &"closed",
+		asking = handover != null and handover.asking, can_end = hub != null and hub.state in [&"hub", &"pet", &"game"],
 		paused = paused(), away = App.pause_reasons().has(&"headset"),
+		off = App.pause_reasons().has(&"off_head"),
 		plane = {seated = App.reality.fixed_plane, cm = roundi(App.reality.plane_below_eye() * 100.0),
 			set = App.reality.height_set, aligning = _hands != null},
 		game = _game()}
@@ -151,8 +217,7 @@ func state() -> Dictionary:
 func _place() -> String:
 	var hub := App.hub
 	if hub:
-		return {&"home": "Virtual Workshop", &"closing": "Saying goodbye", &"closed": "Finished",
-			&"check_in": "Check-in"}.get(hub.state, "Workshop")
+		return {&"closing": "Saying goodbye", &"closed": "Finished", &"check_in": "Check-in"}.get(hub.state, "Workshop")
 	var intro := App.main.intro()
 	if intro:
 		return "Finding the seat" if intro.setting_up() else "Opening"
@@ -198,7 +263,9 @@ func more() -> Dictionary:
 	var intro := App.main.intro()
 	var trajectory := App.module(&"Trajectory")
 	var check_ins := App.module(&"CheckIns") as CheckIns
-	return {games = _games.map(_game_card), look = _look_card(), children = _children(),
+	var companion := App.module(&"Companion") as Companion
+	return {games = _games.map(_game_card), look = _look_card(), children = _children(), removed = _cards(Profile.removed()), shared = Profile.shared(),
+		pet = {on = companion.on} if companion else null,
 		ladders = Ladders.all.map(_ladder_card), skills = _skills(check_ins),
 		check_in = {asked = check_ins.asked()} if check_ins else null,
 		trajectory = {mode = trajectory.mode, modes = TRAJECTORY_MODES, status = trajectory.status_text()} if trajectory else null,
@@ -232,11 +299,15 @@ func _look_card() -> Dictionary:
 
 
 func _children() -> Array:
-	var saves := Profile.saves().map(func(save: StringName) -> Dictionary:
-		return {id = save, name = Profile.label(save), played = Profile.played(save), now = save == Profile.id})
+	var saves := _cards(Profile.saves())
 	saves.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		return a.now or (not b.now and a.played > b.played))
 	return saves
+
+
+func _cards(saves: Array[StringName]) -> Array:
+	return saves.map(func(save: StringName) -> Dictionary:
+		return {id = save, name = Profile.label(save), played = Profile.played(save), now = save == Profile.id})
 
 
 func _ladder_card(ladder: Ladder) -> Dictionary:
@@ -408,6 +479,50 @@ func _new_child(asked: Dictionary) -> void:
 	_switch_to(Profile.new_save(str(asked.get("name", "")).strip_edges().left(NAME_LENGTH)))
 
 
+func _rename(asked: Dictionary) -> void:
+	var save := StringName(str(asked.get("id", "")))
+	var title := str(asked.get("name", "")).strip_edges().left(NAME_LENGTH)
+	if save in Profile.saves() and title:
+		Profile.rename(save, title)
+		_child_name = ""
+
+
+## Off the list; its files stay for the export, and it can come back.
+func _remove(asked: Dictionary) -> void:
+	var save := StringName(str(asked.get("id", "")))
+	if save in Profile.saves() and save != Profile.id:
+		Profile.remove(save)
+
+
+func _restore(asked: Dictionary) -> void:
+	var save := StringName(str(asked.get("id", "")))
+	if save in Profile.removed():
+		Profile.restore(save)
+
+
+## Staff answer for the child: this is the one named on the page.
+func _same_child() -> void:
+	(App.module(&"Handover") as Handover).answer(true)
+
+
+## Whether the headset asks who is playing.
+func _shared() -> void:
+	Profile.set_shared(not Profile.shared())
+
+
+## The pet, for this child: on or off (a study arm without it). A page that still shows the last child changes nothing.
+func _pet(asked: Dictionary) -> void:
+	if StringName(str(asked.get("id", ""))) == Profile.id:
+		(App.module(&"Companion") as Companion).turn(asked.get("on") == true)
+
+
+## Time is up: the game stops and the workshop says goodbye.
+func _goodbye() -> void:
+	_pause(false)
+	if App.hub:
+		App.hub.say_goodbye()
+
+
 ## Another child: the opening starts for them.
 func _switch_to(save: StringName) -> void:
 	_pause(false)
@@ -450,11 +565,6 @@ func _jump(asked: Dictionary) -> void:
 
 func _zones() -> void:
 	Events.intro_zones_requested.emit()
-
-
-func _room_intro() -> void:
-	_pause(false)
-	Events.room_intro_requested.emit()
 
 
 func _cup_setup() -> void:

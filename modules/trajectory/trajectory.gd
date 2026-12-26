@@ -27,6 +27,7 @@ var _start_us := 0
 var _segment := 0
 var _from_world := Transform3D.IDENTITY
 var _round: TrialCondition
+var _round_us := 0   # when it began
 var _objects: Dictionary[StringName, Dictionary] = {}
 var _dynamic: Array[Dictionary] = []
 var _next_id := 0
@@ -145,7 +146,8 @@ func _start(compact: bool, preparing := false) -> bool:
 		scene = App.main.current_scene, paused = get_tree().paused, pause_reasons = App.pause_reasons()})
 	_new_segment("start")
 	if _round:
-		_event("round_start", {condition = _round.to_log(), already_running = not preparing})
+		_event("round_start", {condition = _round.to_log(), already_running = not preparing,
+			elapsed = (int(clock_usec.call()) - _round_us) / 1e6})
 	for entry in _objects.values():
 		_write_registration(entry)
 	set_process(true)
@@ -194,6 +196,7 @@ func _round_id() -> String:
 
 func _round_open(condition: TrialCondition) -> void:
 	_round = condition
+	_round_us = clock_usec.call()
 	if mode == &"compact" and not _active:
 		_start(true, true)
 		return

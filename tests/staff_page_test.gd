@@ -14,8 +14,8 @@ func _boot(plan: SessionPlan = null, scene := &"find_object") -> void:
 
 
 ## The page's server on a free port, only for this computer.
-func _serve() -> void:
-	await _boot()
+func _serve(plan: SessionPlan = null) -> void:
+	await _boot(plan)
 	server = page.server
 	server.save_path = "user://test_staff_page_%d.cfg" % OS.get_process_id()   # never this computer's own code
 	server.code = "1234"
@@ -24,6 +24,11 @@ func _serve() -> void:
 
 ## One request, like a browser's: [status, content type, body].
 func _ask(method: String, route: String, code := "1234", body := "") -> Array:
+	var answer := await _ask_bytes(method, route, code, body)
+	return [answer[0], answer[1], answer[2].get_string_from_utf8()]
+
+
+func _ask_bytes(method: String, route: String, code := "1234", body := "") -> Array:
 	var peer := StreamPeerTCP.new()
 	peer.connect_to_host("127.0.0.1", int(server.get("_server").get_local_port()))
 	await until(func() -> bool:
@@ -40,7 +45,7 @@ func _ask(method: String, route: String, code := "1234", body := "") -> Array:
 	var split := StaffServer._head_end(bytes)
 	var head := bytes.slice(0, split)
 	return [int(head.get_string_from_utf8().get_slice(" ", 1)), StaffServer._header(head, "content-type"),
-		bytes.slice(split).get_string_from_utf8()]
+		bytes.slice(split), int(StaffServer._header(head, "content-length"))]
 
 
 func test_a_phone_opens_the_page_and_steers_play() -> void:
@@ -74,6 +79,117 @@ func test_without_the_code_nothing_is_told_or_done() -> void:
 	expect_eq((await _ask("GET", "/state"))[0], 200, "a minute")
 
 
+## What the page does: ask, wait until it is packed, fetch it once.
+func _download(kind: String, save := "") -> Array:
+	var id: String = JSON.parse_string((await _ask("GET", "/export?kind=%s&save=%s" % [kind, save]))[2]).id
+	var state := {}
+	while not state.get("ready", false):
+		state = JSON.parse_string((await _ask("GET", "/export?id=" + id))[2])
+	var answer := await _ask_bytes("GET", "/file?id=" + id)
+	expect_eq((await _ask("GET", "/file?id=" + id))[0], 404, "it goes out once")
+	return answer
+
+
+func _zip_path() -> String:
+	return "user://test_export_%d.zip" % OS.get_process_id()
+
+
+func _open_zip(bytes: PackedByteArray) -> ZIPReader:
+	FileAccess.open(_zip_path(), FileAccess.WRITE).store_buffer(bytes)
+	var zip := ZIPReader.new()
+	expect_eq(zip.open(_zip_path()), OK, "it opens")
+	return zip
+
+
+func test_all_data_downloads_as_one_whole_file() -> void:
+	await _serve(plan_of(FIND, 1, false, 0.4))
+	App.session.run()
+	await until(func() -> bool: return App.session.trial != null and App.session.trial.is_running())
+	await staff("hint")
+	await select((App.session.trial.get("_target") as Target).global_position)
+	expect(await until(func() -> bool: return App.session.block == null), "a round is played")
+	await staff("rename", {id = Profile.id, name = "P07"})
+	var recording := Crypto.new().generate_random_bytes(3 * StaffServer.PIECE + 7)   # many pieces, and an odd end
+	DirAccess.make_dir_recursive_absolute(Profile.path("trajectory"))
+	FileAccess.open(Profile.path("trajectory/a.mcap"), FileAccess.WRITE).store_buffer(recording)
+	expect_eq((await _ask("GET", "/export?kind=everything", "9999"))[0], 401, "not without the code")
+	var answer := await _download("everything")
+	expect_eq([answer[0], answer[1], answer[2].size()], [200, "application/zip", answer[3]], "every byte that was promised")
+	var zip := _open_zip(answer[2])
+	var raw := "raw/%s/" % Profile.id
+	expect(zip.read_file(raw + "trajectory/a.mcap") == recording, "the recording, bit for bit")
+	expect(zip.file_exists(raw + "logs/" + Log.file_path.get_file()), "the log")
+	expect(zip.read_file("README.md").size() > 1000, "what the columns mean")
+	var lines := zip.read_file("rounds.csv").get_string_from_utf8().strip_edges().split("\r\n")
+	expect_eq(lines.size(), 2, "one round")
+	var columns := lines[0].trim_prefix(char(0xFEFF)).split(",")
+	var cells := lines[1].split(",")
+	var row := {}
+	for i in DataExport.ROUND.size():
+		row[columns[i]] = cells[i]
+	expect_eq([row.child, row.trial, row.outcome, row.first_try, row.staff_hints], ["P07", "find", "solved", "0", "1"], "the round")
+	expect(float(row.eye_distance_m) > 0.2 and float(row.size_deg) > 0.0, "with its size as seen")
+	expect(zip.read_file("picks.csv").get_string_from_utf8().contains("P07"), "the pick, under the name it has now")
+	zip.close()
+	DirAccess.remove_absolute(_zip_path())
+	expect(await until(func() -> bool: return DirAccess.get_files_at(DataExport.FOLDER).is_empty()), "nothing left on the headset")
+
+
+func test_head_and_hands_of_one_child_download_as_a_table() -> void:
+	for mode: StringName in [&"compact", &"full"]:
+		await _serve(plan_of(FIND, 1, false, 0.4))
+		App.module(&"Trajectory").clock_usec = func() -> int: return Engine.get_process_frames() * 16667   # game time
+		App.module(&"Trajectory").set_mode(mode)
+		App.session.run()
+		await until(func() -> bool: return App.session.trial != null and App.session.trial.is_running())
+		var id := App.session.trial.condition.round_id
+		await wait(1.0)
+		var head := App.reality.placement_frame().affine_inverse() * App.head().global_position
+		await select((App.session.trial.get("_target") as Target).global_position)
+		await until(func() -> bool: return App.session.block == null)
+		App.module(&"Trajectory").stop()
+		var zip := _open_zip((await _download("movement", Profile.id))[2])
+		expect(not Array(zip.get_files()).any(func(name: String) -> bool: return name.begins_with("raw")), "no raw files")
+		var rows := zip.read_file("movement.csv").get_string_from_utf8().trim_prefix(char(0xFEFF)).strip_edges().split("\r\n")
+		var columns := rows[0].split(",")
+		var samples := Array(rows).filter(func(row: String) -> bool: return row.contains(id))   # the other mode's round is there too
+		expect(samples.size() > 10, "%s: many samples (%d)" % [mode, samples.size()])
+		var cells: PackedStringArray = samples[10].split(",")
+		expect_eq(cells.size(), columns.size(), "%s: a cell for every column" % mode)
+		expect_eq(cells[3], "find", "%s: which game" % mode)
+		expect(Vector3(float(cells[6]), float(cells[7]), float(cells[8])).distance_to(head) < 0.02, "%s: the head, in metres" % mode)
+		expect(zip.read_file("rounds.csv").get_string_from_utf8().contains(id), "%s: the same id in the rounds" % mode)
+		zip.close()
+		DirAccess.remove_absolute(_zip_path())
+		await shutdown()
+
+
+func test_saves_are_renamed_removed_and_brought_back() -> void:
+	await _boot()
+	var mine := Profile.id
+	var other := Profile.new_save("P08")
+	await staff("rename", {id = other, name = " P09 "})
+	expect_eq(Profile.label(other), "P09", "renamed")
+	await staff("rename", {id = other, name = " "})
+	expect_eq(Profile.label(other), "P09", "never to nothing")
+	await staff("remove", {id = mine})
+	expect(mine in Profile.saves(), "the loaded one stays")
+	await staff("remove", {id = other})
+	expect_eq([Profile.saves(), Profile.removed()], [[mine], [other]], "off the list")
+	expect(DataExport.of_this_headset().saves.any(func(save: Dictionary) -> bool: return save.name == "P09"), "but in the data")
+	expect(Profile.new_save() != other, "a new child never gets its files")
+	await staff("restore", {id = other})
+	expect_eq([other in Profile.saves(), Profile.removed()], [true, []], "and back")
+
+
+func test_off_the_head_play_waits_and_the_page_goes_on() -> void:
+	await _boot(plan_of(FIND, 1))
+	Events.headset_off.emit()
+	expect(get_tree().paused and page.state().off, "nobody wears it: no round runs on alone")
+	Events.headset_worn.emit()
+	expect(not get_tree().paused and not page.state().off, "back on")
+
+
 func test_the_address_card_goes_when_the_page_connects() -> void:
 	await _serve()
 	Events.staff_tools_requested.emit()
@@ -82,6 +198,10 @@ func test_the_address_card_goes_when_the_page_connects() -> void:
 	await _ask("GET", "/state")
 	await frames(2)
 	expect(not page.card.visible, "it has done its job")
+	Events.staff_tools_requested.emit()
+	await _ask("GET", "/state")
+	await frames(2)
+	expect(page.card.visible, "opened again for a second phone, it stays")
 
 
 func test_a_bookmark_works_until_the_address_changes_and_then_the_headset_shows_the_new_one() -> void:

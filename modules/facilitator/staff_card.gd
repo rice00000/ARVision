@@ -59,7 +59,7 @@ func _process(delta: float) -> void:
 func open(at: String, code: String) -> void:
 	if _paused:
 		return
-	_title.text = "STAFF PAGE   open on a phone, same Wi-Fi"
+	_title.text = "Staff page"
 	_address.text = at if at else "No Wi-Fi"
 	_code.text = "Code  %s" % code
 	_left = SECONDS

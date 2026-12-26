@@ -4,7 +4,7 @@ extends Control
 ## [ResultsView] renders it in a SubViewport as a picture for the page; the picture scripts and tests
 ## draw it the same way. Grown-up look (UI style B, core/ui_style.gd): slate and sage.
 ##   &"outcomes"  graph 1: each round's first try, in rows (right / wrong / helped / stopped)
-##   &"timing"    graph 2: time to first sweep, the dots still showing; median of counted rounds
+##   &"timing"    graph 2: time to first throw, the dots still showing; median of counted rounds
 ##   &"coherence" graph 3: right on first try per 10 % coherence band, 95 % Wilson bars, no fit
 ## Meaning is carried by shape and words, never colour alone. Gaps stay gaps; nothing is fitted.
 ## Readable at arm's length: drawn at [constant SIZE] for a 0.40 m wide quad (×1.2) at 0.55 m, so
@@ -99,16 +99,16 @@ func _draw_outcomes() -> void:
 # -- graph 2 -----------------------------------------------------------------------
 
 func _draw_timing() -> void:
-	var median := MotionResults.median_first_sweep(rounds)
-	_header("Time to first sweep", "Dots still showing · not reaction time · faster isn't better")
+	var median := MotionResults.median_first_throw(rounds)
+	_header("Time to first throw", "Dots still showing · not reaction time · faster isn't better")
 	if rounds.is_empty():
 		_empty("No dots rounds yet")
 		return
 	var shown := rounds.slice(maxi(0, rounds.size() - MAX_ROUNDS))
 	var top_s := 2.0
 	for r: Dictionary in shown:
-		if r.onset_s != null:
-			top_s = maxf(top_s, float(r.onset_s))
+		if r.answer_s != null:
+			top_s = maxf(top_s, float(r.answer_s))
 	var step := 1.0 if top_s <= 6.0 else (2.0 if top_s <= 12.0 else 5.0)
 	top_s = ceilf(top_s / step) * step
 	var plot := Rect2(130, 150, SIZE.x - 260, 310)   # room on the right for the median's tag
@@ -123,10 +123,10 @@ func _draw_timing() -> void:
 	for c in shown.size():
 		var r: Dictionary = shown[c]
 		var x := plot.position.x + col_w * (c + 0.5)
-		if r.onset_s == null:
+		if r.answer_s == null:
 			_mark("stopped", Vector2(x, plot.end.y + 66), 12.0) # stopped: a gap under the axis, never a zero time
 		else:
-			_mark(MotionResults.outcome(r), Vector2(x, y_of.call(float(r.onset_s))), 14.0)
+			_mark(MotionResults.outcome(r), Vector2(x, y_of.call(float(r.answer_s))), 14.0)
 		_text_centred(Vector2(x, plot.end.y + 40), str(rounds.size() - shown.size() + c + 1), 32, INK)
 	if median.n > 0:
 		var y: float = y_of.call(float(median.median_s))

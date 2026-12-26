@@ -6,23 +6,31 @@ One web page to follow and steer a session from a phone, tablet or laptop. The h
 
 1. Phone and headset on the same Wi-Fi. A guest network that keeps devices apart does not work; use a phone hotspot.
 2. The headset shows an address and a code at the start, by itself, while no phone has connected at that address.
-3. Open the address, type the code, **bookmark the page**. From then on the bookmark opens it: the code is in the link and never changes (only reinstalling the app makes a new one). The same link works on any other phone.
+3. Open the address, type the code. The link then holds the code, which never changes (only reinstalling the app makes a new one): bookmark it, or open it on any other phone.
 
 The address belongs to the Wi-Fi. If the router gives the headset another one, the headset shows it at the next start: open it, and bookmark that. To rule this out, reserve the headset's address in the router. To see the card at any time: left-palm menu pinch, or **Menu → Staff tools** (desktop: **M**, or `http://localhost:8080`; the code is printed in the log).
 
-If the phone goes away, play goes on. A staff pause can be ended in the headset too (**Continue**). While the headset sleeps the page cannot reach it.
+If the phone goes away, play goes on. A staff pause can be ended in the headset too (**Continue**).
 
 ## What is on it
 
-- **Now:** the child, the game, round, tries and hints, "Asked for help".
-- **During a game:** Pause, Give a hint, Stop, Easier / Harder, Stay on this step, Skip. A new step replays the round, unscored.
-- **Table height:** Lower / Raise (2 cm), Set from hands (a hand flat on the table), Bring in front.
-- **Start a game** at any level, played before or not.
-- **More** (folded away): how it looks, children, difficulty and progress of every game, dots results, recording, session, developer.
+On every page: the child, Pause, "Asked for help", and **Still P07?** while the headset asks who is playing ([handover](pet.md#whose-turn-is-it)).
+
+- **Now:** the game, round, tries and hints; Hint, Skip, Stop, Easier / Harder, Lock step (a new step replays the round, unscored); Finish (the goodbye); the table: Lower / Raise (2 cm), Set by hands (both flat on the table), Bring in front.
+- **Games:** start any level, played before or not.
+- **Saves:** tap one to load it. **⋯**: rename, remove, pet on or off. A removed save can be restored, and stays in the data.
+- **Data:** [downloads](data.md), dots results, hand recording.
+- **Setup:** look, difficulty of every game, whether the headset asks who is playing, session, developer.
+
+## Off the head
+
+Play pauses when the headset comes off and goes on when it is back. The page works until the headset sleeps; no app can stop that, so **once per headset** set *Settings → General → Power*: **Sleep mode** and **Display off** to the longest time (names vary by version). The power button always sleeps it.
+
+Not yet checked on a Quest: how long it then stays reachable. Some versions are reported to sleep early anyway.
 
 ## Table and seat
 
-Every game uses one level work plane in front of the child, 40 cm below their eyes to start with. The headset finds the seat when the child holds still, then asks for both hands flat on the table: if they do it, the plane goes to that height; if not, play starts anyway. Recentre or taking the headset off and on finds the seat again and keeps the height.
+Every game uses one level work plane in front of the child, 40 cm below their eyes to start with. The headset finds the seat when the child holds still, then asks for both hands flat on the table: if they do it, the plane goes to that height; if not, play starts anyway and the page says the height is a guess. Recentre or taking the headset off and on finds the seat again and keeps the height.
 
 **Reading real tables is off for now** (`Reality.reads_tables`, reasons there): the room scan is refused to builds Meta has not registered, it needs a scanned room, and depth guesses the height wrongly at times. The code and its tests are kept, to be turned on again.
 

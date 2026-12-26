@@ -104,6 +104,19 @@ func test_slow_writer_preserves_events_and_accounts_for_every_skipped_frame() ->
 		previous = int(row.t_us)
 
 
+func test_a_new_seat_is_a_new_frame_of_reference() -> void:
+	await boot()
+	var recorder := App.module(&"Trajectory")
+	expect(recorder.start(), "recording before the child has a seat")
+	input.set_head(Transform3D(Basis(Vector3.UP, PI / 2), Vector3(1, 1, 2)))
+	await frames(2)
+	App.reality.take_seat()
+	recorder.stop()
+	var segments := _events(recorder.file_path).filter(func(r: Dictionary) -> bool: return r.event == "segment")
+	expect_eq(segments.size(), 2, "measured from the seat")
+	expect(Vector3(segments[1].pose[0], 0, segments[1].pose[2]).is_equal_approx(Vector3(1, 0, 2)), "where the child sits: %s" % [segments[1].pose])
+
+
 func test_profiles_and_reference_frames_are_isolated() -> void:
 	await boot()
 	var recorder := App.module(&"Trajectory")

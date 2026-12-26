@@ -65,14 +65,14 @@ func test_the_coherence_graph_waits_for_two_coherence_levels() -> void:
 func test_dimmed_rounds_never_pool_with_undimmed() -> void:
 	var rounds := MotionResults.rounds_in([_round(1, 0.9), _round(2, 0.9, 0.6), _round(3, 0.9, 0.6)])
 	expect_eq(rounds.map(func(r: Dictionary) -> String: return r.group), ["play", "play_dim", "play_dim"], "dimmed apart")
-	expect_eq(MotionResults.groups_in(rounds), ["play", "play_dim", "pinned", "dev", "unknown"] as Array[String],
+	expect_eq(MotionResults.groups_in(rounds), ["play", "play_dim", "pinned", "dev", "older"] as Array[String],
 		"the dimmed group is offered only when it has rounds")
 	expect_eq(MotionResults.group_title("play_dim"), "Play, dimmed room", "its title")
 	expect_eq(MotionResults.in_group(rounds, "play").size(), 1, "play shows only the undimmed round")
 
 
 static func _round(serial: int, coherence: float, dim := 0.0) -> Dictionary:
-	return {type = "trial_end", success = true, data = {trial = "motion_demo", round = serial, log_version = 3,
+	return {type = "trial_end", success = true, data = {trial = "motion_demo", round = serial, log_version = 4,
 		session_mode = "play", level_pinned = false, level_source = "fixed", round_serial = serial, heading = "left",
 		coherence_start = coherence, view_dim = dim,
-		attempts = [{correct = true, coherence_shown = coherence, help = 0, onset_seconds = 2.0}], first_attempt_correct = true}}
+		attempts = [{correct = true, coherence_shown = coherence, help = 0, look_seconds = 2.0}], first_attempt_correct = true}}

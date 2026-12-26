@@ -8,6 +8,8 @@ extends Node
 ##   GET  /more         everything behind "More" (looks, children, results...)
 ##   GET  /results      what the logs hold, read again
 ##   GET  /graph?...    one results graph, a PNG
+##   GET  /export?...   packs research data ([DataExport]), then says how far it is
+##   GET  /file?id=     what was packed, a ZIP
 ##   POST /do           {"do": "pause", ...}: one action; answers like /state
 ##
 ## Everything but the page needs the code shown in the headset (the "X-Code" header), so nobody else on the
@@ -17,12 +19,17 @@ const PORT := 8080
 const PAGE := "res://modules/facilitator/page.html"
 const LARGEST := 16384
 const TIMEOUT_MS := 4000
+## A download may wait this long for a phone that has walked out of the Wi-Fi's reach.
+const DOWNLOAD_TIMEOUT_MS := 30000
+## Read from a download's file at a time, and the most sent in one frame.
+const PIECE := 1 << 18
 const MOST := 12
 ## Wrong codes from one device before it has to wait this long.
 const TRIES := 5
 const LOCKED_MS := 60000
 
-## Answers a request: (route, query or body as a Dictionary) -> Dictionary, PackedByteArray (a PNG) or null.
+## Answers a request: (route, query or body as a Dictionary) -> Dictionary, PackedByteArray (a PNG),
+## FileAccess (a file to download, deleted once it has gone out) or null.
 var answer: Callable
 ## Made once and kept on the device: a bookmark with it in opens the page for good.
 var code := ""
@@ -45,6 +52,8 @@ class Request:
 	var answering := false
 	## The answer, as far as it has not gone out yet.
 	var out := PackedByteArray()
+	## What follows [member out]: a file being downloaded, or null.
+	var file: FileAccess
 
 
 func _ready() -> void:
@@ -109,13 +118,19 @@ func _process(_delta: float) -> void:
 			_serve(request)
 		if not request.out.is_empty():
 			_write(request)
-		if request.peer.get_status() != StreamPeerTCP.STATUS_CONNECTED or Time.get_ticks_msec() - request.since > TIMEOUT_MS:
+		var patience := DOWNLOAD_TIMEOUT_MS if request.file else TIMEOUT_MS
+		if request in _open and (request.peer.get_status() != StreamPeerTCP.STATUS_CONNECTED
+				or Time.get_ticks_msec() - request.since > patience):
 			_finish(request)
 
 
 func _finish(request: Request) -> void:
 	request.peer.disconnect_from_host()
 	_open.erase(request)
+	if request.file:
+		var path := request.file.get_path()
+		request.file.close()
+		DirAccess.remove_absolute(path)
 
 
 ## Sends what the phone will take now: a slow one never holds up a frame.
@@ -124,6 +139,8 @@ func _write(request: Request) -> void:
 	if sent > 0:
 		request.since = Time.get_ticks_msec()
 		request.out = request.out.slice(sent)
+		if request.out.is_empty() and request.file:
+			request.out = request.file.get_buffer(PIECE)
 		if request.out.is_empty():
 			_finish(request)
 
@@ -185,6 +202,9 @@ func _serve(request: Request) -> void:
 	var result: Variant = await answer.call(first[0] + " " + route, asked)
 	if result is PackedByteArray:
 		_send(request, 200, "image/png", result)
+	elif result is FileAccess:
+		request.file = result
+		_send(request, 200, "application/zip")
 	elif result is Dictionary:
 		_send(request, 200, "application/json", JSON.stringify(Log.plain(result)).to_utf8_buffer())
 	else:
@@ -211,5 +231,6 @@ func _refuse(device: String, given: String) -> int:
 
 func _send(request: Request, status: int, type := "text/plain", body := PackedByteArray()) -> void:
 	var words := {200: "OK", 401: "Unauthorized", 404: "Not Found", 429: "Too Many Requests"}
+	var size := request.file.get_length() if request.file else body.size()
 	request.out = ("HTTP/1.1 %d %s\r\nContent-Type: %s\r\nContent-Length: %d\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n"
-		% [status, words[status], type, body.size()]).to_utf8_buffer() + body
+		% [status, words[status], type, size]).to_utf8_buffer() + body

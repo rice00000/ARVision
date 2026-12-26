@@ -36,12 +36,12 @@ static func sample() -> Array:
 	var lines: Array = []
 	for i in spec.size():
 		var s: Array = spec[i]
-		var stamp := {trial = "motion_demo", round = i, log_version = 2, session_mode = "play", level_pinned = false,
+		var stamp := {trial = "motion_demo", round = i, log_version = 4, session_mode = "play", level_pinned = false,
 			level_source = "fixed", round_serial = i + 1, heading = headings[i], coherence_start = s[1]}
 		if s[0] == null:
 			lines.append({type = "event", what = "motion_round_interrupted", data = stamp.merged({coherence_shown = s[1],
 				help = 0, seconds_shown = 6.0, reason = "skipped", attempts = 0, first_attempt = {}})})
 			continue
-		var first := {correct = s[0], help = s[2], coherence_shown = 1.0 if s[2] > 0 else s[1], onset_seconds = s[3]}
+		var first := {correct = s[0], help = s[2], coherence_shown = 1.0 if s[2] > 0 else s[1], look_seconds = s[3]}
 		lines.append({type = "trial_end", success = true, data = stamp.merged({attempts = [first], first_attempt_correct = s[0]})})
 	return MotionResults.rounds_in(lines)
