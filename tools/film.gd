@@ -64,7 +64,7 @@ func _workshop() -> void:
 	await _menu()
 	var menu := func() -> Vector3: return hub.ring.leader().global_position
 	_look = menu
-	await _until(func() -> bool: return _line == "Who will you look after?")
+	await _until(func() -> bool: return _line == WorkshopController.WHO)
 	await _pause(4.0)
 	_press(&"pet_dog")
 	await _pause(0.4)

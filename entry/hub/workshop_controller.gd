@@ -83,7 +83,7 @@ const TOUR_OPENING := "Need a little reminder? I'll show you."
 const TOUR_LINES: Dictionary[StringName, String] = {
 	&"cauldron": "Tap the cauldron to find your games.",
 	&"game": "Point at the one you want, then pinch.",
-	&"pet": "Hold out your hand, and your pet will hop on.",
+	&"pet": "Open your hand, and your pet will hop on.",
 	&"gear": "When you're ready to finish, lift the gear.",
 }
 const LABEL_QUIET := 1.2        # seconds of Onion's quiet before a label may play

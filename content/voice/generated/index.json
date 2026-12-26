@@ -1,5 +1,5 @@
 {
-  "fingerprint": "b4d9790e16f0052b170d6c125983bb0352a21e9c3cc4b4a35aaf6ca1065e4b7c",
+  "fingerprint": "94347769755d996cec00cade0443dbfc93afb4add61545edc126aab14ae325aa",
   "clips": {
     "0": "res://content/voice/generated/89e11fe5c6b05d702fe71160.ogg",
     "1": "res://content/voice/generated/e03341765602c2c5374a4524.ogg",
@@ -132,7 +132,6 @@
     "hidden shapes": "res://content/voice/generated/121a1f8bb642d42c5cf527b4.ogg",
     "high contrast": "res://content/voice/generated/55b1e3e706d980f9fc6312a4.ogg",
     "hold it still which shadow is it making": "res://content/voice/generated/d925b4be59ffeba63dcb8852.ogg",
-    "hold out your hand and your pet will hop on": "res://content/voice/generated/a26a7f0ef887831503876045.ogg",
     "hold the cup up where i can see it": "res://content/voice/generated/afca0acc19565a348f2631ce.ogg",
     "horse": "res://content/voice/generated/45cabb06c36cab66371d2d78.ogg",
     "hot dog": "res://content/voice/generated/f4a5faa636830cf04ce9730c.ogg",
@@ -232,6 +231,7 @@
     "on your": "res://content/voice/generated/56095db4fe7e520890129ecd.ogg",
     "one of your pet's blocks has a different colour can you find it": "res://content/voice/generated/465735b63a9ec0ba34a08460.ogg",
     "open the staff tools": "res://content/voice/generated/a890e45ceff0f4991b386ec6.ogg",
+    "open your hand and your pet will hop on": "res://content/voice/generated/2239d6bfe75435dda72c7f96.ogg",
     "orange": "res://content/voice/generated/afdbef2217e3fd42e4d3808a.ogg",
     "oven": "res://content/voice/generated/b0932dfd222c83e2f9bdc315.ogg",
     "panda": "res://content/voice/generated/411f1b7e5075f539b6129445.ogg",
