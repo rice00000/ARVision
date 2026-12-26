@@ -31,8 +31,9 @@ var fixed_elevation := NAN
 ## The text size and its plate (high contrast: near-white on near-black).
 const FONT_SIZE := 72
 const PIXEL := 0.0006
-const PLATE := Color(0.05, 0.06, 0.08, 0.86)
-const PLATE_PAD := Vector2(0.018, 0.012)   # metres round the text
+const BOLDER := 0.35
+const PLATE := preload("res://modules/voice/subtitle_plate.gdshader")
+const PLATE_PAD := Vector2(0.028, 0.016)   # metres round the text
 const GLIDE := 0.45   # seconds to glide to a new place after the head turned far
 
 ## A line ended: its [param text], and whether it played to the end ([param completed]); false
@@ -61,21 +62,19 @@ func _ready() -> void:
 	_label.pixel_size = PIXEL
 	_label.font_size = FONT_SIZE
 	_label.modulate = Color(1.0, 0.98, 0.94)
-	_label.outline_size = 6
-	_label.outline_modulate = Color(0.0, 0.0, 0.0, 0.9)
+	_label.outline_size = 0
 	_label.no_depth_test = true
 	_label.render_priority = 10
-	_label.outline_render_priority = 9
 	_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_label.width = 900.0
 	_label.visible = false
-	var plate := StandardMaterial3D.new()
-	plate.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	plate.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	plate.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	plate.no_depth_test = true
+	var font := FontVariation.new()
+	font.base_font = ThemeDB.fallback_font
+	font.variation_embolden = BOLDER
+	_label.font = font
+	var plate := ShaderMaterial.new()
+	plate.shader = PLATE
 	plate.render_priority = 8
-	plate.albedo_color = PLATE
 	_plate.mesh = QuadMesh.new()
 	_plate.material_override = plate
 	_plate.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -180,10 +179,10 @@ func turned_away() -> float:
 
 ## The plate's size for [param text], metres (the text's own size plus a margin).
 func _fit_plate(text: String) -> void:
-	var font := _label.font if _label.font else ThemeDB.fallback_font
-	var size := font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_CENTER, _label.width, FONT_SIZE,
+	var size := _label.font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_CENTER, _label.width, FONT_SIZE,
 			-1, TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE)
 	(_plate.mesh as QuadMesh).size = size * PIXEL + PLATE_PAD * 2.0
+	(_plate.material_override as ShaderMaterial).set_shader_parameter(&"size", plate_size())
 
 
 ## The subtitle's plate size now, metres (tests).

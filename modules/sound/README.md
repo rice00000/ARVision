@@ -1,6 +1,6 @@
 # Sound
 
-`Events.play(&"cue", at)` plays a cue from where it happens; without `at` it plays flat. Cues: `cues/` (mono when placed, stereo when flat). Feedback's chimes: `modules/feedback/sounds/`. The opening's sounds: `entry/assets/audio/`. Piano: `modules/music/`.
+`Events.play(&"cue", at)` plays a cue from where it happens; without `at` it plays flat. Cues: `cues/` (mono when placed, stereo when flat). Feedback's chimes: `modules/feedback/sounds/`. The pets' voices and the presents' sounds are made by `tools/sound/design.py`. The opening's sounds: `entry/assets/audio/`. Piano: `modules/music/`.
 
 ## Mix
 

@@ -18,11 +18,9 @@ SRC = {
     'air1': UP + 'Cinetools/CT012 Overtonics（动作恐怖科幻冒险）/Whooshes/OT_Whoosh_SoftAirMovement_v1_CT.wav',
     'air2': UP + 'Cinetools/CT012 Overtonics（动作恐怖科幻冒险）/Whooshes/OT_Whoosh_SoftAirMovement_v2_CT.wav',
     'air3': UP + 'Cinetools/CT012 Overtonics（动作恐怖科幻冒险）/Whooshes/OT_Whoosh_SoftAirMovement_v3_CT.wav',
-    'air4': UP + 'Cinetools/CT012 Overtonics（动作恐怖科幻冒险）/Whooshes/OT_Whoosh_SoftAirMovement_v4_CT.wav',
     'wood': UP + 'Blue box/comic_effects - 漫画效果/percussion/wood_mix.wav',
     'crystal': UP + 'Carma Studio/CAFOFO/Interface（UI）/crystal_reward_tick.wav',
     'gem_g': UP + 'Cinetools/ST069 Treasure Chest（宝箱）/TCH_Gems_Green_1_ST.wav',
-    'gem_y': UP + 'Cinetools/ST069 Treasure Chest（宝箱）/TCH_Gems_Yellow_1_ST.wav',
     'bells': UP + 'CB_Sounddesign/Dreamcatcher（悠扬梦幻氛围）/01_Accents/Bells_shaking_01.wav',
     'windbells': UP + 'CB_Sounddesign/Dreamcatcher（悠扬梦幻氛围）/01_Accents/Windbells_1.wav',
     'guitar_c': UP + 'CB_Sounddesign/Dreamcatcher（悠扬梦幻氛围）/01_Accents/Guitar_Dreamchord_C_Major.wav',
@@ -62,7 +60,6 @@ SRC = {
     'burst2': UP + 'aXLsound/Big Room Sound/User Interface Sounds 用户界面音效/Comedy,Blip,Bubble Burst,Small 2.wav',
     'strings_c': UP + 'CB_Sounddesign/Dreamcatcher（悠扬梦幻氛围）/04_Pads/Deep_Strings_Pad_2.wav',
     'enchant_c': UP + 'CB_Sounddesign/Dreamcatcher（悠扬梦幻氛围）/03_Melodic Drones/Enchanting_Bells_10.wav',
-    'door_knock': UP + 'Carma Studio/CAFOFO/Doors（门）/Door Knock 1_1.wav',
 }
 
 
@@ -218,16 +215,6 @@ def transition():
     cue(length(y, 0.5, 0.3), 'transition', -30.0, stereo=True)
 
 
-def room():
-    """Into My room: a quick rising C-major run with a light harp and wind bells. Out: the run falling."""
-    harp = fade(speed(src('harp_e', 0.0, 1.4), -4), 0.01, 0.8)
-    bells = hp(fade(src('windbells', 0.2, 1.4), 0.02, 0.9), 3500)
-    y = mix((plucks(['C5', 'E5', 'G5', 'C6'], 0.045), 0, 0), (harp, 0.03, -12), (bells, 0.12, -18))
-    cue(length(verb(y, 0.45, 0.16, ring=0.5), 1.3, 0.8), 'room_enter', -24.0, stereo=True)
-    y = plucks(['G5', 'E5', 'C5'], 0.045)
-    cue(length(verb(y, 0.35, 0.14, ring=0.4), 0.6, 0.35), 'room_exit', -27.0, stereo=True)
-
-
 # ---- handling things (placed where it happens) ----------------------------------------------------
 
 def handling():
@@ -269,30 +256,39 @@ def sweep():
         cue(fade(trim(y, -45), 0.05, 0.3), f'sweep_{i + 1}', -30.0)
 
 
+def ball():
+    """The motion game's ball and wall: the hum the ball waits with (a loop, so found by ear), "now throw", a crack."""
+    seconds, t = 4.0, np.arange(int(4.0 * SR)) / SR                # every part repeats a whole number of times
+    tone = sum(amp * np.sin(2 * np.pi * hz * t + i) for i, (hz, amp) in
+               enumerate([(261.75, 1.0), (392.0, 0.55), (523.5, 0.4), (784.0, 0.22), (1046.5, 0.16), (1568.0, 0.08)]))
+    spectrum = np.fft.rfft(np.random.default_rng(4).standard_normal(len(t)))
+    hz = np.fft.rfftfreq(len(t), 1 / SR)
+    air = np.fft.irfft(spectrum * np.exp(-((np.log2(np.maximum(hz, 1) / 3200)) / 0.55) ** 2), len(t))   # tells the ear where
+    swell = 0.3 + 0.7 * (0.5 - 0.5 * np.cos(2 * np.pi * 3 / seconds * t)) ** 1.5
+    y = (tone / np.abs(tone).max() + 0.22 * air / np.abs(air).max()) * swell
+    export(level(np.stack([y, y], 1), -31.0), out('trials/motion/sounds/ball_hum.ogg'), channels=1, fade_end=0)
+    y = mix((marimba('C6', 0.5), 0, -3), (glass('C6', 0.9, 1), 0.0, -2), (glass('E6', 0.8, 2), 0.09, -3))
+    cue(length(verb(y, 0.3, 0.12, ring=0.3), 0.7, 0.35), 'ready', -22.0)
+    snap = load(out('trials/motion/sounds/wall_shatter_left.ogg'), 0.0, 0.34)
+    y = mix((speed(snap, -3), 0, 0), (lp(marimba('C3', 0.4), 500), 0.0, -4))
+    export(level(length(y, 0.42, 0.25), -21.0), out('trials/motion/sounds/wall_crack.ogg'), channels=1)
+
+
 # ---- rewards and magic ---------------------------------------------------------------------------
 
 def rewards():
-    """A magic stone taken: a crystal tick and a gem clink with a high note. Buying: a little cascade of them."""
+    """The finished sandwich: a crystal tick and a gem clink with a high note."""
     tick = trim(src('crystal'), -50)
     gem = trim(src('gem_g'), -50)
     y = mix((tick, 0, 0), (fade(gem, 0, 0.3), 0.03, -6), (celesta('E6', 0.9), 0.0, -10), (sparkle(0.4, 3), 0.05, -16))
     cue(length(verb(y, 0.3, 0.14, ring=0.3), 1.0, 0.35), 'stone', -21.0)
-    gems = mix((fade(trim(src('gem_y'), -50), 0, 0.3), 0, 0), (fade(gem, 0, 0.3), 0.11, -2), (tick, 0.2, -3))
-    notes = mix((celesta('G5', 1.0), 0, 0), (celesta('C6', 1.0, 1), 0.1, 0), (celesta('E6', 1.2, 2), 0.2, 0))
-    y = mix((gems, 0, 0), (notes, 0.02, -9), (sparkle(0.6, 4), 0.15, -15))
-    cue(length(verb(y, 0.35, 0.16, ring=0.4), 1.4, 0.5), 'purchase', -20.0)
 
 
 def magic():
-    """Something appears; something is put away; a pet hops; Onion's little mark pops up."""
+    """Something appears; a pet hops; Onion's little mark pops up."""
     y = mix((hp(src('pop6'), 300), 0, -2), (glass('G5', 1.0), 0.01, -8), (glass('C6', 1.0, 1), 0.05, -12),
             (sparkle(0.5, 5), 0.03, -14))
     cue(length(verb(y, 0.35, 0.15, ring=0.4), 1.0, 0.4), 'appear', -25.0)
-    shimmer = sparkle(0.5, 6)[::-1]
-    air = fade(hp(src('air4', 1.7, 2.3), 300), 0.02, 0.3)
-    tok = lp(cut(src('place6'), 0.1, 0.4), 1500)
-    y = mix((shimmer, 0, -10), (air, 0.3, -4), (tok, 0.5, -6))
-    cue(fade(y, 0.05, 0.2), 'stash', -26.0)
     y = mix((hp(speed(src('blanket'), 7), 500), 0, 0), (speed(src('pop9'), -3), 0.1, -6))
     cue(fade(trim(y, -45), 0.005, 0.1), 'hop', -31.0)
     y = mix((speed(src('pop14'), 4), 0, 0), (glass('E6', 0.5), 0.0, -10))
@@ -300,6 +296,111 @@ def magic():
     rise = fade(glass('C6', 0.6), 0.0, 0.0)[::-1]                # a note breathed in backwards
     y = mix((fade(rise, 0.2, 0.01), 0, -6), (sparkle(0.45, 9)[::-1], 0.1, -14), (speed(src('pop6'), -5), 0.58, 0))
     cue(fade(y, 0.05, 0.25), 'vanish', -25.0)
+
+
+def voice(seconds, pitch, formants, level_, flutter=(0, 0), breath=0.02, seed=0):
+    """A small animal's call, made from a throat (a buzz whose harmonics fade as they rise) and a mouth (formants).
+    pitch, level_: [(at, value)...] with [at] from 0 to 1. formants: [(hz points, width, gain)]. flutter: (Hz, depth)."""
+    rng = np.random.default_rng(seed)
+    n = int(seconds * SR)
+    t = np.linspace(0, 1, n)
+    curve = lambda points: np.interp(t, *zip(*points))
+    wander = np.interp(t, np.linspace(0, 1, 12), rng.normal(0, 0.012, 12))
+    f0 = curve(pitch) * (1 + wander)
+    phase = 2 * np.pi * np.cumsum(f0) / SR
+    mouth = lambda hz: sum(gain_ / (1 + ((hz - curve(at)) / width_) ** 2) for at, width_, gain_ in formants) + 0.01
+    y = sum(np.sin(k * phase + rng.uniform(0, 6.3)) * mouth(k * f0) / k ** 0.8 * (k * f0 < 9000) for k in range(1, 26))
+    air = lp(hp(np.repeat(rng.normal(0, 1, n)[:, None], 2, 1), 900), 5000).mean(1)
+    rate, depth = flutter
+    y = (y + air * breath * np.abs(y).max()) * (1 - depth * (0.5 + 0.5 * np.sin(2 * np.pi * rate * t * seconds)))
+    y = y * curve(level_)
+    return np.repeat((y / np.abs(y).max())[:, None], 2, 1)
+
+
+def pets():
+    """The pets' own voices (no words): a call that rises like a question, and a happy one. Soft, near C, E and G."""
+    def pet(y, name):
+        cue(length(verb(lp(hp(y, 180), 7000), 0.2, 0.08, ring=0.15), 0.8, 0.12), name, -20.0)
+    hush = [(0, 0), (0.12, 0.8), (0.5, 1), (0.8, 0.6), (1, 0)]
+    # Cat: "mrr-ow?", the mouth opening and closing; a rolled "prrp!" and a short purr.
+    meow = voice(0.5, [(0, 560), (0.4, 784), (0.75, 700), (1, 800)],
+                 [([(0, 450), (0.45, 1100), (1, 650)], 260, 1.0), ([(0, 1100), (0.45, 2100), (1, 1300)], 380, 0.6),
+                  ([(0, 3300), (1, 3300)], 500, 0.2)], hush, seed=1)
+    roll = voice(0.16, [(0, 392), (1, 520)], [([(0, 500), (1, 600)], 300, 1.0), ([(0, 1300), (1, 1500)], 400, 0.3)],
+                 [(0, 0), (0.3, 1), (1, 0.7)], flutter=(26, 0.85), seed=2)
+    pet(mix((roll, 0, -5), (meow, 0.13, 0)), 'pet_cat_ask')
+    prrp = voice(0.3, [(0, 440), (0.6, 659), (1, 880)],
+                 [([(0, 500), (1, 1000)], 300, 1.0), ([(0, 1400), (1, 2200)], 420, 0.45)],
+                 [(0, 0), (0.2, 1), (0.8, 0.9), (1, 0)], flutter=(28, 0.8), seed=3)
+    purr = voice(0.45, [(0, 130), (1, 118)], [([(0, 320), (1, 300)], 260, 1.0), ([(0, 900), (1, 850)], 400, 0.25)],
+                 [(0, 0), (0.25, 1), (0.6, 0.8), (1, 0)], flutter=(25, 0.9), breath=0.25, seed=4)
+    pet(mix((prrp, 0, 0), (purr, 0.27, -5)), 'pet_cat_glad')
+    # Dog: a small closed-mouth whine going up; two soft yips.
+    whine = voice(0.5, [(0, 523), (0.3, 659), (0.55, 600), (1, 988)],
+                  [([(0, 600), (1, 950)], 260, 1.0), ([(0, 1700), (1, 2000)], 350, 0.25)], hush, breath=0.05, seed=5)
+    pet(whine, 'pet_dog_ask')
+    def yip(top, seed):
+        return voice(0.13, [(0, top * 0.7), (0.25, top), (1, top * 0.5)],
+                     [([(0, 700), (0.3, 1100), (1, 600)], 320, 1.0), ([(0, 1500), (0.3, 2000), (1, 1300)], 450, 0.6)],
+                     [(0, 0), (0.08, 1), (0.45, 0.6), (1, 0)], breath=0.15, seed=seed)
+    pet(mix((yip(523, 6), 0, -2), (yip(659, 7), 0.22, 0)), 'pet_dog_glad')
+    # Panda: they bleat like a lamb; asking goes up, happy is three quick small ones.
+    nose = [([(0, 650), (0.5, 850), (1, 750)], 280, 1.0), ([(0, 1500), (1, 1700)], 350, 0.55), ([(0, 2700), (1, 2700)], 450, 0.2)]
+    pet(voice(0.55, [(0, 330), (0.5, 392), (1, 494)], nose, hush, flutter=(11, 0.5), breath=0.05, seed=8), 'pet_panda_ask')
+    small = [voice(0.15, [(0, f * 0.9), (0.5, f), (1, f * 0.92)], nose, [(0, 0), (0.2, 1), (0.6, 0.8), (1, 0)],
+                   flutter=(14, 0.35), breath=0.05, seed=9 + i) for i, f in enumerate([392, 494, 587])]
+    pet(mix(*[(y, 0.19 * i, i - 2) for i, y in enumerate(small)]), 'pet_panda_glad')
+
+
+def struck(freq, ratios, decay, seconds, click=0.3, click_hz=2500, seed=0):
+    """A thing hit once: its own tones ([ratios] of freq, higher ones dying sooner) and the knock itself."""
+    rng = np.random.default_rng(seed)
+    t = np.arange(int(seconds * SR)) / SR
+    y = sum(np.sin(2 * np.pi * freq * r * t + rng.uniform(0, 0.4)) * np.exp(-decay * (0.6 + 0.4 * r) * t) / (1 + 0.8 * i) for i, r in enumerate(ratios))
+    knock = lp(np.repeat(rng.normal(0, 1, len(t))[:, None], 2, 1), click_hz).mean(1) * np.exp(-t * 260)
+    y = y * np.minimum(1, t / 0.0015) + click * knock / np.abs(knock).max()
+    return np.repeat((y / np.abs(y).max())[:, None], 2, 1)
+
+
+def rustle(seconds, low, high, bursts, seed):
+    """Air through something light: noise between low and high Hz in [bursts] uneven strokes."""
+    rng = np.random.default_rng(seed)
+    n = int(seconds * SR)
+    t = np.arange(n) / SR
+    y = lp(hp(np.repeat(rng.normal(0, 1, n)[:, None], 2, 1), low), high)
+    env = sum(rng.uniform(0.4, 1) * np.exp(-((t - at) / rng.uniform(0.018, 0.05)) ** 2) for at in np.linspace(0.05, seconds - 0.1, bursts) + rng.uniform(-0.02, 0.02, bursts))
+    y = y * env[:, None]
+    return y / np.abs(y).max()
+
+
+def presents():
+    """What each of the pet's presents sounds like when it lands and when its bubble comes to the front: a child who
+    cannot make out the picture knows it by ear. Synthesised, tones in C major."""
+    def present(y, name):
+        cue(length(verb(y, 0.2, 0.08, ring=0.2), 1.1, 0.2), f'present_{name}', -21.0)
+    def bounce(i):
+        t = np.arange(int(0.16 * SR)) / SR
+        f = 92 + 14 * i + (150 + 10 * i) * np.exp(-t * 60)
+        y = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.minimum(1, t / 0.002) * np.exp(-t * 26)
+        return mix((np.repeat(y[:, None], 2, 1), 0, 0), (struck(520, [1, 2.3], 90, 0.08, 0.6, 1800, i), 0, -13))
+    present(mix(*[(bounce(i), at, -4.0 * i) for i, at in enumerate([0, 0.3, 0.52, 0.68, 0.79, 0.86])]), 'toy_ball')
+    rng = np.random.default_rng(5)
+    food = [(struck(rng.uniform(1700, 3200), [1, 1.8], 130, 0.05, 0.8, 5000, 50 + i), 0.02 + 0.45 * (i / 22) ** 0.9, rng.uniform(-14, -5)) for i in range(22)]
+    present(mix(*food, (glass('G5', 0.9, seed=1), 0.03, -9), (glass('C6', 0.8, seed=2), 0.5, -11)), 'bowl')
+    present(mix((lp(rustle(0.5, 80, 900, 2, 3), 900), 0, 0), (struck(98, [1, 1.5], 22, 0.3, 0.1, 600, 4), 0.05, -5), (rustle(0.4, 1500, 5000, 3, 6), 0.06, -18)), 'bed')
+    present(mix((rustle(0.75, 2600, 9000, 9, 7), 0, 0), (rustle(0.6, 900, 3000, 4, 8), 0.05, -8), (marimba('E4', 0.5, seed=3), 0.02, -14)), 'plant')
+    click = struck(2100, [1, 1.7, 2.6], 160, 0.06, 1.0, 6000, 9)
+    present(mix((click, 0, -3), (speed(click, -4), 0.07, -5), (fade(glass('C6', 0.9, seed=4), 0.12, 0.4), 0.08, -7), (fade(glass('E6', 0.9, seed=5), 0.16, 0.4), 0.1, -11)), 'lamp')
+    wood = [1, 2.57, 4.9]
+    present(mix(*[(struck(f, wood, 46, 0.2, 0.5, 3500, 20 + i), at, db) for i, (f, at, db) in enumerate([(523, 0, 0), (659, 0.17, -1), (784, 0.34, -1)])]), 'toy_block')
+    skin = [1, 1.59, 2.14, 2.3, 2.65, 2.92]
+    present(mix(*[(struck(f, skin, 13, 0.45, 0.5, 2200, 30 + i), at, db) for i, (f, at, db) in enumerate([(131, 0, 0), (131, 0.26, -3), (196, 0.39, -2), (131, 0.52, 0)])]), 'toy_drum')
+    hollow = [1, 2.1, 3.4]
+    present(mix(*[(struck(f, hollow, 34, 0.22, 0.6, 5000, 40 + i), at, db) for i, (f, at, db) in enumerate([(1047, 0, -3), (880, 0.15, -2), (784, 0.29, -1), (659, 0.42, 0)])]), 'toy_ring')
+    creak = voice(0.34, [(0, 46), (0.6, 82), (1, 70)], [([(0, 700), (1, 1100)], 220, 1.0), ([(0, 1700), (1, 2100)], 300, 0.6)],
+                  [(0, 0), (0.15, 0.7), (0.8, 1), (1, 0)], breath=0.03, seed=11)
+    present(mix((lp(creak, 3200), 0, -7), (struck(165, wood, 28, 0.3, 0.5, 1500, 12), 0.36, -2),
+                *[(celesta(n, 0.7, seed=60 + k), 0.4 + 0.055 * k, -8) for k, n in enumerate(['C6', 'E6', 'G6', 'C7'])]), 'toy_chest')
 
 
 # ---- the opening (entry/assets/audio) ------------------------------------------------------------
@@ -410,7 +511,7 @@ def signature(notes, under=None, gap=0.07, under_db=-8.0):
 
 
 def hub():
-    """The bubble menu: hover, the chosen bubble's pop and name, a new game, menus, stones,
+    """The bubble menu: hover, the chosen bubble's pop and name, a new game, menus,
     and a short motif for every game and button bubble (each its own, Effects chat Nov 17)."""
     tink = mix((hp(glassy('E6'), 1200), 0, 0), (hp(thumb('E5'), 600), 0.0, -14))     # pitched per bubble along the arc
     hub_out(length(tink, 0.25, 0.18), 'hover_tink', -34.0)
@@ -439,15 +540,10 @@ def hub():
                (lp(marimba('C4', 0.5, seed=13), 1200), 0.0, -8))
     y = mix((drawn, 0, -12), (plucks(['G5', 'E5', 'C5'], 0.06), 0.1, -6), (gulp, BREW_LAND, 0))
     hub_out(length(verb(y, 0.3, 0.12, ring=0.4), 0.95, 0.35), 'brew_sink', -27.0)
-    # A stone lands in the house's badge, under any voice.
-    gem = lp(fade(trim(src('gem_g'), -50), 0.0, 0.25), 7000)
-    y = mix((gem, 0, 0), (celesta('G6', 0.6, seed=6), 0.01, -4))
-    hub_out(length(verb(y, 0.25, 0.1, ring=0.3), 0.6, 0.3), 'stone_clink', -27.0)
     # The gear lifted off the table: a light pick-up with a tiny metal tick (the set-down is gear_land).
     y = mix((hp(cut(src('pickup4'), 0.73, 1.0), 200), 0, 0), (hp(src('gears_tick'), 1500), 0.02, -12))
     hub_out(fade(y, 0.003, 0.12), 'gear_lift', -26.0)
     wood = lp(cut(src('place6'), 0.1, 0.35), 2500)
-    knock = lp(trim(src('door_knock'), -40), 1800)
     drops = mix((hp(src('pop1'), 400), 0, 0), (hp(speed(src('pop9'), 3), 600), 0.08, -3))
     tick = hp(src('gears_tick'), 800)
     wings = speed(hp(cut(src('wings_by'), 2.80, 3.10), 400), 9)
@@ -455,7 +551,6 @@ def hub():
         'shelf': signature(['C5', 'E5'], wood),                    # a book set on the shelf
         'dots': signature(['G5', 'C6'], drops, under_db=-6.0),     # little lights
         'turn_to_fit': signature(['E5', 'G5'], tick),              # the cup's click
-        'house': signature(['C4', 'G4'], knock, gap=0.09),         # a place: low, a knock on its door
         'butterflies': signature(['E6', 'G6'], wings, gap=0.05),
         'real_life': signature(['G4', 'C5'], wood),
         'odd_color': signature(['A5', 'E6'], drops),
@@ -467,8 +562,8 @@ def hub():
         hub_out(y, f'impression_{kind}', -25.0)
 
 
-RECIPES = {f.__name__: f for f in [good, bad, hint, win, ui, menu, transition, room, handling, butterflies, sweep,
-                                    rewards, magic, opening, hub]}
+RECIPES = {f.__name__: f for f in [good, bad, hint, win, ui, menu, transition, handling, butterflies, sweep, ball,
+                                    rewards, magic, pets, presents, opening, hub]}
 
 if __name__ == '__main__':
     names = sys.argv[1:] or list(RECIPES)

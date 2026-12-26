@@ -28,7 +28,7 @@ LOCAL = re.compile(r'(?<![\w.&"])([a-z_][a-z0-9_]*)\b')
 # the texts in its declaration, wherever it is declared.
 CONST = re.compile(r'(?m)^\s*const\s+([A-Z][A-Z0-9_]*)\b')
 NAME = re.compile(r'\b(?:[A-Z][A-Za-z0-9]*\.)?([A-Z][A-Z0-9_]+)\b')
-FIELDS = re.compile(r'(?m)^\s*(?:@export\s+var\s+)?(intro|greeting|farewell|title|turn_to|arrive)\s*(?::=|=)\s*(' + STRING + ')')
+FIELDS = re.compile(r'(?m)^\s*(?:@export\s+var\s+)?(intro|greeting|farewell|title|turn_to|arrive|wish|thanks)\s*(?::=|=)\s*(' + STRING + ')')
 
 
 def decode(token):

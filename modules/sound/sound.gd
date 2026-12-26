@@ -1,6 +1,6 @@
 extends Module
 ## Sound effects by name: [code]Events.play(&"place", at)[/code] plays a cue from where it happens,
-## and a cue with no place plays flat (menus, scene changes, My room). Cues with several takes
+## and a cue with no place plays flat (menus, scene changes). Cues with several takes
 ## (name_1.ogg, name_2.ogg...) never repeat the same take twice in a row; handled things also vary
 ## their pitch a little, so nothing sounds machine-made. Built by tools/sound/design.py from the
 ## team's library, tonal ones in C major like the piano. Delete the node to unplug it.
@@ -14,8 +14,6 @@ const CUES := {
 	menu_open = [preload("cues/menu_open.ogg")],
 	menu_close = [preload("cues/menu_close.ogg")],
 	transition = [preload("cues/transition.ogg")],
-	room_enter = [preload("cues/room_enter.ogg")],
-	room_exit = [preload("cues/room_exit.ogg")],
 	grab = [preload("cues/grab_1.ogg"), preload("cues/grab_2.ogg"), preload("cues/grab_3.ogg")],
 	place = [preload("cues/place_1.ogg"), preload("cues/place_2.ogg"), preload("cues/place_3.ogg"),
 		preload("cues/place_4.ogg")],
@@ -25,13 +23,27 @@ const CUES := {
 	swish = [preload("cues/swish_1.ogg"), preload("cues/swish_2.ogg"), preload("cues/swish_3.ogg")],
 	catch = [preload("cues/catch_1.ogg"), preload("cues/catch_2.ogg")],
 	flutter_away = [preload("cues/flutter_away.ogg")],
+	ready = [preload("cues/ready.ogg")],
 	sweep = [preload("cues/sweep_1.ogg"), preload("cues/sweep_2.ogg"), preload("cues/sweep_3.ogg")],
 	stone = [preload("cues/stone.ogg")],
-	purchase = [preload("cues/purchase.ogg")],
 	appear = [preload("cues/appear.ogg")],
-	stash = [preload("cues/stash.ogg")],
 	vanish = [preload("cues/vanish.ogg")],
 	hop = [preload("cues/hop.ogg")],
+	pet_cat_ask = [preload("cues/pet_cat_ask.ogg")],
+	pet_cat_glad = [preload("cues/pet_cat_glad.ogg")],
+	pet_dog_ask = [preload("cues/pet_dog_ask.ogg")],
+	pet_dog_glad = [preload("cues/pet_dog_glad.ogg")],
+	pet_panda_ask = [preload("cues/pet_panda_ask.ogg")],
+	pet_panda_glad = [preload("cues/pet_panda_glad.ogg")],
+	present_toy_ball = [preload("cues/present_toy_ball.ogg")],
+	present_bowl = [preload("cues/present_bowl.ogg")],
+	present_bed = [preload("cues/present_bed.ogg")],
+	present_plant = [preload("cues/present_plant.ogg")],
+	present_lamp = [preload("cues/present_lamp.ogg")],
+	present_toy_block = [preload("cues/present_toy_block.ogg")],
+	present_toy_drum = [preload("cues/present_toy_drum.ogg")],
+	present_toy_ring = [preload("cues/present_toy_ring.ogg")],
+	present_toy_chest = [preload("cues/present_toy_chest.ogg")],
 	mark = [preload("cues/mark.ogg")],
 }
 ## Handled things vary in pitch by up to this fraction; tuned cues never do.
@@ -49,7 +61,6 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	Events.sound.connect(_play)
 	Events.player_menu_toggled.connect(func(open: bool) -> void: _play(&"menu_open" if open else &"menu_close"))
-	Events.home_toggled.connect(func(open: bool) -> void: _play(&"room_enter" if open else &"room_exit"))
 	Events.scene_changing.connect(func() -> void:
 		for player in get_children():
 			if player is AudioStreamPlayer3D:   # what was happening in the old scene; a transition plays on
