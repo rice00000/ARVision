@@ -21,13 +21,13 @@ Built by `design.py hub`, in C major. `hover_tink` = glass pluck, pitched up the
 (`Sounds.step`). `bubble_pop` = a small bubble burst (aXLsound UI) with a pop and glint. `chosen_chime` = a rolled
 celesta C-E-G with wind bells. `unlock` (a new game) = C-G-C plucks, harp, glitter. `brew_rise` = a bloop
 leaving the brew, air, a quick C-E-G (front-loaded, like the rise's ease-out); `brew_sink` = air drawn in, G-E-C
-falling, a low gulp at 0.42 s (`Sounds.BREW_LAND`) that `ImpressionRing.sink` lands on the bubbles meeting the brew. `stone_clink` = a gem clink and G6. `gear_lift` = a book
+falling, a low gulp at 0.42 s (`Sounds.BREW_LAND`) that `ImpressionRing.sink` lands on the bubbles meeting the brew. `gear_lift` = a book
 pick-up and a tiny gear tick. `impression_<kind>` = each bubble's own two-note pluck motif over a hint of its game
-(a book thud, droplets, a gear tick, a door knock, wing beats). "Found its place" borrows `seat`; the gear set down
+(a book thud, droplets, a gear tick, wing beats). "Found its place" borrows `seat`; the gear set down
 borrows `gear_land` (a drop must not sound like success). To audition in the headset.
 
-The calm piano (`entry/assets/calm-piano-1.mp3`, CC0, see `entry/assets/CREDITS.md`) stays under the opening (Megan,
-Nov 18) until she has asked Wei why his commit removed it.
+The calm piano is `modules/music/`, from start to quit. The opening's own copy is gone: it was the same piece, so the
+two played over each other out of step.
 
 ## Workshop fireplace (hub ambience, Nov 18, Megan's pick)
 `workshop-fireplace-loop.ogg` = sfxmint "Low Embers Fireplace Crackling 52" (https://sfxmint.com/sounds/ambience-fireplace, CC0), a prepared 21.9 s loop, converted from the supplied WAV to Ogg Vorbis q4 (no edits; ends both ~−30 dB RMS, so the seam is clean). Plays from `HubAmbience` (entry/hub/hub_ambience.gd), not positional: fades in over 4 s to −30 dB when the hub opens, −36 dB during a game, fades out for the Virtual Workshop and the closing. Levels to tune by ear in the headset; keep it well under Onion's voice.
