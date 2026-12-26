@@ -63,7 +63,7 @@ func _setup(round_condition: TrialCondition) -> void:
 	_ending = StudyEnding.new()
 	_board.add_child(_ending)
 	_ending.completed.connect(_study_finished)
-	instruct("Put each thing on its picture. Pinch, carry, then let go.")
+	instruct("Put each thing on its picture. Pinch it, move it, open your fingers.")
 
 
 ## Where the outline of [param key] lies this round.
@@ -91,10 +91,6 @@ func _slot_at(point: Vector3) -> String:
 	return closest
 
 
-func _wrong_match() -> void:
-	say("Those shapes are different. Look at the outlines and try again.")
-
-
 func _all_placed() -> void:
 	_celebrating = true
 	_hint_at = 0.0
@@ -112,10 +108,6 @@ func _backdrop(key: String) -> AABB:
 	var size := Props.size_of(key)
 	var patch := Vector3(size.x + 0.03, 0.003, size.z + 0.03)
 	return AABB(_picture(key) - Vector3(patch.x * 0.5, 0.006, patch.z * 0.5), patch)
-
-
-func _tip() -> void:
-	say("Compare the whole shape, including handles and openings. You can turn a thing in your hand before choosing an outline.")
 
 
 func _teardown() -> void:

@@ -32,7 +32,7 @@ const SHOW_HELP_AFTER := 1.0
 const WRONG_TRIES_FOR_HELP := 2
 ## Seconds from a wrong try to the help it brings, so the guide's "look again" is heard first.
 const HELP_AFTER_WRONG := 3.0
-const REMINDER := "Stuck? Raise your hand up high, and I'll help."
+const REMINDER := "Need help? Put your hand up high, and I'll help."
 
 ## Set by the Session before the scene enters the tree.
 var def: TrialDef

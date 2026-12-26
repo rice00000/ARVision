@@ -99,7 +99,7 @@ func _setup(round_condition: TrialCondition) -> void:
 		say("Pick up the net in front of you.")
 	_register_trajectories()
 	if swarm:
-		instruct("Which way do most butterflies fly? Swing your net to meet them.", false)
+		instruct("Which way do most of them fly? Swing your net to meet them.", false)
 	else:
 		instruct("Catch the butterflies! Swing your net to meet them.", false)
 
@@ -353,7 +353,7 @@ func _score_circle_contact(i: int, at: Vector3, against: float, caught: bool) ->
 	judge(&"bad", at)
 	count_try()
 	_demo.play(_swing_to_show)
-	say("It flew away! Swing to meet it, not after it.")
+	say("It flew away! Look, do it like this.")
 
 
 # -- the swarm ----------------------------------------------------------------
@@ -417,7 +417,7 @@ func _end_swing(stopped: bool) -> void:
 		_wrong = {}
 		judge(&"bad", _net.global_position)
 		count_try()
-		say("They flew away! Swing to meet most of them.")
+		say("They flew away! Look which way most of them fly.")
 
 
 func _attempt(angle: float) -> Dictionary:
@@ -441,10 +441,10 @@ func _hint(_level: int) -> void:
 	_demo.play(_swing_to_show)
 	if not swarm:
 		_swarm.slow = 0.5
-		say("Now they fly slowly. Swing to meet one.")
+		say("Now they fly slowly. Look, do it like this.")
 		return
 	_signal.append_array(_noise)
 	_noise.clear()
 	for i in _signal:
 		_swarm.steer(i, _flow, 0.0)
-	say("Now they all fly together. Watch, then swing.")
+	say("Now they all fly the same way. Look, do it like this.")

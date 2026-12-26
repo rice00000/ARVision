@@ -9,7 +9,7 @@ script = ExtResource("2_level")
 id = &"go"
 project = &"turn_to_fit"
 title = "Turn to Fit"
-wish = "Your pet wants to see your cup. Can you turn it until it fits the shadow?"
+wish = "Your pet wants to see your cup. Can you turn it to look the same?"
 thanks = "Your pet likes your cup."
 picture = ExtResource("3_picture")
 

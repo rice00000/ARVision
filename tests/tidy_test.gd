@@ -110,7 +110,7 @@ func test_a_wrong_thing_does_not_fit_and_goes_back() -> void:
 	await _carry(trial, thing, wrong)
 	expect_eq(trial.tries, 1, "a try")
 	expect_eq(feedback.back()[0], &"bad", "it does not fit")
-	expect(said.back()[0].begins_with("That's not its shape"), "the guide says why: %s" % said.back()[0])
+	expect(said.back()[0].begins_with("Not the same shape"), "the guide says why: %s" % said.back()[0])
 	expect(not trial.get("_placed").has(thing) and trial.get("_carried").is_empty(), "nor does it stay on the finger")
 	await _tip_to(App.head().global_position + Vector3(0.0, -0.25, -0.15))
 	await wait(0.5)
@@ -219,7 +219,7 @@ func test_help_wiggles_then_lights_the_right_cubby() -> void:
 	await raise_hand()
 	expect_eq(trial.hint_level, 2, "second hint")
 	expect_eq((trial.get("_cards") as Array)[cell].albedo_color, TRIAL.SHINE, "its cubby shines")
-	expect(said.back()[0].contains("shining"), "and the guide says so")
+	expect(said.back()[0].contains("yellow box"), "and the guide says so")
 	await _carry(trial, thing, cell)
 	expect((trial.get("_cards") as Array).all(func(card: StandardMaterial3D) -> bool: return card.albedo_color == TRIAL.CARD),
 		"then it goes: the next thing is the child's own to find")

@@ -153,7 +153,7 @@ func test_start_leads_to_the_desk_then_the_shelf_tutorial() -> void:
 	expect_eq(App.main.current_scene, &"first_visit", "the hub is in the first visit's scene")
 	expect(App.session.trial == null, "the menu waits for the child's pinch")
 	expect(await _choose_game(&"real_life"), "the child pinches Everyday Objects")
-	if not await _until_said(said, "Put each thing on its picture. Pinch, carry, then let go.", 20.0):
+	if not await _until_said(said, "Put each thing on its picture. Pinch it, move it, open your fingers.", 20.0):
 		expect(false, "Ready to Study gives its instruction")
 		return
 	for round_index in 2:

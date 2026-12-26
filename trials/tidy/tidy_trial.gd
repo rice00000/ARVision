@@ -208,16 +208,16 @@ func _setup(round_condition: TrialCondition) -> void:
 	round_condition.set_value(&"stickers", ",".join(_cell_key))
 	match _match:
 		SIZE:
-			instruct("Put each one on the shadow of its size!", not onion_voice)
+			instruct("Big toy, big shape. Small toy, small shape!", not onion_voice)
 		COLOUR:
-			instruct("Put each one on its colour!", not onion_voice)
+			instruct("Put each toy on the same colour!", not onion_voice)
 		ODD_COLOUR:
-			instruct("Pinch the block with a different colour.", not onion_voice)
+			instruct("Two are the same colour. Pinch the other one!", not onion_voice)
 		COLOUR_PRACTICE:
-			instruct("Pinch the block with a different colour." if round_condition.probe
-					else "Pinch the block with a different colour. To finish, open Menu and choose End practice.", not onion_voice)
+			instruct("Two are the same colour. Pinch the other one!" if round_condition.probe
+					else "Two are the same colour. Pinch the other one! To finish, open Menu and choose End practice.", not onion_voice)
 		_:
-			instruct("Put each thing back on its outline!" if _outline else "Put each thing back on its shadow!", not onion_voice)
+			instruct("Put each toy on the same shape!", not onion_voice)
 
 
 ## Where [param count] things lie on the bench: a jumbled zigzag across it, near and far in turn,
@@ -512,11 +512,11 @@ func _put(hand: StringName, cell: int) -> void:
 		count_try()
 		match _match:
 			SIZE:
-				say("That's not its size. Look again!")
+				say("Not the same size. Look again!")
 			COLOUR:
-				say("That's not its colour. Look again!")
+				say("Not the same colour. Look again!")
 			_:
-				say("That's not its shape. Look again!")
+				say("Not the same shape. Look again!")
 		return
 	_placed[thing] = cell
 	_filled[cell] = true
@@ -555,7 +555,7 @@ func _hint(level: int) -> void:
 		return
 	_show_hint(level)
 	if level >= 2 and not condition.help_shown():
-		say("Look! Its spot is shining.")
+		say("Look! Put it in the yellow box.")
 	judge(&"hint", _cell_point[_cell_of(_focus())])
 
 

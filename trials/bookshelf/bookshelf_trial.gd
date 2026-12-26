@@ -60,7 +60,7 @@ func _setup(round_condition: TrialCondition) -> void:
 			home.x = -home.x
 		var turn := PI * 0.5 if key == "pencil" else 0.0
 		_add_thing(key, Transform3D(Basis(Vector3.UP, turn), home), factor)
-	instruct("Pinch a thing, carry it to its glass shape, then let go.")
+	instruct("Put each thing on the same shape. Pinch it, move it, open your fingers.")
 
 
 func _build_shelf(mirrored: bool, foot_height: float) -> void:
@@ -139,10 +139,6 @@ func _slot_at(point: Vector3) -> String:
 func _backdrop(key: String) -> AABB:
 	var cubby := _cubbies[key]
 	return AABB(cubby.position, Vector3(cubby.size.x, cubby.size.y, 0.003))
-
-
-func _tip() -> void:
-	say("Look at the whole glass shape. You can turn what you're holding to compare it.")
 
 
 func focus_point() -> Vector3:

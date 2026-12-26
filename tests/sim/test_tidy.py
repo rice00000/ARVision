@@ -53,7 +53,7 @@ class TidyUp(SimCase):
         self.assertEqual([p["choices"] for p in picks], [3, 3, 2, 1], "among the cubbies still free")
         self.assertNotEqual(picks[0]["target"], picks[0]["picked"], "the sticker it was held at, and the thing")
         said = [e["text"] for e in sim.events("said", since=started["seq"])]
-        self.assertIn("That's not its shape. Look again!", said)
+        self.assertIn("Not the same shape. Look again!", said)
         self.assertIn("All tidy! Everything is back home.", said)
         self.assert_log_ok(sim)
 

@@ -380,7 +380,7 @@ func test_the_check_in_keeps_progress_across_blocks_and_returns_to_the_games() -
 		App.session.trial.finish(true)
 		expect(await until(func() -> bool: return progress.text == "Round %d of 7" % (i + 2), 10.0), "next round")
 	expect_eq(App.session.trial.def.skill, &"colour_discrimination", "the fourth round starts the colour tasks")
-	expect(spoken.has(["Pinch the block with a different colour."]), "the colour instruction is read aloud")
+	expect(spoken.has(["Two are the same colour. Pinch the other one!"]), "the colour instruction is read aloud")
 	expect(not spoken.any(func(line: Array) -> bool: return "End practice" in line[0]), "no training exit instructions")
 	await _finish_rounds()
 	expect(await until(func() -> bool: return hub.state == &"hub" and hub.ring.opened, 10.0), "completion returns to the games")

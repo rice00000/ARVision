@@ -7,6 +7,7 @@ extends Trial
 ## and moving things is what joins them up (Ostrovsky et al. 2009, Project Prakash), so the motion fades step by step.
 ##
 ## Axes: things (how many shapes), sway (how far the wind moves one, metres), size (metres).
+## A beginner's first round without help shows a wave: a pale hand sweeps past and one shape goes with it.
 ## Hints: 1 the asked shape sways on its own, 2 it also turns gold in front of the others.
 ## The log says how many waves it took ([code]waves[/code]): 0 = found while everything lay still.
 
@@ -34,6 +35,12 @@ const SPREAD := 0.42
 const SWAY_SECONDS := 3.2
 const SWING_SECONDS := 1.6
 const HELP_SWAY := 0.035
+## The shown wave: seconds before the hand comes, and for its way across.
+const LESSON_AFTER := 1.2
+const LESSON_SWEEP := 0.9
+const LESSON_TIMES := 2
+## Up to this step of the ladder.
+const LESSON_STEPS := 3
 ## A pinch this near the board, and this near a shape's edge, picks it.
 const PINCH_DEPTH := 0.07
 const PINCH_NEAR := 0.025
@@ -56,11 +63,20 @@ var _swaying: StirShape
 var _sway: Tween
 var _swept_from: Dictionary[StringName, Vector3] = {}
 var _waves := 0
-## The child has heard what a wave does (the first round here that does not show the answer).
-var _told := false
+## The child has been told what a wave does (the first round here that does not show the answer).
+var _taught := false
+var _demo := DemoHand.new()
+var _lesson: Tween
+## How far across the board the shown hand is, -1 to 1.
+var _across := 0.0
 var _picks: Array[String] = []
 
 @onready var _trails: Dictionary[StringName, SweepTrail] = {&"left": $LeftTrail, &"right": $RightTrail}
+
+
+func _ready() -> void:
+	super()
+	add_child(_demo)
 
 
 func _setup(round_condition: TrialCondition) -> void:
@@ -88,12 +104,42 @@ func _setup(round_condition: TrialCondition) -> void:
 	_sample.position = Vector3(0.0, _card_up(), 0.002)
 	round_condition.set_value(&"target", String(_asked.kind))
 	round_condition.set_value(&"shapes", ",".join(_things.map(func(thing: StirShape) -> String: return String(thing.kind))))
-	instruct("Look at the card. Wave your hand to move the shapes, then pinch the same one.", false)
-	if not _told and not round_condition.help_shown():
-		_told = true
-		say("Find the %s! Wave your hand to move the shapes." % _asked.kind)
+	instruct("Look at the shape up here. Pinch the same one down there!", false)
+	if not _taught and not round_condition.help_shown():
+		_taught = true
+		say("Find the %s! Wave your hand to move them." % _asked.kind)
+		if round_condition.step <= LESSON_STEPS:
+			round_condition.set_value(&"taught", true)
+			_show_wave()
 	else:
 		say("Find the %s!" % _asked.kind)
+
+
+func _show_wave() -> void:
+	_lesson = create_tween()
+	_lesson.tween_interval(LESSON_AFTER)
+	for time in LESSON_TIMES:
+		_lesson.tween_callback(func() -> void:
+			_across = -1.0
+			_demo.hold(_shown_hand))
+		_lesson.tween_interval(DemoHand.FADE_SECONDS)
+		_lesson.tween_callback(func() -> void: _blow(_things[_turn], condition.value(&"sway"), 1.0))
+		_lesson.tween_property(self, ^"_across", 1.0, LESSON_SWEEP).set_trans(Tween.TRANS_SINE)
+		_lesson.tween_callback(_demo.stop)
+		_lesson.tween_interval(SWAY_SECONDS - LESSON_SWEEP + 0.2)
+	_lesson.tween_callback(_arm_hint)
+
+
+func _shown_hand() -> Vector3:
+	return _board.to_global(Vector3(_across * BOARD.x * 0.45, -BOARD.y * 0.2, 0.07))
+
+
+## The child does something: the lesson makes way.
+func _end_lesson() -> void:
+	if _lesson != null and _lesson.is_valid():
+		_lesson.kill()
+		_demo.stop()
+		_still()
 
 
 func choices() -> int:
@@ -121,6 +167,7 @@ func _on_sweeping(hand: StringName, from: Vector3, to: Vector3, duration: float)
 	if _swept_from.get(hand, Vector3.INF) == from:
 		return   # the same sweep, still going
 	_swept_from[hand] = from
+	_end_lesson()
 	if _swaying != null:
 		return
 	_waves += 1
@@ -164,7 +211,7 @@ func _on_button(hand: StringName, action: StringName, pressed: bool) -> void:
 		return
 	if _on_card(at):   # it only shows what to look for
 		fumbles += 1
-		say("Find the same one down here!")
+		say("This one only shows you. Pinch the same one down here!")
 		_sample.create_tween().tween_property(_sample, ^"scale", Vector3.ONE, 0.6).from(Vector3.ONE * 1.25).set_trans(Tween.TRANS_BACK)
 		return
 	var thing := _pinched(Vector2(at.x, at.y))
@@ -189,6 +236,7 @@ func _pinched(point: Vector2) -> StirShape:
 
 
 func _pick(thing: StirShape) -> void:
+	_end_lesson()
 	_picks.append(String(thing.kind))
 	pick(_asked.kind, thing.kind)
 	_still()
@@ -212,6 +260,7 @@ func _pick(thing: StirShape) -> void:
 
 
 func _hint(_level: int) -> void:
+	_end_lesson()
 	_help()
 	if help_level > 1:
 		say("Look, the %s is moving. Pinch it!" % _asked.kind)
@@ -225,6 +274,7 @@ func _help() -> void:
 
 
 func _teardown() -> void:
+	_end_lesson()
 	_still()
 
 

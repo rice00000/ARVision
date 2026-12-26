@@ -126,7 +126,7 @@ func _setup(round_condition: TrialCondition) -> void:
 	round_condition.set_value(&"signal_dots", _signal_dots)
 	round_condition.set_value(&"coherence_shown", _coherence_start)
 	_draw()
-	instruct("Put your hand on the ball, watch the dots, and throw it the way most of them go.", false)
+	instruct("Put your hand on the ball. Watch the dots. Throw it the way most dots go.", false)
 	Events.trajectory_dynamic.emit(&"throw_ball", _ball.pose, {kind = "throw_ball", radius_m = _ball.radius(), compact = true})
 	if break_wall and condition.step > 0 and not condition.probe and MotionTutorial.needed():
 		_replay_tutorial(tutorial_intro)

@@ -3,7 +3,7 @@
 The first level of Everyday Objects in the workshop. Take a prop from the tray and release it over its outline. A new child starts with the notebook and pencil; its [ladder](adaptive-levels.md) goes up to five props.
 
 - The tray and the pictures are each mirrored or not every round, apart, so no place can be learned by heart.
-- All matching outlines are visible initially, with identical ink. Help 1 explains how to compare shapes; 2 makes a prop hop and its outline beat on a gold patch (the bookshelf lights the cubby).
+- All matching outlines are visible initially, with identical ink. Help 1 says to look at the whole shape; 2 makes a prop hop and its outline beat on a gold patch (the bookshelf lights the cubby).
 - Release: correct snaps upright and hides that outline; wrong returns to the tray with feedback. Off-desk drops, pauses and tracking loss are unscored; a 0.12 s pinch dropout is tolerated.
 - Matching every prop brings a small friend (the panda, or the cat when the panda is the child's own pet): it hops up behind the desk, the notebook opens, the pencil writes.
 - Per-drop picks, `tidy_seconds` and ending phases are logged. Saves retain the level ID `outline`.

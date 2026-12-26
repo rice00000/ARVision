@@ -149,7 +149,7 @@ func test_the_menu_opens_during_its_intro_and_cards_are_silent() -> void:
 	await select(_button("level_scroll_down").global_position)
 	await select(_button("task_tidy_shelf_odd_color_1").global_position)
 	expect(await until(func() -> bool: return started.size() == 1, 1.0), "choosing starts the round promptly")
-	expect_eq(said, [[intro], ["Pinch the block with a different colour."]], "only the menu intro and the round instruction")
+	expect_eq(said, [[intro], ["Two are the same colour. Pinch the other one!"]], "only the menu intro and the round instruction")
 
 
 func test_drag_to_adaptive_practice_and_end_it_from_the_player_menu() -> void:

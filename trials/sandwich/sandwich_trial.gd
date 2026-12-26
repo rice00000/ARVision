@@ -74,7 +74,7 @@ func _setup(round_condition: TrialCondition) -> void:
 	_counter.add_child(_serving)
 	_serving.position = PLATE
 	_serving.completed.connect(_served)
-	instruct("Copy the sample from the bottom up. Pinch a piece, then let go above the plate.")
+	instruct("Make the same sandwich. Start at the bottom.")
 
 
 func _add_ingredient(key: String, at: Vector3) -> void:
@@ -166,7 +166,7 @@ func _drop() -> void:
 	if not correct:
 		count_try()
 		judge(&"bad", _stack.to_global(Vector3.UP * _stack_height))
-		say("Look at the sample again. Which layer comes next?")
+		say("Not that one. Look at the other sandwich. What comes next?")
 		_move(key, _homes[key])
 		_refresh_hint()
 		return
@@ -205,7 +205,7 @@ func _served() -> void:
 
 func _hint(level: int) -> void:
 	if level == 1:
-		say("Look at the sample from the bottom up. Which layer goes just above the ones on your plate?")
+		say("Look at the other sandwich. Start at the bottom. What comes next?")
 	_refresh_hint()
 
 

@@ -31,8 +31,8 @@ script = ExtResource("5_level")
 id = &"steady_flow"
 project = &"flow"
 title = "Steady Flow"
-wish = "A spell wall is in your pet's way. Can you break it?"
-thanks = "Your pet loved seeing the wall crack."
+wish = "There is a magic wall in front of your pet. Can you break it?"
+thanks = "Your pet loved that!"
 picture = ExtResource("pic_steady_flow")
 plan = SubResource("level_1")
 

@@ -63,6 +63,19 @@ func test_the_board_stands_clear_of_the_table_and_every_shape_crosses_another() 
 			expect(absf(corner.x) < 0.17 and absf(corner.y) < 0.13, "%s lies on the board" % thing.kind)
 
 
+func test_a_beginner_is_shown_a_wave_until_waving() -> void:
+	var trial := await _start()
+	var demo: DemoHand = trial.get("_demo")
+	expect_eq(trial.condition.value(&"taught"), true, "the log says so")
+	expect(await until(func() -> bool: return trial.layout().moving != "", 3.0), "a shape goes with the shown wave")
+	expect(demo.visible, "a hand waves")
+	expect_eq(trial.layout().waves, 0, "it is not the child's")
+	var shown: String = trial.layout().moving
+	await _wave(trial)
+	expect_eq([trial.layout().waves, trial.layout().moving], [1, shown], "the child's own does the same at once")
+	expect(await until(func() -> bool: return not demo.visible, 1.0), "and the hand is gone")
+
+
 func test_a_pinch_on_the_card_is_no_answer_and_points_down() -> void:
 	var trial := await _start()
 	var said := record(Events.said)

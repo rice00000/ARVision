@@ -158,7 +158,7 @@ func _put(hand: StringName) -> void:
 		count_try()
 		judge(&"bad", thing.global_position)
 		Events.play(&"slide", thing.global_position)
-		_wrong_match()
+		say("Not the same shape. Look again!")
 		_move(thing, _homes[thing])
 		_refresh_hint()
 		return
@@ -192,18 +192,9 @@ func _backdrop(_key: String) -> AABB:
 	return AABB()
 
 
-func _wrong_match() -> void:
-	say("That's not its shape. Look again!")
-
-
-## Say how to compare a thing with its place.
-func _tip() -> void:
-	pass
-
-
 func _hint(level: int) -> void:
 	if level == 1:
-		_tip()
+		say("Look at the whole shape. Turn it in your hand.")
 	_refresh_hint()
 
 
