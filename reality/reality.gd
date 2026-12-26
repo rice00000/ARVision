@@ -35,8 +35,6 @@ const HIT_RANGE := 6.0
 
 ## The work surface is decided: the child has taken their seat, or a real table was found.
 signal settled
-## The world moved against the room: [param how] is &"seat", &"hands" or &"nudge".
-signal plane_moved(how: StringName)
 ## A fresh table measurement is ready to place the activity again.
 signal work_surface_reset
 
@@ -247,7 +245,6 @@ func _world_moved(how: StringName) -> void:
 	seat.origin.y = App.head().global_position.y
 	_report_plane(how)
 	Events.tracking_recentered.emit()
-	plane_moved.emit(how)
 
 
 func _report_plane(how: StringName) -> void:

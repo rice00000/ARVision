@@ -28,7 +28,6 @@ extends Node3D
 ## * **Pause** (the Menu, the staff page) pauses the world and the running game.
 ##   Nothing in the hub times out, and a lost hand never counts as a choice.
 
-signal _picked_signal
 signal _game_resumed
 
 const CUE_AFTER := 5.0          # seconds without a tap / choice before the teaching hand shows it (first visit)
@@ -551,7 +550,7 @@ func _run(activity: Summonable) -> void:
 	cauldron_menu.begin_game(activity, reach)
 	if memory != null:
 		memory.first_time(&"game")
-	activity.summon(_workspace())
+	activity.summon()
 	cauldron_menu.place_clear()
 	var outcome: StringName = await activity.finished
 	if under_bench:
@@ -565,7 +564,7 @@ func _run(activity: Summonable) -> void:
 		memory.mark_played(activity.id())
 	elif not played.has(activity.id()):
 		played.append(activity.id())
-	var finished := not _exited and outcome != &"interrupted"
+	var finished := not _exited
 	if finished:
 		App.main.progress.complete(activity.task(), activity.played_level)
 	if activity.id() == &"shelf":
@@ -888,7 +887,6 @@ func _pick(id: StringName) -> void:
 	_stop_tour()
 	if _picked == &"" and state == &"hub":
 		_picked = id
-		_picked_signal.emit()
 
 
 # --- Pause ---------------------------------------------------------------------------------------------
@@ -1279,13 +1277,6 @@ func _onion_spot() -> Vector3:
 	if workshop != null and workshop.layout != null:
 		return workshop.layout.onion_reveal + Vector3.UP * ONION_OVER
 	return workshop.onion_position() if workshop != null else Vector3.ZERO
-
-
-## Wei's bench frame (where the opening planned the shelf), or straight ahead.
-func _workspace() -> Transform3D:
-	if workshop != null and workshop.layout != null:
-		return workshop.layout.bench
-	return App.reality.placement_frame()
 
 
 func _exit_tree() -> void:

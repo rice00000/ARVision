@@ -52,10 +52,9 @@ func test_the_reveal_keeps_the_cauldron_puffs_and_speaks_with_no_shelf() -> void
 	await _boot()
 	var said := record(Events.said)
 	var box: Node3D = entry.get("_box")
-	var pivot := (entry.get("_shelf").shelf() as Node3D).get_parent() as Node3D
 	entry.jump_to(&"reveal")
 	expect(await until(func() -> bool: return entry.find_child("reveal_light_table", true, false) != null, 20.0), "the light starts")
-	expect(not pivot.visible, "no shelf in the light")
+	expect(entry.find_child("Shelf", true, false) == null, "no shelf in the light")
 	expect(await until(func() -> bool: return entry.find_child("cauldron_puff", true, false) != null, 10.0), "the cauldron puffs when the band reaches it")
 	expect(box.visible and box.scale.is_equal_approx(Vector3.ONE), "the cauldron stays")
 	var puff := entry.find_child("cauldron_puff", true, false)
@@ -63,9 +62,7 @@ func test_the_reveal_keeps_the_cauldron_puffs_and_speaks_with_no_shelf() -> void
 	puff = null
 	expect(await until(func() -> bool: return said.any(func(a: Array) -> bool: return a[0] == Entry.REVEAL_LINE), 10.0), "Onion's line")
 	expect(ref.get_ref() == null, "said as the puff has faded, not over it")
-	expect(not pivot.visible, "still no shelf while Onion speaks")
 	# Scene 7: the shelf no longer pops out here: the hub's ring offers it in the first visit.
 	# Megan, Nov 18: a jump plays on: after the reveal, the hub. The opening's cauldron goes on into it.
 	expect(await until(func() -> bool: return not is_instance_valid(entry) or String(entry.beat).begins_with("5"), 20.0), "the reveal ends")
 	expect(is_instance_valid(box) and box.visible, "with the cauldron still there")
-	expect(not is_instance_valid(pivot) or not pivot.visible, "and no shelf (the hub offers it)")

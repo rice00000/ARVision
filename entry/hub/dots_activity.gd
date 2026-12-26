@@ -29,7 +29,7 @@ func level_ids() -> Array[StringName]:
 	return [&"steady_flow"]
 
 
-func summon(_workspace: Transform3D) -> void:
+func summon() -> void:
 	take_level()
 	finished.emit(await _motion.run_motion())
 

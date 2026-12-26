@@ -4,7 +4,7 @@
 ## override what they need.
 class_name Summonable extends Node3D
 
-signal finished(outcome: StringName)   # &"done", &"left", &"interrupted"
+signal finished(outcome: StringName)   # &"done", &"left"
 
 ## &"shelf", &"dots", &"turn_to_fit"
 func id() -> StringName:
@@ -19,7 +19,7 @@ func make_impression() -> Node3D:
 	return Impression.make(id())
 
 ## Grow from the impression, then run.
-func summon(_workspace: Transform3D) -> void:
+func summon() -> void:
 	pass
 
 ## Shrink back into the impression.

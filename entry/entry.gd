@@ -23,6 +23,7 @@ const PEEK_LIFT := 0.06
 @export var touch_cauldron_in_sim := false
 
 ## The cauldron (CC0) and how wide it should be on the table, metres.
+const Tidy := preload("res://trials/tidy/tidy_trial.gd")
 const GEAR := preload("res://entry/assets/gear.glb")
 const SOCKET := preload("res://entry/assets/socket.glb")
 const COG := preload("res://entry/assets/cog.glb")
@@ -50,8 +51,6 @@ const RIPPLE_SECONDS := 5.0
 ## TESTING: how fast the opening plays (0.5 = half speed, 1.0 = normal). Speech
 ## itself stays normal; everything around it (moves, pauses, the ripple) slows.
 const TEST_SPEED := 1.0
-## How far the seeded shapes rise when they appear with the shelf.
-const FIRST_THINGS_RISE := 0.04
 ## The parts, in order: button id suffix -> label.
 const PARTS := {hello = "Hello", touch = "Tap", emerge = "Gear", pickup = "Pick up", place = "Set in", reveal = "Reveal", shelf = "Shelf", motion = "Motion", dots = "Dots"}
 ## The opening's parts in story order. A jump to one plays it and then the rest, into the hub (Megan, Nov 18).
@@ -87,19 +86,12 @@ var _mechanism: Node3D              # the table panel with the socket
 var _mech_spin: GearSpin            # the little cog beside the socket
 var _socket_at := Vector3.ZERO      # the middle of the socket, world
 var _ripple_origin := Vector3.ZERO  # where the ripple starts: the socket
-var _details: Array[Node3D] = []    # the workshop, shown as the ripple reaches each
-var _motes: Array[Node3D] = []      # drifting specks of light, after the reveal
 var _surface_points: Array[Dictionary] = []   # real surfaces the depth rays found: {position, normal}
 var beat := ""
 var tools_ready := false
-var _shelf: ShelfCopy               # Wei's shelf, built by his own code, shown by the ripple
-var _bench := Transform3D.IDENTITY  # Wei's bench frame: at the eyes, facing the work surface
 var _ahead := Vector3.FORWARD       # straight ahead from the seat, flat (at the start)
 
-## Sent when the child touches (or points at and pinches) the cauldron.
 signal _part_over(how: StringName)   # a part &"finished", or a jump button &"interrupted" it
-## TESTING: a confirm button: its id.
-signal _confirm_pressed(id: StringName)
 ## TESTING: a Start or jump button: which part (&"all" for Start).
 signal _part_pressed(part: StringName)
 var _real := 0.0                    # seconds that pass at normal speed, whatever TEST_SPEED is
@@ -136,48 +128,15 @@ var _made_way := false              # the cauldron and the panel stand at their 
 var _puff: CauldronPuff             # the cauldron's answer to the reveal's light (Scene 6), while it plays
 var _puffed := false                # this reveal's puff has started
 var _band_done := false             # this reveal's band has spread as far as it goes
-var _first_seed := 0                # the seed the first round's things were made from (the first visit makes the same)
 var _runner: PartRunner             # what the playing part waits on; freed to cancel it
 var _part_running := false          # a part is playing (a jump button cuts in on it)
 var _pending: StringName = &""      # the part a jump button asked for while another was playing
 
 
-## Wei's tidy trial, only to build his shelf: the same object the child then plays
-## with. It doesn't play (no _ready: no input, not in the trials group).
-class ShelfCopy extends "res://trials/tidy/tidy_trial.gd":
-	func _ready() -> void:
-		pass
-
-	## Where the bench is: its frame (at the eyes, facing the work surface) and how far its top is below.
-	func frame() -> Transform3D:
-		return _frame
-
-	func top_below() -> float:
-		return _below
-
-	## The bench's half width, metres (as Wei builds it).
-	func half_wide() -> float:
-		return (THINGS_WIDE + 0.06) * 0.5
-
-	func shelf() -> Node3D:
-		return _shelf
-
-	## The things of the round built by [method make_things] (Wei's own, as his trial makes them).
-	func things() -> Array[Target]:
-		return _things
-
-	## Builds the round's things and stickers as Wei's trial does, silently (no spoken instruction).
-	func make_things(condition: TrialCondition) -> void:
-		var spoke := onion_voice
-		onion_voice = true
-		_setup(condition)
-		onion_voice = spoke
-
-
 func _exit_tree() -> void:
 	Engine.time_scale = 1.0
 	if not _handed_over:   # not handed over to the first visit: the shelf goes back to Wei's place
-		ShelfCopy.shelf_frame = Transform3D.IDENTITY
+		Tidy.shelf_frame = Transform3D.IDENTITY
 		show_sim_props(true)
 	for node in [_orb, _box]:
 		if is_instance_valid(node) and node.get_parent() == null:
@@ -260,17 +219,16 @@ func run() -> void:
 		return
 
 
-## Plans the room once, from ONE head pose taken now, and builds the cauldron, Onion, the shelf and the
-## workshop for every part. The table is then pinned, so nothing found later moves the plan.
+## Plans the room once, from ONE head pose taken now, and builds the cauldron, Onion, the panel and the
+## gear for every part. The table is then pinned, so nothing found later moves the plan.
 func _plan_and_build() -> void:
 	_plan_head = App.reality.placement_frame()
 	_ahead = -_plan_head.basis.z
 	_layout = _new_layout(_plan_head, App.reality.pin_work_surface(), _reach_measured)
 	await _plan_layout()
 	# Wei's shelf (here and in the first visit) stands where the plan put the bench, not where the head is.
-	ShelfCopy.shelf_frame = _layout.bench
-	ShelfCopy.shelf_below = _layout.bench_below
-	_build_shelf()
+	Tidy.shelf_frame = _layout.bench
+	Tidy.shelf_below = _layout.bench_below
 	_build_cauldron(_layout.cauldron)
 	_layout.set_rim_height(_rim)
 	_build_mechanism()
@@ -968,9 +926,6 @@ func _set_up_for(part: StringName) -> void:
 	_gear.visible = false
 	_gear_spin.running = false
 	_mech_spin.running = false
-	for detail in _details:
-		if is_instance_valid(detail):
-			_show_detail(detail, false)
 	match part:
 		&"hello":
 			_orb.global_position = _inside()
@@ -987,23 +942,11 @@ func _set_up_for(part: StringName) -> void:
 		&"reveal", &"shelf":
 			_orb.global_position = _lifted_spot()
 			_dock_at_once()
-	if part == &"shelf":
-		for detail in _details:
-			if is_instance_valid(detail):
-				_show_detail(detail, true)
 	print("ENTRY jump: set up for ", part)
 
 
-## Shows (at full size) or hides one part of the workshop, at once.
-func _show_detail(detail: Node3D, shown: bool) -> void:
-	detail.set_meta(&"shown", shown)
-	detail.visible = shown
-	detail.scale = detail.get_meta(&"size", Vector3.ONE) if shown else Vector3.ONE * 0.001
-
-
 ## Leaves Onion and the cauldron standing for the next scene: a [Workshop] under Main takes
-## them, glides Onion beside the shelf, and in Find the
-## object makes Onion the body of the World's "this way" guide.
+## them and glides Onion beside the shelf.
 func _hand_over() -> void:
 	var workshop := Workshop.new()
 	App.main.add_child(workshop)
@@ -1077,9 +1020,6 @@ func _on_target(target: Target) -> void:
 		if target.get_parent() is EntryButton:
 			(target.get_parent() as EntryButton).flash()
 	if target != null and String(target.id).begins_with("entry_step"):
-		return
-	if target != null and String(target.id).begins_with("entry_confirm"):
-		_confirm_pressed.emit(target.id)
 		return
 	if target == null or target.id != &"entry_cauldron" or not (_orb.cue or _tap_open):
 		return
@@ -1533,25 +1473,6 @@ func _brew(cauldron: Node3D) -> AABB:
 	return AABB()
 
 
-## Wei's shelf, as his trial builds it, where his trial will put it. Hidden until
-## the ripple reaches it. When his trial builds its own, this copy goes.
-func _build_shelf() -> void:
-	_shelf = ShelfCopy.new()
-	add_child(_shelf)
-	_shelf._build_shelf()
-	_bench = _shelf.frame()
-	var frame := _bench
-	# A pivot under the bench's middle, so the shelf can grow in from there.
-	var pivot := Node3D.new()
-	add_child(pivot)
-	pivot.global_transform = frame.translated_local(Vector3(0.0, -_shelf.top_below(), -0.26))
-	_shelf.shelf().reparent(pivot)
-	_detail(pivot, pivot.global_position)
-	_build_first_things()
-	get_tree().node_added.connect(_on_node_added)
-	print("ENTRY shelf: bench top ", snappedf(_shelf.top_below(), 0.01), " m below the eyes")
-
-
 ## The first visit's scene is loaded in the background from the moment the opening is built (a threaded request:
 ## the engine keeps the result), so the switch at the end of the reveal finds it ready: `load()` of it used to
 ## cost 56 ms in one frame (a visible freeze in the headset).
@@ -1560,32 +1481,6 @@ func _preload_first_visit() -> void:
 	if ResourceLoader.has_cached(path):
 		return
 	ResourceLoader.load_threaded_request(path, "", true)
-
-
-## The first shelf round's things, made by Wei's own code with a fixed seed and hidden with the shelf.
-## So the ripple reveals the shelf and its things together and nothing is swapped when the shelf level starts.
-func _build_first_things() -> void:
-	var block := FirstVisit.SHELF_TASK.level_by_id(FirstVisit.TUTORIAL_LEVEL).plan.blocks[0]
-	var condition := block.condition()
-	_first_seed = (randi() % 2147483646) + 1
-	ShelfCopy.seed_next = _first_seed
-	ShelfCopy.things_arrive = false
-	_shelf.make_things(condition)
-	for thing in _shelf.things():
-		var home := thing.global_position
-		_detail(thing, home)
-		thing.set_meta(&"rise", FIRST_THINGS_RISE)
-	print("ENTRY shelf: ", _shelf.things().size(), " things ready for the ripple (seed ", _first_seed, ")")
-
-
-## Wei's trial built its own shelf: the copy goes (they stand in the same place).
-func _on_node_added(node: Node) -> void:
-	if node.name == &"Shelf" and _shelf != null and node != _shelf.shelf():
-		get_tree().node_added.disconnect(_on_node_added)
-		_shelf.shelf().get_parent().queue_free()
-		_shelf.queue_free()
-		_shelf = null
-		print("ENTRY shelf: Wei's trial has its own now")
 
 
 ## Seen from above, how far [param point] is from the head, metres.
@@ -1627,7 +1522,7 @@ func _inside() -> Vector3:
 	return _mouth + Vector3.DOWN * (Onion.HEIGHT * 0.5 + 0.02)
 
 
-## The cauldron's rattle and the workshop's motes (Onion moves itself).
+## The cauldron's rattle (Onion moves itself).
 func _process(delta: float) -> void:
 	_clock += delta
 	_real += delta / maxf(Engine.time_scale, 0.05)
@@ -1642,10 +1537,6 @@ func _process(delta: float) -> void:
 		_hand_lines.clear()
 	if _aiming:
 		_aim()
-	for i in _motes.size():
-		var mote := _motes[i]
-		var home: Vector3 = mote.get_meta(&"home")
-		mote.global_position = home + Vector3(sin(_clock * 0.3 + i), sin(_clock * 0.4 + i * 1.7) * 0.6, cos(_clock * 0.25 + i * 0.9)) * 0.03
 	if not _handed_over:
 		_box.rotation.x = sin(_clock * 31.0 + 1.0) * _rattle_amp * 0.6
 		_box.rotation.z = sin(_clock * 38.0) * _rattle_amp
@@ -2122,9 +2013,7 @@ func _lit(colour: Color, metallic := 0.0) -> StandardMaterial3D:
 
 ## A slow, soft front of light leaves the socket and travels ON the table only (Megan, Nov 17; the
 ## room part is off: [member RevealFx.room_strength]), then a short breathing afterglow round the gear
-## ([HubGlow]): Effects chat. As it passes each spot,
-## that part of the workshop is drawn up by a line of light, and where it meets a real surface
-## (depth) a faint glint shows on it. No flash, no camera movement. Returns after 7 s, as before.
+## ([HubGlow]): Effects chat. Where it meets a real surface (depth) a faint glint shows on it. No flash, no camera movement. Returns after 7 s, as before.
 func _ripple() -> void:
 	_sounds.play(&"reveal", _ripple_origin)
 	_surface_points.clear()
@@ -2147,12 +2036,7 @@ func _ripple() -> void:
 				_puffed = true
 				_puff = CauldronPuff.play(self, _mouth, _mouth_radius)
 				_puff.add_to_group(&"entry_transient")
-		if not RevealFx.shows_workshop:   # v0.3: the shelf comes from the cauldron later (Hub chat)
-			return
-		for detail in _details:
-			if is_instance_valid(detail) and not detail.get_meta(&"shown", false) and detail.global_position.distance_to(_ripple_origin) <= table_radius:
-				detail.set_meta(&"shown", true)
-				fx.arrive(detail, detail.get_meta(&"size", Vector3.ONE)))
+	)
 	await _wait(RIPPLE_SECONDS)
 	HubGlow.afterglow(self, _socket_at).add_to_group(&"entry_transient")   # glow A: the gear's afterglow
 	await _wait(2.0)
@@ -2219,22 +2103,6 @@ func _glint(at: Vector3, normal: Vector3) -> void:
 	fade.tween_property(light, "albedo_color:a", 0.3, 0.5)
 	fade.tween_property(light, "albedo_color:a", 0.0, 1.5)
 	fade.tween_callback(disc.queue_free)
-
-
-## Puts [param detail] at [param where], hidden until the ripple reaches it.
-func _detail(detail: Node3D, where: Vector3) -> void:
-	if detail.get_parent() == null:
-		add_child(detail)
-	detail.global_position = where
-	detail.set_meta(&"size", detail.scale)
-	detail.scale = Vector3.ONE * 0.001
-	detail.visible = false
-	_details.append(detail)
-
-
-## The size of a primitive mesh at its defaults, metres.
-func _unit(mesh: PrimitiveMesh) -> Vector3:
-	return mesh.get_aabb().size.max(Vector3.ONE * 0.0001)
 
 
 func _material(colour: Color, glows := false) -> StandardMaterial3D:

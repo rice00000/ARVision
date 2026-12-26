@@ -34,7 +34,7 @@ func _ready() -> void:
 	await get_tree().create_timer(0.5).timeout
 	var eye := App.head().global_position
 	var box: Node3D = entry.get("_box")
-	var bench: Transform3D = entry.get("_bench")
+	var bench: Transform3D = (entry.get("_layout") as EntryLayout).bench
 	var middle := (box.global_position + bench.origin + Vector3.DOWN * 0.4) * 0.5
 	App.sim_input.look_at(middle)
 	var said := []

@@ -6,9 +6,7 @@ extends Node3D
 ## which light up as it touches them). Where the Quest's room scan gave the floor and walls, the
 ## same front spills on over them: wider, fainter, slower-looking, never above [constant WALL_CAP]
 ## over the floor, and the floor under the table stays dark (the scan's flat planes cannot know a
-## real table stands over the floor). Without a scan it is the table only. The workshop is shown by
-## [method arrive]: it rises out of the bench from its base while a thin line of light rides its top,
-## so it is drawn up from the table (it used to inflate from a point).
+## real table stands over the floor). Without a scan it is the table only.
 ##
 ## Comfort rules (children, nystagmus, Megan's queasiness): nothing flashes (peak alpha 0.35 on the
 ## table, the room at most [member room_strength] of that), no camera change, the front only ever
@@ -17,15 +15,10 @@ extends Node3D
 ## surface (about 6), a few ALU per pixel; no particles, no textures.
 
 const FRONT := preload("res://entry/fx/ripple_front.gdshader")
-const RISE := preload("res://entry/fx/rise_line.gdshader")
 
 ## How bright the walls and floor get, 0..1 of the table's light (0 = table only). One knob, for
 ## the staff page later and for tuning on the headset.
 static var room_strength := 0.0   # table only (Megan, Nov 17); 0.6 was the Nov 16 headset start
-## Whether the reveal still shows Wei's shelf and the first things. v0.3: no, the shelf comes from the
-## cauldron later. False since Scene 6 (Megan, Nov 17): the shelf pops out of the cauldron after the
-## reveal (Entry._shelf_from_cauldron).
-static var shows_workshop := false
 ## Room-scan kinds the light spills over (Meta's semantic labels, lower case).
 const ROOM_KINDS: Array[StringName] = [&"floor", &"wall_face", &"wall"]
 ## Walls: no light higher than this over the floor (furniture in front of a wall is not in the scan).
@@ -58,8 +51,6 @@ var _seconds := 5.0
 var _table_materials: Array[ShaderMaterial] = []
 var _room_materials: Array[ShaderMaterial] = []
 var _on_radius := Callable()
-var _arriving := {}   # GeometryInstance3D -> its previous material_overlay
-var _held: Array = []
 var _motes: MultiMeshInstance3D
 var _mote_at: Array[Vector3] = []
 var _mote_vel: Array[Vector3] = []
@@ -238,98 +229,3 @@ func _farthest(surface: Surface) -> float:
 		for v: float in [-1.0, 1.0]:
 			far = maxf(far, surface.point(u, v).distance_to(_origin))
 	return far
-
-
-## Shows [param detail] (hidden, scaled down by Entry) at its full size [param size], drawn up from
-## the table: it rises out of the bench from its base (height only, never from a point) while a thin
-## line of light rides its top edge. A detail with a "rise" (one of the first things) instead settles
-## those last centimetres onto the bench, growing from 60 %. On the Quest (Mobile renderer) both also
-## fade in; the Compatibility renderer (desktop fallback) ignores [member GeometryInstance3D.transparency].
-func arrive(detail: Node3D, size: Vector3, seconds := 1.2) -> void:
-	detail.visible = true
-	detail.scale = size
-	var shapes: Array[GeometryInstance3D] = []
-	for node in detail.find_children("*", "GeometryInstance3D", true, false):
-		shapes.append(node as GeometryInstance3D)
-	if detail is GeometryInstance3D:
-		shapes.append(detail as GeometryInstance3D)
-	var box := _world_box(shapes)   # at full size, where it will stand
-	var line := ShaderMaterial.new()
-	line.shader = RISE
-	line.set_shader_parameter(&"line_y", box.position.y)
-	for shape in shapes:
-		_arriving[shape] = shape.material_overlay
-		shape.material_overlay = line
-		shape.transparency = 1.0
-	# Physics bodies (Wei's things) can't take the height-only scale while it rises (Jolt): they leave
-	# the physics world meanwhile and come back when it has arrived.
-	var held := hold_physics(detail)
-	_held.append_array(held)
-	var tween := create_tween().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	tween.tween_method(func(y: float) -> void: line.set_shader_parameter(&"line_y", y),
-			box.position.y - 0.01, box.end.y + 0.01, seconds)
-	for shape in shapes:
-		tween.tween_property(shape, "transparency", 0.0, seconds * 0.8).set_ease(Tween.EASE_IN_OUT)
-	if detail.has_meta(&"rise"):
-		var home := detail.global_position
-		detail.global_position = home + Vector3.UP * float(detail.get_meta(&"rise"))
-		detail.scale = size * 0.6
-		tween.tween_property(detail, "global_position", home, seconds)
-		tween.tween_property(detail, "scale", size, seconds)
-	else:
-		detail.scale = Vector3(size.x, size.y * 0.02, size.z)
-		tween.tween_property(detail, "scale", size, seconds)
-	tween.chain().tween_method(func(f: float) -> void: line.set_shader_parameter(&"fade", f), 1.0, 0.0, 0.4)
-	tween.chain().tween_callback(_settled.bind(shapes, held))
-
-
-func _settled(shapes: Array[GeometryInstance3D], held: Array = []) -> void:
-	release_physics(held)
-	for entry in held:
-		_held.erase(entry)
-	for shape in shapes:
-		if is_instance_valid(shape) and _arriving.has(shape):
-			shape.material_overlay = _arriving[shape]
-			shape.transparency = 0.0
-			_arriving.erase(shape)
-
-
-## Cut short (a jump button, a scene change): nothing is left half see-through or still lined.
-func _exit_tree() -> void:
-	_settled(Array(_arriving.keys(), TYPE_OBJECT, &"GeometryInstance3D", null))
-	release_physics(_held)
-	_held.clear()
-
-
-static func _world_box(shapes: Array[GeometryInstance3D]) -> AABB:
-	var box := AABB()
-	var first := true
-	for shape in shapes:
-		var local := shape.get_aabb()
-		if local.size == Vector3.ZERO:
-			continue
-		var world := shape.global_transform * local
-		box = world if first else box.merge(world)
-		first = false
-	return box
-
-
-
-## Takes every physics body under [param node] out of the physics world (it keeps its place in the
-## tree): Jolt can't scale shapes by height only. Returns what [method release_physics] puts back.
-static func hold_physics(node: Node) -> Array:
-	var held := []
-	for body: CollisionObject3D in node.find_children("*", "CollisionObject3D", true, false):
-		if body.process_mode != Node.PROCESS_MODE_DISABLED:
-			held.append([body, body.process_mode, body.disable_mode])
-			body.disable_mode = CollisionObject3D.DISABLE_MODE_REMOVE
-			body.process_mode = Node.PROCESS_MODE_DISABLED
-	return held
-
-
-static func release_physics(held: Array) -> void:
-	for entry: Array in held:
-		var body := entry[0] as CollisionObject3D
-		if is_instance_valid(body):
-			body.process_mode = entry[1]
-			body.disable_mode = entry[2]

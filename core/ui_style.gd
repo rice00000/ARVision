@@ -13,5 +13,3 @@ const STAFF_HEADER := Color(0.62, 0.74, 0.6)
 const STAFF_BUTTON := Color(0.30, 0.40, 0.33)
 ## The one main action on a page (e.g. Start).
 const STAFF_PRIMARY := Color(0.25, 0.65, 0.35)
-## A button that can't be pressed now.
-const STAFF_DISABLED := Color(0.16, 0.17, 0.2)

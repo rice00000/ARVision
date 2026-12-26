@@ -309,7 +309,6 @@ var socket := Vector3.ZERO
 var gear_rest := Vector3.ZERO
 var onion_aside := Vector3.ZERO
 ## From the reveal on (the same spots as the opening's when they are clear of the bench).
-var cauldron_after := Vector3.ZERO
 var mechanism_after := Vector3.ZERO
 var mechanism_yaw_after := 0.0
 var socket_after := Vector3.ZERO
@@ -359,11 +358,6 @@ func reach_used() -> float:
 ## The gear's hop out of the cauldron goes over the panel (only when nothing else fits).
 func hops_over_panel() -> bool:
 	return _arc_cost(gear_rest, _rect(&"plate", mechanism, _panel_half(), mechanism_yaw, 0.0)) >= HOP_OVER_PANEL
-
-
-## The cauldron moves when the room is revealed.
-func cauldron_moves() -> bool:
-	return not cauldron_after.is_equal_approx(cauldron)
 
 
 func mechanism_moves() -> bool:
@@ -493,18 +487,16 @@ func _finish() -> void:
 	socket = _socket_of(mechanism, mechanism_yaw)
 	gear_rest = _gear_rest_for(mechanism)
 	onion_aside = _onion_aside(cauldron, mechanism)
-	cauldron_after = cauldron
 	mechanism_after = mechanism
 	if make_way:   # the cauldron never moves (it sinks away); only the socket slides, on its own track (Entry._make_way)
 		var plate := _rect(&"probe", mechanism, _panel_half(), mechanism_yaw, HAND_ROOM)
-		var pot := _circle(&"pot", cauldron_after, CAULDRON_WIDTH * 0.5, rim)
+		var pot := _circle(&"pot", cauldron, CAULDRON_WIDTH * 0.5, rim)
 		if not _clear_of_bench(plate, LOOKED_GAP) or gap(plate, pot) < LOOKED_GAP:
 			mechanism_after = _clear_spot(mechanism, plate, [pot])
-	cauldron_after.y = cauldron.y
 	mechanism_after.y = mechanism.y
 	mechanism_yaw_after = _facing(mechanism_after)
 	socket_after = _socket_of(mechanism_after, mechanism_yaw_after)
-	onion_aside_after = _onion_aside(cauldron_after, mechanism_after)
+	onion_aside_after = _onion_aside(cauldron, mechanism_after)
 	onion_socket = _onion_beside_socket(mechanism, mechanism_yaw, socket)
 	onion_socket_after = _onion_beside_socket(mechanism_after, mechanism_yaw_after, socket_after)
 	onion_reveal = onion_aside_after + Vector3.UP * LIFT_UP
@@ -646,7 +638,7 @@ const PET_FRONT := 0.07
 ## Where the child's pet lives between games: on the table, in reach, as near straight ahead as it fits beside the
 ## cauldron and the socket. (A game's bench may stand there: the pet is away during games.)
 func pet_spot() -> Vector3:
-	var pot := _circle(&"pot", cauldron_after, CAULDRON_WIDTH * 0.5, 0.0)
+	var pot := _circle(&"pot", cauldron, CAULDRON_WIDTH * 0.5, 0.0)
 	var plate := _rect(&"plate", mechanism_after, _panel_half(), mechanism_yaw_after, 0.0)
 	var best := _on_table(eye + ahead * 0.6, TABLE_MARGIN)
 	var best_score := -INF
@@ -980,7 +972,7 @@ func _onion_beside_socket(plate: Vector3, yaw: float, at: Vector3) -> Vector3:
 ## shelf, as far back as the shelf: never over a cubby, the things or the panel. If that is taken,
 ## up over the cauldron.
 func _onion_rest() -> Vector3:
-	var side := -1.0 if on_bench(cauldron_after).x < 0.0 else 1.0
+	var side := -1.0 if on_bench(cauldron).x < 0.0 else 1.0
 	var others: Array[Zone] = [_bench_zone(), _shelf_zone(), _things_zone()]
 	var spot := bench * Vector3(side * (SHELF_HALF + ONION * 0.5 + GAP + 0.04), -bench_below + SHELF_HIGH * 0.85, -(SHELF_NEAR + SHELF_FAR) * 0.5)
 	for out: float in [0.04, 0.08, 0.12, 0.16]:   # a little farther along, and higher, until it is clear in 3D
@@ -1013,10 +1005,6 @@ func _zones() -> Array[Zone]:
 	# (Taken from the decision chat's hub draft; the draft's impression row is left for Scene 7.)
 	var c_phases := OPENING | REVEAL | SHELF
 	all.append(_circle(&"cauldron", cauldron, CAULDRON_WIDTH * 0.5, rim + 0.09, c_phases, "Onion peeks out, the child taps it"))
-	if cauldron_moves():
-		var moved := _circle(&"cauldron_after", cauldron_after, CAULDRON_WIDTH * 0.5, rim + 0.09, REVEAL, "the cauldron, moved aside for the bench (gone after the ripple)")
-		moved.keeps = LOOKED_GAP
-		all.append(moved)
 	var m_phases := OPENING if mechanism_moves() else OPENING | after
 	var panel := _rect(&"panel", mechanism, _panel_half(), mechanism_yaw, HAND_ROOM, m_phases, "the child sets the gear into the socket")
 	panel.may_overlap = [&"bench", &"shelf", &"things"]   # it fades under Wei's bench during the shelf game
@@ -1044,7 +1032,7 @@ func _zones() -> Array[Zone]:
 	beside.may_overlap = [&"cauldron"]
 	all.append(beside)
 	var arc := gear_arc_zone()
-	arc.may_overlap = [&"cauldron", &"gear_landing", &"cauldron_after"]
+	arc.may_overlap = [&"cauldron", &"gear_landing"]
 	all.append(arc)
 	all.append(hand_zone(&"tap", rim_point()))
 	all.append(hand_zone(&"pinch", gear_rest + Vector3.UP * 0.0235))
@@ -1405,7 +1393,7 @@ func ripple_overlaps() -> Array[Dictionary]:
 	var found: Array[Dictionary] = []
 	var pot := Zone.new()
 	pot.shape = &"circle"
-	pot.centre = cauldron_after   # where it stands when the ripple starts (glided aside, or not moved)
+	pot.centre = cauldron
 	pot.radius = CAULDRON_WIDTH * 0.5
 	pot.height = rim
 	for other: Zone in [_bench_zone(), _shelf_zone(), _things_zone()]:
@@ -1432,9 +1420,9 @@ func report() -> String:
 ## The usual layout's numbers, for Output.
 func summary() -> String:
 	var where := func(p: Vector3) -> String: return "%d cm at %d deg" % [roundi(away(p) * 100), roundi(bearing(p))]
-	return "reach %d cm, push %d cm, shelf %d deg right; cauldron %s%s; panel %s%s; gear lands %s" % [
+	return "reach %d cm, push %d cm, shelf %d deg right; cauldron %s; panel %s%s; gear lands %s" % [
 		roundi(reach_used() * 100), roundi(push * 100), roundi(shelf_angle),
-		where.call(cauldron), (" then " + where.call(cauldron_after)) if cauldron_moves() else "",
+		where.call(cauldron),
 		where.call(mechanism), (" then " + where.call(mechanism_after)) if mechanism_moves() else "", where.call(gear_rest)] \
 		+ (" (it hops over the panel: little table in reach)" if hops_over_panel() else "") \
 		+ (" [panel stays put]" if panel_fixed else " [panel glides at the reveal: no clear fixed spot on this table]")

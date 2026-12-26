@@ -25,7 +25,6 @@ var _plan: SessionPlan = WALL_TASK.level_by_id(&"steady_flow").plan
 var _onion: Workshop
 var _rounds_ended := 0
 var _rounds_won := 0
-var _first_success := false
 var _in_motion := false
 var _plays := 0                  # dots visits so far (the demonstration is the first time only)
 var _round_serial := 0           # counts rounds, so a nudge only speaks in the round it was timed for
@@ -207,9 +206,6 @@ func _on_trial_ended(_skill: StringName, success: bool, _data: Dictionary) -> vo
 	_rounds_ended += 1
 	if success:
 		_rounds_won += 1
-	if success and not _first_success:
-		_first_success = true   # (story chat, Nov 18: Onion stays quiet during the measured rounds; "There! You did
-		# that." moved to the end, as the dots fly away)
 
 
 func _on_trial_started(_trial: StringName, _condition: Dictionary) -> void:

@@ -4,15 +4,9 @@ extends Node3D
 ## cauldron and the installed mechanism. It lives under Main, which keeps what is added to it across scene switches
 ## (the scene itself and everything on the stage are freed). It survives exactly one switch,
 ## the handoff; when the child leaves that scene too, the workshop goes with it.
-##
-## In Find the object, Onion becomes the body of the World's "this way" guide and waits
-## beside the shelf in between.
 
 ## Onion, the guide.
 var onion: Onion
-var _rest := Vector3.ZERO     # where Onion waits beside the shelf
-var _guide: Guide
-var _guiding := false
 var _switches := 0
 var _cauldron: Node3D
 var _gear: Node3D
@@ -30,7 +24,6 @@ func take(parts: Dictionary) -> void:
 	name = "Workshop"
 	onion = parts.onion
 	onion.touch.minimum_y = -INF
-	_rest = parts.rest
 	onion.reparent(self)
 	_cauldron = parts.cauldron as Node3D
 	_cauldron.reparent(self)
@@ -46,7 +39,7 @@ func take(parts: Dictionary) -> void:
 	if sounds != null and is_instance_valid(sounds):
 		sounds.reparent(self)   # the closing's clunk and rattle
 		_sounds = sounds
-	_glide(_rest, 1.2)
+	_glide(parts.rest, 1.2)
 	Events.scene_changing.connect(_on_scene_changing)
 	Events.reported.connect(_on_reported)
 
@@ -269,28 +262,7 @@ func _on_reported(what: StringName, data: Dictionary) -> void:
 	if what != &"scene_changed":
 		return
 	var scene: StringName = data.get("to", &"")
-	if scene == &"find_object":
-		_become_guide()
-	elif scene == &"first_visit":
+	if scene == &"first_visit":
 		_cauldron.visible = true   # the hub: the cauldron stays for the whole visit (Nov 17)
 	else:
 		queue_free()
-
-
-## Onion replaces the orb of the World's "this way" guide (its arrow stays).
-func _become_guide() -> void:
-	if App.world == null:
-		return
-	for child in App.world.get_children():
-		if child is Guide:
-			_guide = child
-			_guide.body = onion
-	print("WORKSHOP Onion is the guide: ", _guide != null)
-
-
-func _process(_delta: float) -> void:
-	if not is_instance_valid(_guide):
-		return
-	if _guiding and not _guide.visible:   # the child found the place: back beside the shelf
-		_glide(_rest, 1.2)
-	_guiding = _guide.visible

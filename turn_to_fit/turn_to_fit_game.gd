@@ -83,7 +83,6 @@ var _said_missing := false
 var _first_shape := PackedByteArray()
 var _free_time := 0.0
 var _live := PackedByteArray()
-var _seen_cup := false
 var _ending := false
 
 
@@ -257,7 +256,6 @@ func _finish(outcome: StringName, line: String) -> void:
 func _step(shape: PackedByteArray, dt: float) -> void:
 	_live = shape
 	var cup := not shape.is_empty()
-	_seen_cup = _seen_cup or cup
 	_missing = 0.0 if cup else _missing + dt
 	if _missing >= CUP_MISSING_AFTER and not _said_missing and not _ending and phase != &"reveal":
 		_said_missing = true

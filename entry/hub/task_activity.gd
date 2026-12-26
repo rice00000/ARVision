@@ -35,7 +35,7 @@ func level_ids() -> Array[StringName]:
 	return _level_ids
 
 
-func summon(_workspace: Transform3D) -> void:
+func summon() -> void:
 	_left = false
 	SceneMarker.show_text("%s: %s" % [Impression.title_for(_id), take_level().title])
 	await App.session.play(played_level.plan)

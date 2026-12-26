@@ -59,7 +59,7 @@ func is_available() -> bool:
 	return TurnToFitGame.has_setup() and (server_override if server_override != null else server_ok)
 
 
-func summon(_workspace: Transform3D) -> void:
+func summon() -> void:
 	take_level()
 	current = TurnToFitGame.new()
 	current.frame_source = frame_source

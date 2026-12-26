@@ -36,7 +36,7 @@ func test_skip_ends_a_turn_to_fit_go_as_a_full_go() -> void:
 	app.add_child(activity)
 	var outcomes := record(activity.finished)
 	expect(not DevSkip.finish_go(activity), "nothing to skip before a go")
-	activity.summon(Transform3D.IDENTITY)
+	activity.summon()
 	await wait(1.0)
 	expect(DevSkip.finish_go(activity), "skip ends the go")
 	expect(not DevSkip.finish_go(activity), "once")

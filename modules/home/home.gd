@@ -2,14 +2,8 @@ extends Module
 ## The player menu: close it, stop the game, pick the other game, staff tools.
 
 const GAMES := [&"find_object", &"global_motion"]
-## Above the work surface so a ray toward a table object misses the menu.
-const ENTRY_OFFSET := Vector3(0.30, 0.09, -0.49)
-## Megan, Nov 10: the Menu button stays at the TOP LEFT of the view (head-relative, about 24 deg left and
-## 15 deg up, 0.5 m away), following the head gently instead of being left in the room and re-placed.
-## It is still well above the work surface, so a ray at a table object misses it.
-const ENTRY_VIEW_OFFSET := Vector3(-0.22, 0.13, -0.5)
-## Polish (Nov 16): the same spot as ENTRY_VIEW_OFFSET (24 deg left, 13 deg over the gaze, 0.56 m), but never
-## below the horizon: looking down at the shelf no longer pulls the Menu over its cubbies.
+## Megan, Nov 10: the Menu button stays at the TOP LEFT of the view, following the head gently instead of being left in the room and re-placed.
+## It is well above the work surface, so a ray at a table object misses it, and never below the horizon: looking down at the shelf no longer pulls the Menu over its cubbies.
 const ENTRY_LEFT_DEG := 30.0   # Megan, Nov 16: a bit more to the side (was 24)
 ## Megan, Nov 16: smaller, so it takes less of the view (its panel-header spot keeps full size).
 const ENTRY_SCALE := 0.75
@@ -18,8 +12,6 @@ const ENTRY_MIN_ELEVATION_DEG := 0.0
 const ENTRY_DISTANCE := 0.56
 ## How quickly it catches up with the head (1/s); a big jump (a recentre) snaps.
 const ENTRY_FOLLOW := 6.0
-## How far in front of the eyes the menu panel opens, metres (was 0.48; the panel scales to look the same size).
-const MENU_DISTANCE := 0.34
 
 var is_open := false
 var page := &"menu"

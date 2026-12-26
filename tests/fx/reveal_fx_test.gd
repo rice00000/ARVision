@@ -77,34 +77,6 @@ func test_scanned_walls_and_floor_join_fainter_below_hip_height_and_never_under_
 	RevealFx.room_strength = keep
 
 
-func test_a_detail_is_drawn_up_at_full_width_and_left_clean() -> void:
-	await boot(null, &"intro")
-	var detail := Node3D.new()
-	var box := MeshInstance3D.new()
-	box.mesh = BoxMesh.new()
-	detail.add_child(box)
-	app.add_child(detail)
-	var fx := _fx(Vector3.ZERO)
-	fx.arrive(detail, Vector3.ONE, 0.6)
-	await frames(3)
-	expect(detail.scale.x == 1.0 and detail.scale.z == 1.0, "full width and depth from the first frame (it never grows from a point)")
-	expect(detail.scale.y < 0.5, "it rises from its base")
-	expect(box.material_overlay is ShaderMaterial, "a line of light rides it")
-	await wait(1.4)
-	expect(detail.scale.is_equal_approx(Vector3.ONE), "it ends at its full size")
-	expect(box.material_overlay == null and box.transparency == 0.0, "the line and the fade are gone afterwards")
-
-	# Cut short (a jump button frees the light): nothing stays half see-through or lined.
-	var other := MeshInstance3D.new()
-	other.mesh = BoxMesh.new()
-	app.add_child(other)
-	var cut := _fx(Vector3.ZERO)
-	cut.arrive(other, Vector3.ONE, 1.0)
-	await wait(0.2)
-	cut.free()
-	expect(other.material_overlay == null and other.transparency == 0.0, "cut short: left clean")
-
-
 func test_the_opening_reveal_shows_no_shelf_and_leaves_no_light_behind() -> void:
 	Engine.time_scale = 1.0
 	await boot(null, &"intro")
@@ -115,11 +87,9 @@ func test_the_opening_reveal_shows_no_shelf_and_leaves_no_light_behind() -> void
 	entry.jump_to(&"reveal")
 	expect(await until(func() -> bool: return entry.find_child("reveal_light_table", true, false) != null, 20.0),
 			"the reveal draws its light on the table")
-	# Scene 6/7: the light shows no shelf; the hub's ring offers it after the reveal (in the first visit).
-	var details: Array = entry.get("_details")
 	expect(await until(func() -> bool: return entry.find_children("reveal_light_*", "", true, false).is_empty(), 40.0),
 			"the light is gone once it has faded")
-	expect(details.all(func(d: Node3D) -> bool: return not is_instance_valid(d) or not d.visible), "no part of the shelf or its shapes is shown by the reveal")
+	expect(entry.find_child("Shelf", true, false) == null, "the shelf comes later, from the hub")
 
 
 func test_by_default_the_reveal_is_table_only_even_with_a_room_scan() -> void:
@@ -133,11 +103,9 @@ func test_by_default_the_reveal_is_table_only_even_with_a_room_scan() -> void:
 	expect_eq(fx.planes, 1, "the light is on the table only")
 
 
-func test_with_shows_workshop_off_the_reveal_shows_no_shelf_and_ends_on_the_gear_afterglow() -> void:
+func test_the_reveal_ends_on_the_gear_afterglow() -> void:
 	Engine.time_scale = 1.0
 	await boot(null, &"intro")
-	var keep := RevealFx.shows_workshop
-	RevealFx.shows_workshop = false
 	var entry: Entry = app.get_node(^"Intro/Entry")
 	entry.plan_at_start = false
 	entry.run()
@@ -145,10 +113,7 @@ func test_with_shows_workshop_off_the_reveal_shows_no_shelf_and_ends_on_the_gear
 	entry.jump_to(&"reveal")
 	expect(await until(func() -> bool: return entry.find_child("hub_glow_afterglow", true, false) != null, 25.0),
 			"the gear's afterglow (glow A) comes as the light ends")
-	var details: Array = entry.get("_details")
-	expect(details.all(func(d: Node3D) -> bool: return not d.visible), "Wei's shelf and the things stay hidden")
 	expect(await until(func() -> bool: return not HubGlow.any_lit(), 8.0), "the afterglow goes by itself")
-	RevealFx.shows_workshop = keep
 
 
 func test_light_specks_lift_off_the_table_behind_the_front_and_settle_out() -> void:

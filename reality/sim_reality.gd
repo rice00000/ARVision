@@ -11,7 +11,6 @@ extends Reality
 const FILTER := preload("res://reality/reality_filter.tres")
 
 var room: PackedScene
-var _scenery: Node3D
 
 
 func kind() -> String:
@@ -20,7 +19,6 @@ func kind() -> String:
 
 func _ready() -> void:
 	var scene := room.instantiate()
-	_scenery = scene
 	add_child(scene)
 	for mesh: GeometryInstance3D in scene.find_children("*", "GeometryInstance3D", true, false):
 		mesh.material_overlay = FILTER

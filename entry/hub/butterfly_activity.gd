@@ -36,7 +36,7 @@ const ON_ENTERING := "They never do take the shortest way around."
 const ENDING := "Off they go. They'll be back."
 
 
-func summon(_workspace: Transform3D) -> void:
+func summon() -> void:
 	_left = false
 	var memory := HubMemory.get_or_make()
 	if memory == null or memory.first_time(&"butterflies_entered"):

@@ -82,7 +82,6 @@ func test_groups_are_kept_apart() -> void:
 		_won(3, _attempt(true, 0.6), "play", true), _won(4, _attempt(true, 0.6), "dev", true), older])
 	expect_eq(rounds.map(func(r: Dictionary) -> String: return r.group), ["play", "dev", "pinned", "dev", "older"],
 		"play, dev, pinned, dev wins over pinned, sweeps are older logs")
-	expect_eq(MotionResults.group_counts(rounds), {play = 1, pinned = 1, dev = 2, older = 1}, "counts")
 	expect_eq(MotionResults.in_group(rounds, "play").size(), 1, "the play view has only play rounds")
 	expect(is_equal_approx(rounds[4].coherence_start, 0.9), "version 1 coherence from its values")
 	expect_eq(rounds[4].heading, "left", "version 1 heading from its values")

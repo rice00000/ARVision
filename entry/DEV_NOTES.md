@@ -174,12 +174,6 @@ API changes: Carry gained (nothing removed): `configure(floor_y, eyes, reach, ya
 `pickup` and `place` as opening parts too (`_make_way(0.0, part in [hello, touch, emerge, pickup, place])`); before,
 jumping to them put the cauldron and the panel at their after-the-reveal spots (the panel behind the shelf).
 
-**DEV buttons.** The jumps are two columns of four, in story order (Hello, Tap, Gear, Pick up | Set in, Reveal, Shelf,
-Dots), the pop A/C button under them; Restart / Exit app / Zones on the right. Both 63 degrees off straight ahead, 50 cm
-out, their middle 10 cm above the eyes: outside the child's 110-degree view, above the table and the hands, under 65 cm
-from the eyes (a seated adult reaches them). All positions come from `EntryLayout.dev_jump_spot / dev_pop_spot /
-dev_right_spot / dev_jump_label`; the test checks every button is in reach and none overlaps another.
-
 **Zone map.** Covers setup, the opening, the reveal and the shelf scene / first_visit (the bench, shelf and things stay
 where the reveal showed them, using the planned bench frame). Clean for every table at least 1.0 x 0.7 m
 whose near edge is at least 15 cm inside the reach (42 cases in the test). Reported, not fixable by placement: a
@@ -271,9 +265,6 @@ real hand has all five fingers, so it may hide a little more: rerun `tools/round
 `STANDIN_LENGTH` to its own pinch-to-wrist length). Note for chat A: jumping straight to "Set in" without holding the
 gear, after 14 s the reminder replaces the lower-and-open hand with the pinch on the gear (fine for the story; confusing
 in a jump test).
-
-**DEV panels:** Dots and Pop sound A/C sit clear (two columns of four, the pop button under them, 63 degrees left);
-`test_the_opening_puts_things_where_the_map_says...` checks every DEV button is in reach and none overlaps another.
 
 Tests: 73 of the opening's (entry*) pass on this branch.
 
@@ -424,26 +415,6 @@ between any two (prism/prism, capsule/prism, capsule/capsule, path/anything; neg
 its path, the hand sweep orange, Onion cyan, overlaps red, over a faint flat footprint (`build/round4/r5_zones_3d_set_in.png`).
 New phase bit `ARC` (the Gear part) so the gear's flight is only checked against Onion where Onion is then.
 
-**3. First things WITH the shelf (cheap version BUILT; the proper one is a proposal).**
-* Built (`FIRST_THINGS := true` in `entry.gd`): when the opening builds its shelf it also has Wei's OWN code make the first
-  round's things (`ShelfCopy.make_things`, the first visit plan's first condition, a fixed seed), hidden like the shelf; the
-  ripple shows each as the ring reaches it: it grows in over 1.2 s and settles the last 4 cm onto the bench (`FIRST_THINGS_RISE`).
-  The opening seeds Wei's shelf trial, so it makes the same things in the same places
-  with no drop-in. **Edits to Wei's `trials/tidy/tidy_trial.gd`: two single-use static flags like `push` / `onion_voice`:**
-  `seed_next` (non-zero: the next round's random numbers, also the global generator for its shuffles, start from it) and
-  `things_arrive` (false: the next round's things are simply there, no bounce); about 17 lines; defaults change nothing.
-  Test: `test_the_first_things_appear_with_the_shelf_and_the_shelf_level_makes_the_same_ones` (same names, same positions, hidden
-  until the ripple). The "Oh!" lines the organizer moved into the first visit can return to the reveal now (the things are
-  there when Onion notices them): the story chat's call.
-* Still a swap in the engine's eyes: the opening's things belong to the Intro scene and are freed on the scene switch, the
-  trial's identical ones are made in the new scene. With no black fade (`Main.change_scene(id, false)`) the eye cannot see it
-  (same shapes, colours and places, one frame), but anything that moved a thing in between (a child touching one during the
-  reveal: things are inert in the opening) would reset.
-* PROPER version (proposal, about a day; edits Wei's trial more): the trial ADOPTS the opening's shelf and things instead of
-  rebuilding them: `Workshop` carries the shelf node and the things across the switch (it already carries Onion, the panel,
-  the gear), and `Trial.adopt(shelf, things, stickers)` fills `_things`, `_home`, `_key`, `_size`, `_cell_*` from them. No
-  second set, no seed, no flicker even for a touched thing; needs about 30 lines in `tidy_trial.gd` and its tests.
-
 **4. Onion beside the socket for the set-in.** `EntryLayout.onion_socket` (and `onion_socket_after`, beside the moved panel):
 the nearest spot to the socket (20-26 cm horizontally on every table tested, 9 cm up) that is clear of the plate's edge, the
 gear's landing spot, the cauldron, the bench and the teaching hand's lowering (its body lies to the child's right, so Onion
@@ -485,10 +456,6 @@ instantly. `reveal` jumps now start at the opening spots (`_set_up_for`).
 (`EntryLayout.things_centre()`, zones `onion_reveal`/`onion_invite`, `invite_fraction`). The plan checks it against shelf,
 things and bench in 3D; `_onion_rest()` searches for a clear spot.
 
-**3. VR readiness of the DEV panels.** `DEV_LIFT` 0, panel tilted 70 degrees out, buttons 15 cm apart, all inside the
-measured reach. Proposal only: hide the DEV panels at Start so the child never sees them. The subtitle proposal
-(`Voice.above_gaze` 25 -> 36, `above_horizon` 20 -> 12, Wei's file) is unchanged.
-
 **5. Handover freeze (intro -> first_visit).** Measured headless: the dominant cost was `load("first_visit.tscn")` at the
 switch, 56 ms and a 68 ms long frame. `Entry._preload_first_visit()` (called after `_build_workshop()`) starts
 `ResourceLoader.load_threaded_request`; after: 0.018 ms and no long frame. Software render: 344 ms vs a steady 250 ms
@@ -502,4 +469,4 @@ Tests: 225 pass on `entry-layout-6` (the base's 222 plus mine; `entry_test` wait
 - First Visit offers more shelf levels or Steady Flow. The demonstration uses the same dot field and wall effect as the measured rounds and produces no trial log.
 - The coherence controls pin the next round through Session. SceneMarker shows the current story phase in dev mode.
 - Megan approved a sweep threshold of 0.2 m/s on Oct 31. Simulated slow sweeps register at that threshold and small motions still do not.
-- Intro plans from the seated head pose at Start. The first shelf round uses that layout and its seeded shapes.
+- Intro plans from the seated head pose at Start. The first shelf round uses that layout.

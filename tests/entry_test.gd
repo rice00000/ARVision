@@ -105,10 +105,6 @@ func _docked() -> bool:
 	return gear.visible and gear.global_position.distance_to(seat) < 0.01 and (entry.get("_gear_spin") as GearSpin).running
 
 
-func _shown(entry_details: Array) -> int:
-	return entry_details.filter(func(d: Node3D) -> bool: return is_instance_valid(d) and d.visible).size()
-
-
 func test_a_launch_plays_the_opening_before_the_world_and_a_plan_skips_it() -> void:
 	var said := record(Events.said)
 	app = load("res://main.tscn").instantiate()
@@ -201,7 +197,6 @@ func test_jumping_to_each_part_sets_it_up_and_plays_on() -> void:
 	# Hello: Onion inside, the gear hidden, no workshop.
 	await jump_to_intro_part(&"hello")
 	await frames(2)
-	expect_eq(_shown(entry.get("_details")), 0, "hello: the workshop is hidden")
 	expect(not gear.visible, "hello: the gear is hidden")
 	expect(await _until_said(said, "I'm Onion, by the way."), "hello: plays")
 
@@ -233,7 +228,7 @@ func test_jumping_to_each_part_sets_it_up_and_plays_on() -> void:
 	expect(orb.global_position.distance_to(entry.call("_lifted_spot")) < 0.15, "reveal: Onion is already up beside the socket")
 	expect(await _until_said(said, Entry.REVEAL_LINE, 60.0), "reveal: plays (the puff, then Onion's line)")
 	expect(not _said_line(said, "Oh! Hello there."), "reveal: no hello")
-	expect_eq(_shown(entry.get("_details")), 0, "reveal: no shelf at the reveal (Scene 6; the hub offers it)")
+	expect(entry.find_child("Shelf", true, false) == null, "reveal: no shelf (the hub offers it)")
 	expect(await until(func() -> bool: return App.main.current_scene == &"first_visit" and not App.main.switching, 60.0), "then the hub")
 
 
@@ -495,7 +490,7 @@ func test_the_shelf_stands_back_along_the_table_not_in_front_of_the_player() -> 
 	await until(func() -> bool: return _target(&"entry_step_next") != null, 20.0)
 	await _to_setup_panel()
 	var eye := App.head().global_position
-	var bench: Transform3D = entry.get("_bench")
+	var bench: Transform3D = (entry.get("_layout") as EntryLayout).bench
 	expect_eq(Tidy.shelf_frame, bench, "the opening hands the first visit its planned shelf position")
 	var away := Vector2(bench.origin.x - eye.x, bench.origin.z - eye.z).length()
 	# At least that far back (it may stand further where the plan turns it to fit the table: Scene 6's layout).

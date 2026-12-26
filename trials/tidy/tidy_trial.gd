@@ -53,14 +53,6 @@ static var shelf_frame := Transform3D.IDENTITY
 static var shelf_below := 0.0
 ## While Onion leads the first visit it speaks for the shelf: the instruction, the first "fits" and the end.
 static var onion_voice := false
-## Layout chat (round 5): the opening already showed the first round's things with the shelf. If non-zero,
-## the NEXT round's random numbers start from this seed (so it makes the same things in the same places), and
-## the flag clears itself. 0: random, as always.
-static var seed_next := 0
-## The NEXT round's things are simply there at their places (they were already shown), not dropping in; clears
-## itself after one round. True: they drop in with a bounce, as always.
-static var things_arrive := true
-
 ## The bench, metres from the eyes: the shelf's front, the bench's near edge. Its top lies on the work surface.
 const SHELF_AHEAD := 0.31
 const BENCH_NEAR := 0.11
@@ -157,14 +149,7 @@ func _ready() -> void:
 func _setup(round_condition: TrialCondition) -> void:
 	_clear()
 	_rng.randomize()
-	var seeded := seed_next != 0
-	if seeded:
-		_rng.seed = seed_next
-		seed(seed_next)   # the shuffles below use the global generator
-		seed_next = 0
 	round_condition.set_value(&"seed", _rng.seed)
-	var arrive := things_arrive
-	things_arrive = true
 	_match = int(round_condition.value(&"match", SHAPE))
 	_novel = round_condition.value(&"novel", 0.0) > 0.5
 	_alike = roundi(round_condition.value(&"alike"))
@@ -188,23 +173,20 @@ func _setup(round_condition: TrialCondition) -> void:
 	var spots := _spots(looks.size()) if clutter == 0 else _messy_spots(looks.size() + clutter)
 	for i in clutter:   # it falls as the things do: what moves must not tell them apart
 		_add_junk(spots[looks.size() + i])
-		if arrive:
-			var rests := _junk[i].position
-			_junk[i].position += _frame.basis.y * 0.12
-			_junk[i].create_tween().tween_property(_junk[i], ^"position", rests, 0.5).set_trans(Tween.TRANS_BOUNCE)
-			_junk[i].create_tween().tween_callback(Events.play.bind(&"drop", rests)).set_delay(0.28 + 0.03 * (looks.size() + i))
+		var rests := _junk[i].position
+		_junk[i].position += _frame.basis.y * 0.12
+		_junk[i].create_tween().tween_property(_junk[i], ^"position", rests, 0.5).set_trans(Tween.TRANS_BOUNCE)
+		_junk[i].create_tween().tween_callback(Events.play.bind(&"drop", rests)).set_delay(0.28 + 0.03 * (looks.size() + i))
 	for i in looks.size():
 		var thing := _make_thing(looks[i], "thing_%d_%s" % [i, looks[i].key])
 		add_child(thing)
 		_home[thing] = spots[i] + _frame.basis.y * _stands[thing].y * 0.5
-		if arrive and _match != COLOUR_PRACTICE:
+		if _match != COLOUR_PRACTICE:
 			thing.global_transform = Transform3D(_frame.basis, _home[thing] + _frame.basis.y * 0.12)
 			var drop := _move(thing, _home[thing], 0.5).set_trans(Tween.TRANS_BOUNCE)
 			drop.parallel().tween_callback(Events.play.bind(&"drop", _home[thing])).set_delay(0.28 + 0.03 * i)   # lands, a small clatter
 		else:
 			thing.global_transform = Transform3D(_frame.basis, _home[thing])
-	if seeded:
-		randomize()   # back to chance for everything else
 	round_condition.set_value(&"stickers", ",".join(_cell_key))
 	match _match:
 		SIZE:

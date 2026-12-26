@@ -65,4 +65,4 @@ On a Quest 3 so far: the passthrough camera gives frames (left camera, feed `50`
 
 Reality owns gameplay placement. `placement_frame()` gives the level seat pose, `in_front()` places a stimulus ahead, and `work_surface()` supplies the play plane. `find_seat()` fixes all three once the head holds still, on a plane 40 cm below the eyes; `align_plane()` and `nudge_plane()` move the rig, so the world keeps its place and the plane meets the real table. Room geometry is not used for placement.
 
-After a Quest recentre, or when the headset goes back on, Reality finds the seat again and keeps the height that was set (`plane_moved`). Real tables are not read for now (`Reality.reads_tables`, [why](staff-page.md#table-and-seat)).
+After a Quest recentre, or when the headset goes back on, Reality finds the seat again and keeps the height that was set. Real tables are not read for now (`Reality.reads_tables`, [why](staff-page.md#table-and-seat)).

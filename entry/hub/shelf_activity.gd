@@ -29,7 +29,7 @@ func level_ids() -> Array[StringName]:
 	return [&"shadow", &"size", &"clutter", &"color", &"similar_shadows"]
 
 
-func summon(_workspace: Transform3D) -> void:
+func summon() -> void:
 	finished.emit(await _visit.play_shelf(take_level()))
 
 

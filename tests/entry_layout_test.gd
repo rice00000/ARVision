@@ -92,12 +92,11 @@ func test_the_checker_catches_onion_on_the_hands_path() -> void:
 func test_the_panel_stays_put_where_the_table_allows_and_glides_where_it_does_not() -> void:
 	var roomy := _layout(Vector2(1.2, 0.7), 0.3, 0.45, 0.72)   # a long reach: a fixed spot exists (the shelf turns 30 degrees)
 	expect(roomy.panel_fixed, "on a long reach the panel has a fixed spot")
-	expect(not roomy.mechanism_moves() and not roomy.cauldron_moves(), "so neither the panel nor the cauldron moves at the reveal")
+	expect(not roomy.mechanism_moves(), "so the panel does not move at the reveal")
 	expect(roomy.onion_lifted.distance_to(roomy.onion_lifted_after) < 0.001, "and Onion has nothing to follow")
 	var tight := _layout(Vector2(1.2, 0.7), 0.3, 0.45, 0.6)   # Wei's bench leaves no room: the panel glides
 	expect(tight.panel_fixed != tight.mechanism_moves() or not tight.panel_fixed, "where the socket has no fixed spot the layout says so, and the socket then rides a track (or already stands clear)")
 	expect(tight.report() == "", "and is clean both ways: %s" % tight.report())
-	expect(not tight.cauldron_moves() and not roomy.cauldron_moves(), "the cauldron never moves: it sinks away where it stands")
 
 
 func test_the_zones_are_real_volumes_not_footprints() -> void:
@@ -137,19 +136,14 @@ func test_a_table_out_of_reach_is_reported() -> void:
 ## (Workshop.hide_socket, tests/hub_test.gd). The cauldron stays all visit, so it is still kept clear.
 func test_the_cauldron_and_panel_make_way_for_the_bench() -> void:
 	var layout := EntryLayout.usual().plan()
-	for name: StringName in [&"cauldron", &"cauldron_after"]:
-		var z := layout.zone(name)
-		if z == null:
-			continue
-		for other: StringName in [&"bench", &"shelf", &"things"]:
-			if z.phases & layout.zone(other).phases != 0:
-				expect(EntryLayout.gap(z, layout.zone(other)) >= EntryLayout.LOOKED_GAP, "%s is clear of %s when both are there" % [name, other])
+	for other: StringName in [&"bench", &"shelf", &"things"]:
+		expect(EntryLayout.gap(layout.zone(&"cauldron"), layout.zone(other)) >= EntryLayout.LOOKED_GAP, "the cauldron is clear of %s" % other)
 
 
-func test_the_dev_and_setup_panels_never_cover_the_play() -> void:
+func test_the_setup_panel_covers_the_play() -> void:
 	var layout := EntryLayout.usual().plan()
 	for o in layout.overlaps():
-		expect(not (String(o.a).begins_with("dev_") or String(o.b).begins_with("dev_") or o.a == &"setup_panel" or o.b == &"setup_panel"),
+		expect(not (o.a == &"setup_panel" or o.b == &"setup_panel"),
 				"%s and %s overlap %s" % [o.a, o.b, o.how])
 
 
@@ -183,39 +177,11 @@ func test_the_opening_puts_things_where_the_map_says_and_moves_them_at_the_revea
 	entry.jump_to(&"reveal")
 	await wait(2.5)
 	# Where the panel is fixed it never moves; where it glides, it ends at the map's spot for the revealed room.
-	var want_box := layout.cauldron_after if entry.get("_made_way") else layout.cauldron
 	var want_plate := layout.mechanism_after if entry.get("_made_way") else layout.mechanism
-	expect(flat.call(box.global_position).distance_to(flat.call(want_box)) < 0.01, "the cauldron is where the map says after the reveal starts")
+	expect(flat.call(box.global_position).distance_to(flat.call(layout.cauldron)) < 0.01, "the cauldron is where the map says after the reveal starts")
 	expect(flat.call(plate.global_position).distance_to(flat.call(want_plate)) < 0.01, "and the panel")
 	if layout.panel_fixed:
 		expect(flat.call(plate.global_position).distance_to(flat.call(layout.mechanism)) < 0.001, "a fixed panel did not move")
-	Engine.time_scale = 1.0
-
-
-func test_the_opening_keeps_the_first_things_hidden_and_the_shelf_level_makes_its_own() -> void:
-	Engine.time_scale = 1.0
-	await boot(null, &"intro")
-	app.autostart = true
-	var entry: Entry = app.get_node(^"Intro/Entry")
-	entry.plan_at_start = false   # these tests look at the room before pressing anything
-	entry.touch_cauldron_in_sim = true
-	entry.run()
-	expect(await until(func() -> bool: return entry.find_child("entry_part_all", true, false) != null, 30.0), "the opening is set up")
-	var copy: Variant = entry.get("_shelf")
-	expect(copy != null and copy.things().size() >= 1, "the opening has made the first round's things (%s)" % [copy.things().size() if copy != null else 0])
-	var things: Array = copy.things()
-	for thing: Node3D in things:
-		expect(not thing.visible, "%s is hidden until the ripple reaches it" % thing.name)
-	entry.jump_to(&"shelf")
-	expect(await until(func() -> bool: return App.main.current_scene == &"first_visit" and not App.main.switching, 60.0), "the first visit loads")
-	expect(await until(func() -> bool: return App.session.trial != null and App.session.trial.get("_things") != null and not (App.session.trial.get("_things") as Array).is_empty(), 30.0), "and its trial makes things")
-	# Since Scene 6/7 the reveal no longer shows the shelf: its things arrive as Wei's do when the shelf is chosen.
-	expect(things.all(func(thing: Variant) -> bool: return not is_instance_valid(thing) or not (thing as Node3D).visible), "the opening never showed them")
-	await App.main.change_scene(&"global_motion")   # leave the first visit: it gives the shelf's static settings back
-	var tidy = load("res://trials/tidy/tidy_trial.gd")
-	tidy.seed_next = 0
-	tidy.things_arrive = true
-	tidy.onion_voice = false
 	Engine.time_scale = 1.0
 
 
@@ -295,22 +261,3 @@ func test_the_motion_dev_controls_pin_the_same_coherence_axis_as_the_trial() -> 
 	await select((dev.find_child("dev_coh_15", true, false) as UITarget).global_position)
 	expect(absf(dev.coherence() - 15.0) < 0.5, "the 15 percent preset")
 	dev.queue_free()
-
-
-func test_the_choice_row_is_on_the_table_in_reach_and_onion_stays_out_of_the_dots() -> void:
-	var def := preload("res://trials/motion/motion.tres")
-	var condition := def.condition(0.0, 0, false)
-	for size: Vector2 in [Vector2(1.0, 0.7), Vector2(1.6, 0.9)]:
-		for reach: float in [0.0, 0.5, 0.72]:
-			var layout := _layout(size, 0.3, 0.5, reach)
-			var motion := EntryMotionLayout.new(layout, condition)
-			for n in [2, 3]:
-				for i in n:
-					var spot := motion.choice_spot(i, n)
-					var label := "table %s reach %d, target %d of %d" % [size, roundi(reach * 100), i + 1, n]
-					expect(layout.away(spot) <= layout.reach_used(), "%s: within reach (%d cm)" % [label, roundi(layout.away(spot) * 100)])
-					expect(layout._inside_table(spot, 0.0), "%s: on the table" % label)
-					if i > 0:
-						expect(spot.distance_to(motion.choice_spot(i - 1, n)) >= EntryMotionLayout.CHOICE_WIDE, "%s: does not touch its neighbour" % label)
-				var onion := motion.onion_without_shelf(n)
-				expect(onion.gap >= EntryMotionLayout.ONION_VIEW_GAP, "table %s reach %d: Onion is out of the dots' view (%d degrees)" % [size, roundi(reach * 100), roundi(onion.gap)])

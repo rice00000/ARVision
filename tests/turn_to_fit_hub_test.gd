@@ -82,7 +82,7 @@ func test_a_first_go_free_look_lines_five_rounds_check_in_and_ending() -> void:
 	var reported := record(Events.reported)
 	var outcomes := record(activity.finished)
 	_show(activity, "left")
-	activity.summon(Transform3D.IDENTITY)
+	activity.summon()
 	var g := activity.current
 	_show(activity, "left")
 	expect(await until(func() -> bool: return g.free_look, 5.0), "the first go starts with a free look")
@@ -121,7 +121,7 @@ func test_a_first_go_with_no_cup_ends_by_itself() -> void:
 	var activity := await _activity()
 	var outcomes := record(activity.finished)
 	_show(activity, "")
-	activity.summon(Transform3D.IDENTITY)
+	activity.summon()
 	expect(await until(func() -> bool: return _said_line(TurnToFitGame.CUP_MISSING), 20.0), "it asks for the cup")
 	expect(await until(func() -> bool: return not outcomes.is_empty(), 90.0), "and does not wait for ever")
 	expect_eq(outcomes[0][0] if outcomes else &"", &"left", "nothing scored")
@@ -133,7 +133,7 @@ func test_a_later_go_has_no_free_look_and_no_opening_lines() -> void:
 	TurnToFitGame.save_progress({goes = 1})
 	var activity := await _activity()
 	_show(activity, "left")
-	activity.summon(Transform3D.IDENTITY)
+	activity.summon()
 	var g := activity.current
 	_show(activity, "left")
 	expect(await until(func() -> bool: return g.phase == &"turn" and g.game.playing, 10.0), "straight to the first card")
@@ -149,7 +149,7 @@ func test_leaving_early_logs_the_round_as_interrupted() -> void:
 	var reported := record(Events.reported)
 	var outcomes := record(activity.finished)
 	_show(activity, "left")
-	activity.summon(Transform3D.IDENTITY)
+	activity.summon()
 	var g := activity.current
 	_show(activity, "left")
 	await until(func() -> bool: return g.phase == &"turn" and g.game.playing, 10.0)
@@ -166,7 +166,7 @@ func test_no_cup_in_view_asks_for_it_once() -> void:
 	_save_setup()
 	TurnToFitGame.save_progress({goes = 1})
 	var activity := await _activity()
-	activity.summon(Transform3D.IDENTITY)
+	activity.summon()
 	_show(activity, "")
 	expect(await until(func() -> bool: return _said_line(TurnToFitGame.CUP_MISSING), 15.0), "\"Hold the cup up, where I can see it.\"")
 	var count := _said.filter(func(args: Array) -> bool: return args[0] == TurnToFitGame.CUP_MISSING).size()
@@ -182,7 +182,7 @@ func test_it_pauses_with_the_world() -> void:
 	var activity := await _activity()
 	activity.process_mode = Node.PROCESS_MODE_ALWAYS   # like the hub's controller
 	_show(activity, "left")
-	activity.summon(Transform3D.IDENTITY)
+	activity.summon()
 	var g := activity.current
 	_show(activity, "toward")
 	await until(func() -> bool: return g.phase == &"turn" and g.game.playing, 10.0)

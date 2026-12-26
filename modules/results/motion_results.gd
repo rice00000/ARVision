@@ -197,16 +197,6 @@ static func in_group(rounds: Array, group: String) -> Array:
 	return rounds.filter(func(r: Dictionary) -> bool: return r.group == group)
 
 
-## How many rounds each group has, so the tab can say what else there is.
-static func group_counts(rounds: Array) -> Dictionary:
-	var out := {}
-	for g: String in GROUPS:
-		out[g] = 0
-	for r: Dictionary in rounds:
-		out[r.group] = out.get(r.group, 0) + 1
-	return out
-
-
 # -- graph 1: round outcomes --------------------------------------------------------
 
 ## Counts for the outcome caption.

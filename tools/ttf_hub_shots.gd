@@ -39,7 +39,7 @@ func _ready() -> void:
 	_hub.add_child(activity)
 	_cup_stand_in()
 	App.rig.head.rotation = Vector3(-0.45, 0.0, 0.0)
-	activity.summon(Transform3D.IDENTITY)
+	activity.summon()
 	var g := activity.current
 	_set_view(g, "left")
 	await _pause(0.2)
