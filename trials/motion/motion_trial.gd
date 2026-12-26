@@ -234,7 +234,7 @@ func _on_thrown(hand: StringName, way: Vector3) -> void:
 		return
 	var result := {correct = ways[side] == _flow, side = HEADINGS[side],
 		angle_degrees = snappedf(rad_to_deg(local.angle_to(_flow)), 0.1), direction = local.normalized(),
-		distance_metres = local.length(), hand = hand, seed = condition.value(&"seed"), help = hint_level,
+		distance_metres = local.length(), hand = hand, seed = condition.value(&"seed"), help = help_level,
 		coherence_shown = float(_signal_dots) / _dots, look_seconds = snappedf(seconds() - _seen_at, 0.001),
 		answer_seconds = snappedf(seconds() - _lit_at, 0.001)}
 	result.merge(log_stamp())
@@ -343,7 +343,7 @@ func abandon(why: StringName) -> void:
 
 ## A round that ended without being won. Its first attempt, if there was one, still counts.
 func _log_interrupted(reason: StringName) -> void:
-	_report(&"motion_round_interrupted", {coherence_shown = float(_signal_dots) / _dots, help = hint_level,
+	_report(&"motion_round_interrupted", {coherence_shown = float(_signal_dots) / _dots, help = help_level,
 		seconds_shown = snappedf(seconds(), 0.001), reason = reason, attempts = _attempts.size(),
 		first_attempt = {} if _attempts.is_empty() else _attempts[0], grabs = _grabs, early_throws = _early_throws,
 		drops = _drops})

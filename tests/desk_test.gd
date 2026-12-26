@@ -123,6 +123,19 @@ func test_wrong_drop_returns_and_right_drop_snaps_and_hides_only_its_outline() -
 	expect_eq(picked.size(), 2, "second drop logged once")
 
 
+func test_the_pictures_change_sides_apart_from_the_tray() -> void:
+	var trial := await _start(12)
+	var seen := {}
+	for round_index in 12:
+		await until(func() -> bool: return trial.is_running())
+		var values: Dictionary = trial.condition.to_log().values
+		seen[[values.tray_mirrored, values.pictures_mirrored]] = true
+		expect_eq(_cell(trial, "notebook").x > _cell(trial, "pencil").x, values.pictures_mirrored, "the log says which side")
+		trial.finish(true)
+		await frames(2)
+	expect(seen.size() > 2, "a thing's place cannot be learned by heart: %s" % [seen.keys()])
+
+
 func test_tracking_loss_pause_and_release_off_the_desk_are_unscored() -> void:
 	var trial := await _start()
 	var thing: Target = trial.get("_things")[0]

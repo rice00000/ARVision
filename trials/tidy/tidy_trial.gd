@@ -87,6 +87,7 @@ const MOUTH := 0.015
 const RELEASE_DELAY := 0.12
 ## After putting a thing, that hand takes nothing for this long: it passes over the others on the way back.
 const TAKE_PAUSE := 0.6
+const ODD_HOME_LINE := "Yes! Now put it in this box."
 ## How much wider the outline sticker's edge is than the thing, times its size.
 const OUTLINE := 0.2
 ## Where things and junk may lie on a cluttered bench (ahead of the eyes), and
@@ -144,7 +145,13 @@ var _puts: Array[Dictionary] = []
 var _moves: Dictionary[Target, Tween] = {}
 var _hop := Hop.new()
 var _wiggle: Tween
+var _demo := DemoHand.new()
 var _junk: Array[Node3D] = []
+
+
+func _ready() -> void:
+	super()
+	add_child(_demo)
 
 
 func _setup(round_condition: TrialCondition) -> void:
@@ -179,8 +186,13 @@ func _setup(round_condition: TrialCondition) -> void:
 			_sticker(cells[i], looks[i])
 	var clutter := roundi(round_condition.value(&"clutter", 0.0))
 	var spots := _spots(looks.size()) if clutter == 0 else _messy_spots(looks.size() + clutter)
-	for i in clutter:
+	for i in clutter:   # it falls as the things do: what moves must not tell them apart
 		_add_junk(spots[looks.size() + i])
+		if arrive:
+			var rests := _junk[i].position
+			_junk[i].position += _frame.basis.y * 0.12
+			_junk[i].create_tween().tween_property(_junk[i], ^"position", rests, 0.5).set_trans(Tween.TRANS_BOUNCE)
+			_junk[i].create_tween().tween_callback(Events.play.bind(&"drop", rests)).set_delay(0.28 + 0.03 * (looks.size() + i))
 	for i in looks.size():
 		var thing := _make_thing(looks[i], "thing_%d_%s" % [i, looks[i].key])
 		add_child(thing)
@@ -344,7 +356,7 @@ func _on_button(hand: StringName, action: StringName, pressed: bool) -> void:
 	for thing in _things:
 		if _placed.has(thing) or thing in _carried.values():
 			continue
-		var gap := _hop.reach(thing, pinch).distance_to(thing.global_position)
+		var gap := minf(_hop.reach(thing, pinch).distance_to(thing.global_position), pinch.distance_to(_demo.shown_frame(thing).origin))
 		if gap <= _size[thing] * 0.7 + 0.02 and gap < distance:
 			nearest = thing
 			distance = gap
@@ -375,13 +387,17 @@ func _take(hand: StringName, thing: Target) -> void:
 			answers += 1   # this is the answer; putting it away is not
 			_placement_outline.show()
 			_arm_hint()
-			say("Put it in the marked cubby.")
+			say(ODD_HOME_LINE)
 		elif _key[thing] != ODD_KEY:
 			return
 	if _moves.has(thing):
 		_moves[thing].kill()
 		_moves.erase(thing)
 	var grip := App.rig.pointer(hand).grip()
+	var shown := _demo.shown_frame(thing)
+	if grip.origin.distance_to(shown.origin) < grip.origin.distance_to(thing.global_position):
+		thing.global_transform = shown   # taken out of the teaching hand
+	_demo.stop()
 	_hop.caught(thing, grip.origin)
 	_carried[hand] = thing
 	_grip_offset[hand] = grip.affine_inverse() * thing.global_transform
@@ -425,6 +441,17 @@ func _notification(what: int) -> void:
 func _miss(hand: StringName) -> void:
 	fumbles += 1
 	_return(hand)
+	if _odd_found:
+		_show_odd_home()
+
+
+## The odd one is found, but the child does not know where it goes: a hand carries it there.
+func _show_odd_home() -> void:
+	say(ODD_HOME_LINE)
+	_placement_outline.show()
+	var at := Transform3D(_frame.basis, _home[_things[0]])
+	_demo.carry(_things[0].get_child(-1), at, Transform3D(_frame.basis,
+		_frame * (_floor[ODD_CELL] + Vector3.UP * _stands[_things[0]].y * 0.5)))
 
 
 ## Puts it back without scoring.
@@ -510,14 +537,16 @@ func _put(hand: StringName, cell: int) -> void:
 		return
 	if not onion_voice:
 		say("It fits!")
-	_arm_hint() # a thing put back is progress
+	help_worked()
 	_refresh_hint()
 
 
 func _hint(level: int) -> void:
 	if _match >= ODD_COLOUR:
-		if _odd_found:
-			say("Put it in the marked cubby.")
+		if _odd_found and _carried.is_empty():
+			_show_odd_home()
+		elif _odd_found:
+			say(ODD_HOME_LINE)
 		else:
 			if not condition.help_shown():
 				say("Two colours are the same. Which one is different?")
@@ -550,8 +579,8 @@ func _cell_of(thing: Target) -> int:
 
 ## Help that is on follows what the child does: the thing in the hand, else the next one.
 func _refresh_hint() -> void:
-	if hint_level > 0 and _match < ODD_COLOUR and is_running():
-		_show_hint(hint_level)
+	if help_level > 0 and _match < ODD_COLOUR and is_running():
+		_show_hint(help_level)
 
 
 func _show_hint(level: int) -> void:
@@ -574,6 +603,7 @@ func _show_hint(level: int) -> void:
 
 ## Stops every hint: stickers still, cubbies and things unlit, a hopping thing back down.
 func _unhint() -> void:
+	_demo.stop()
 	if _placement_outline:
 		_placement_outline.hide()
 	if _wiggle:

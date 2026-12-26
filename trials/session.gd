@@ -226,6 +226,8 @@ func _run_block(announce_plan: bool, show_round_dots: bool) -> void:
 ## Moves the child after the round just scored, on the block's ladder or the skill's staircase.
 func _adapt(success: bool) -> void:
 	var how := outcome(success, trial.tries, trial.needed_hints(), trial.help_asked)
+	if how == &"right" and trial.maybe_luck():
+		how = &"neutral"
 	var first_try := success and trial.unaided()
 	if block.ladder:
 		var before := Ladders.step(block.ladder)

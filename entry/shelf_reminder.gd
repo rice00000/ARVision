@@ -15,7 +15,7 @@ extends Node
 ## Rounds of the first visit's shelf level, however long the level is in the menu.
 const TUTORIAL_ROUNDS := 2
 ## Seconds of waiting, after Onion's last line, before the hand shows. 0 = never.
-const DELAY := 12.0
+const DELAY := 6.0
 ## How long Wei's help is held back in the first visit.
 const HELP_AFTER := 40.0
 

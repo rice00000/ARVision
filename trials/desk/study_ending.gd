@@ -5,7 +5,7 @@ extends Node3D
 const Props := preload("res://trials/study_props.gd")
 const FRIENDS: Array[StringName] = [&"pet_panda", &"pet_cat"]   # the second when the first is the child's own pet
 const TALL := 0.17
-const SEAT := Vector3(0.05, -0.01, -0.53)
+const SEAT := Vector3(-0.015, -0.01, -0.53)   # x from the notebook's middle
 const COMES_FROM := Vector3(0.62, -0.01, -0.60)
 const HOPS := 3
 const HOP_HEIGHT := 0.07
@@ -24,6 +24,7 @@ var _voice: StringName
 var _clock := 0.0
 var _cover: Node3D
 var _notebook: Target
+var _seat := Vector3.ZERO
 var _pencil: Target
 var _pencil_rest: Transform3D
 var _paper_point := Vector3.ZERO
@@ -33,6 +34,7 @@ func start(keys: Dictionary[Target, String]) -> void:
 	phase = "settling"
 	_clock = -0.35
 	_notebook = keys.find_key("notebook")
+	_seat = SEAT + Vector3.RIGHT * _notebook.position.x
 	_pencil = keys.find_key("pencil")
 	# The model has its front cover apart (tools/models/desk.py).
 	var top := _notebook.get_node(^"Model").find_child("Cover", true, false) as Node3D
@@ -84,11 +86,11 @@ func _process(delta: float) -> void:
 ## [param along]: how many of the [constant HOPS] are done. Long in the air, flat as it lands.
 func _hop(along: float) -> void:
 	var t := fposmod(along, 1.0) if along < HOPS else 1.0
-	_actor.position = COMES_FROM.lerp(SEAT, (floorf(along) + smoothstep(0.0, 1.0, t)) / HOPS if along < HOPS else 1.0) \
+	_actor.position = COMES_FROM.lerp(_seat, (floorf(along) + smoothstep(0.0, 1.0, t)) / HOPS if along < HOPS else 1.0) \
 		+ Vector3.UP * sin(t * PI) * HOP_HEIGHT
 	var since := _clock - ARRIVED_AT
 	var tall := 1.0 + 0.14 * absf(sin(TAU * t)) if since < 0.0 else 1.0 - 0.35 * exp(-7.0 * since) * sin(22.0 * since)
-	var way := (SEAT - COMES_FROM).normalized().slerp(Vector3.BACK, smoothstep(-0.5, 0.1, since))
+	var way := (_seat - COMES_FROM).normalized().slerp(Vector3.BACK, smoothstep(-0.5, 0.1, since))
 	var bow := 0.22 * smoothstep(0.2, 0.7, since) * (1.0 - smoothstep(GLAD_AT, GLAD_AT + 0.3, _clock))   # over the page
 	_actor.basis = Basis(Vector3.UP, atan2(way.x, way.z)) * Basis(Vector3.RIGHT, bow) \
 		* Basis.from_scale(Vector3(1.0 / sqrt(tall), tall, 1.0 / sqrt(tall)) * TALL)

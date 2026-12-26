@@ -188,7 +188,7 @@ func _drop() -> void:
 		say("Look at what you made!")
 		_serving.start(_stack, _layers, _sample)
 	else:
-		_arm_hint()
+		help_worked()
 		_refresh_hint()
 
 
@@ -212,7 +212,7 @@ func _hint(level: int) -> void:
 ## The next piece hops in the tray, unless a hand holds something.
 func _refresh_hint() -> void:
 	_hop.stop()
-	if hint_level >= 2 and _held.is_empty():
+	if help_level >= 2 and _held.is_empty():
 		var next := _recipe[_placed]
 		_hop.start(_things[next], _counter.to_global(_homes[next].origin))
 

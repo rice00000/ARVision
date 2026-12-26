@@ -106,7 +106,11 @@ func focus_point() -> Vector3:
 
 func at_hand(pinch: Vector3) -> bool:
 	var at := _heap.to_local(pinch)
-	return absf(at.z) <= PINCH_DEPTH and absf(at.x) < BOARD.x * 0.5 and absf(at.y) < BOARD.y * 0.5
+	return absf(at.z) <= PINCH_DEPTH and (_on_card(at) or absf(at.x) < BOARD.x * 0.5 and absf(at.y) < BOARD.y * 0.5)
+
+
+func _on_card(at: Vector3) -> bool:
+	return absf(at.x) < CARD * 0.5 and absf(at.y - _card_up()) < CARD * 0.5
 
 
 func _on_sweeping(hand: StringName, from: Vector3, to: Vector3, duration: float) -> void:
@@ -120,6 +124,8 @@ func _on_sweeping(hand: StringName, from: Vector3, to: Vector3, duration: float)
 	if _swaying != null:
 		return
 	_waves += 1
+	if _waves <= _things.size():
+		_arm_hint()   # still moving each shape once: the child is finding out alone
 	var thing := _things[_turn]
 	_turn = (_turn + 1) % _things.size()
 	Events.report(&"stir_wave", {trial = condition.trial, round = condition.round_index, thing = thing.kind})
@@ -155,6 +161,11 @@ func _on_button(hand: StringName, action: StringName, pressed: bool) -> void:
 		return
 	var at := _heap.to_local(pointer.grip().origin)
 	if absf(at.z) > PINCH_DEPTH:
+		return
+	if _on_card(at):   # it only shows what to look for
+		fumbles += 1
+		say("Find the same one down here!")
+		_sample.create_tween().tween_property(_sample, ^"scale", Vector3.ONE, 0.6).from(Vector3.ONE * 1.25).set_trans(Tween.TRANS_BACK)
 		return
 	var thing := _pinched(Vector2(at.x, at.y))
 	if thing != null:
@@ -196,20 +207,20 @@ func _pick(thing: StirShape) -> void:
 	back.tween_interval(WRONG_SECONDS)
 	back.tween_callback(func() -> void:
 		thing.lie_down(_home[thing].z)
-		if is_running() and hint_level > 0:
+		if is_running() and help_level > 0:
 			_help())
 
 
 func _hint(_level: int) -> void:
 	_help()
-	if hint_level > 1:
+	if help_level > 1:
 		say("Look, the %s is moving. Pinch it!" % _asked.kind)
 	judge(&"hint", _asked.global_position)
 
 
 func _help() -> void:
 	_blow(_asked, HELP_SWAY, 1.0, true)
-	if hint_level > 1:
+	if help_level > 1:
 		_asked.stand_out(GOLD)
 
 

@@ -169,7 +169,7 @@ func _put(hand: StringName) -> void:
 	var rest := _board.to_global(_spots[key].origin)
 	Events.play(&"place", rest)
 	judge(&"good", rest)
-	_arm_hint()
+	help_worked()
 	_refresh_hint()
 	if _placed.size() == _things.size():
 		condition.set_value(&"tidy_seconds", snappedf(seconds(), 0.01))
@@ -211,7 +211,7 @@ func _hint(level: int) -> void:
 func _refresh_hint() -> void:
 	_unhint()
 	var left := _things.filter(func(thing: Target) -> bool: return not _placed.has(thing))
-	if hint_level < 2 or left.is_empty():
+	if help_level < 2 or left.is_empty():
 		return
 	left.sort_custom(func(a: Target, b: Target) -> bool: return _sizes[a].length() > _sizes[b].length())
 	var thing: Target = left[0] if _carried.is_empty() else _carried.values()[0]

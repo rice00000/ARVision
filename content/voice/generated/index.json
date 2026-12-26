@@ -1,5 +1,5 @@
 {
-  "fingerprint": "f45bd90eb98a31bda382001a6596f2d2a70d4d4178befef9f45bff5b94bad9a9",
+  "fingerprint": "fbde8c2d3b98d77d027c70746eeb4cda00cda4ec20a308e24e0d57f322734db7",
   "clips": {
     "0": "res://content/voice/generated/89e11fe5c6b05d702fe71160.ogg",
     "1": "res://content/voice/generated/e03341765602c2c5374a4524.ogg",
@@ -104,6 +104,7 @@
     "find objects": "res://content/voice/generated/9ed7125966e6310115844237.ogg",
     "find the": "res://content/voice/generated/4d11b17b961ee72b97442c86.ogg",
     "find the object": "res://content/voice/generated/fb2f102cd7089ee8bbac7f5e.ogg",
+    "find the same one down here": "res://content/voice/generated/ca242bb59c7e455010d34df5.ogg",
     "find the toy i name reach out and grab it raise your hand if you need help": "res://content/voice/generated/b69dccd91c11f9efe320669d.ogg",
     "finding their place is usually my job care to join me": "res://content/voice/generated/c44bc6f7905cb5eea5579295.ogg",
     "fire hydrant": "res://content/voice/generated/a703a708d8bcacd801a8fc17.ogg",
@@ -256,7 +257,6 @@
     "put each thing back on its outline": "res://content/voice/generated/843f8542e7237d6357e44224.ogg",
     "put each thing back on its shadow": "res://content/voice/generated/31b53473c5c511e671bf1043.ogg",
     "put each thing on its picture pinch carry then let go": "res://content/voice/generated/fdb5e278c6e01f66e6189db6.ogg",
-    "put it in the marked cubby": "res://content/voice/generated/9e0862c4690b50a5c8b8662c.ogg",
     "put your hand on the ball": "res://content/voice/generated/f4223b1a0c8fff059550c963.ogg",
     "put your hand on the ball and watch the dots throw it the way most of them go": "res://content/voice/generated/41dc43aec4b62112f7eae011.ogg",
     "put your hand on the ball watch the dots and throw it the way most of them go": "res://content/voice/generated/6698d9cf580f707b2bfa82fa.ogg",
@@ -383,6 +383,7 @@
     "with a different colour": "res://content/voice/generated/5fee43a1ea011c0131cedd0d.ogg",
     "would you pick it up for me": "res://content/voice/generated/c48537725495b5d988753984.ogg",
     "yes": "res://content/voice/generated/5e4607b6765c00a7a47814cd.ogg",
+    "yes now put it in this box": "res://content/voice/generated/66ad4e76e68deca89f59b4fc.ogg",
     "yes now they all go together": "res://content/voice/generated/8e3108e06b702a719c6a0773.ogg",
     "yes that's the": "res://content/voice/generated/8d2b783a48b33c1a927ed772.ogg",
     "yes that's the one": "res://content/voice/generated/d9b3573ed47835ea8cf92f40.ogg",

@@ -196,6 +196,7 @@ func test_swarm_wind_up_turned_straight_into_the_right_way_is_forgiven() -> void
 	await _swing_through(trial, -1.0)
 	expect(await until(func() -> bool: return not ended.is_empty(), 2.0), "the right swing wins")
 	expect(ended[0][2].first_try, "the wind-up counted nothing")
+	expect(trial.maybe_luck(), "but sweeping both ways moves nobody up")
 	expect_eq(reports.filter(func(r: Array) -> bool: return r[0] == &"catch_windup").size(), 1, "logged as a wind-up")
 
 
@@ -204,6 +205,22 @@ func test_swarm_help_makes_every_butterfly_follow() -> void:
 	var trial: Node3D = App.session.trial
 	await raise_hand(&"left")
 	expect(trial._noise.is_empty() and trial._signal.size() == 90, "all follow the flow")
+
+
+func test_the_first_time_a_pale_net_shows_the_swing_against_the_flight() -> void:
+	await _start_plan(TASK.level_by_id(&"one_way").plan)
+	var trial: Node3D = App.session.trial
+	var demo: NetDemo = trial._demo
+	expect(not demo.playing(), "not while the net lies on the table")
+	await _take(trial._net)
+	expect(demo.playing() and demo._net.visible, "with the net in the hand")
+	expect_eq(trial.condition.value(&"taught"), true, "and the log says so")
+	await wait(NetDemo.SWING * 0.5)
+	var hoop: Vector3 = demo._net.global_position
+	expect(demo._net.velocity.dot(trial._swarm.along(hoop, signf(trial._swarm._spin[0]))) < -0.1, "it meets them")
+	expect(absf(hoop.distance_to(trial._frame.origin) - trial._swarm.radius) < 0.1, "where they fly")
+	expect(await until(func() -> bool: return not demo.playing(), 8.0), "a few times, then the child is left to it")
+	expect(not demo._net.visible, "and it is gone")
 
 
 # -- helpers ------------------------------------------------------------------

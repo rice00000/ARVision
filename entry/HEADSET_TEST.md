@@ -303,7 +303,7 @@ ones); two hands carry two shapes; letting go at a cubby clicks it in (right) or
 elsewhere, losing the hand or a pause sends it home, never counted as a try.
 - [ ] Pinch 10 shapes. Taken ______ of 10. Taken by accident (hand only passing) ______.
 - [ ] **The reminder:** after Onion's last line ("Pick whichever one you'd like to start with.") do nothing for about
-      12 seconds. A see-through hand comes straight down on ONE shape (the nearest to you), pinches it, lifts it a few
+      6 seconds. A see-through hand comes straight down on ONE shape (the nearest to you), pinches it, lifts it a few
       centimetres and puts it down, over and over, without leaning toward the shelf. It goes the moment you take any
       shape. It never shows a cubby. Came after about ______ s. Chose a shape nearest to me: yes / no.
 - [ ] Wei's own help (the right sticker wiggles) did NOT come before the reminder. It should come about 40 s after the

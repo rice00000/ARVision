@@ -33,7 +33,9 @@ class ResearchLog(SimCase):
         hints = [line["data"] for line in lines if line["type"] == "event" and line["what"] == "hint"]
         self.assertTrue(all({"trial", "level"} <= hint.keys() for hint in hints))
         levels = [line for line in lines if line["type"] == "event" and line["what"] == "level"]
-        self.assertEqual(len(levels), 7, "every scored training round, no check-in")
+        self.assertEqual(len(levels), 7, "every scored training round, no check-in: %s" % [
+            (line["type"], line.get("what") or line.get("skill"), line["time"]) for line in lines
+            if line["type"] in ("block", "trial_start", "trial_end") or line.get("what") in ("level", "abandoned")])
         self.assertEqual(lines[-1]["type"], "session_end")
 
     def test_the_checker_catches_broken_logs(self):

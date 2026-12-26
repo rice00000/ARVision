@@ -221,10 +221,11 @@ func test_help_wiggles_then_lights_the_right_cubby() -> void:
 	expect_eq((trial.get("_cards") as Array)[cell].albedo_color, TRIAL.SHINE, "its cubby shines")
 	expect(said.back()[0].contains("shining"), "and the guide says so")
 	await _carry(trial, thing, cell)
-	var next: Target = trial.call(&"_focus")
-	expect_eq((trial.get("_cards") as Array)[_cell(trial, trial.get("_key")[next])].albedo_color, TRIAL.SHINE,
-		"help moves on to the next thing")
-	expect_eq((trial.get("_cards") as Array)[cell].albedo_color, TRIAL.CARD, "and leaves the one done")
+	expect((trial.get("_cards") as Array).all(func(card: StandardMaterial3D) -> bool: return card.albedo_color == TRIAL.CARD),
+		"then it goes: the next thing is the child's own to find")
+	expect_eq([trial.help_level, trial.hint_level], [0, 2], "the round still says there was help")
+	await raise_hand()
+	expect_eq([trial.help_level, trial.hint_level], [1, 2], "and it starts gently again")
 
 
 func test_sizes_colours_and_outlines() -> void:
@@ -256,6 +257,15 @@ func test_clutter_scatters_junk_that_fits_no_sticker_among_the_things() -> void:
 	var trial := await _start(1, 0.0, {&"clutter": 8.0})
 	var junk: Array = trial.get("_junk")
 	expect_eq(junk.size(), 8, "eight bits of junk")
+	await shutdown()
+	await boot(plan_of(TIDY, 1, false, 0.0, null, {&"clutter": 8.0}))
+	App.session.run()
+	await until(func() -> bool: return App.session.trial != null and App.session.trial.is_running())
+	trial = App.session.trial
+	junk = trial.get("_junk")
+	var lying := junk.map(func(bit: Node3D) -> float: return bit.position.y)
+	await wait(0.6)
+	expect(range(8).all(func(i: int) -> bool: return junk[i].position.y < lying[i] - 0.05), "it falls as the things do, so moving tells nothing")
 	expect_eq(trial.get("_things").size(), 3, "the things are still there")
 	var thing: Target = trial.get("_things")[0]
 	await _carry(trial, thing, _cell(trial, trial.get("_key")[thing]))
@@ -322,6 +332,9 @@ func test_odd_colour_scores_the_choice_before_placement_and_only_once_after_succ
 	input.press(&"right", &"trigger_click", false)
 	await wait(TRIAL.RELEASE_DELAY + TRIAL.TAKE_PAUSE + 0.3)
 	expect(trial.get("_carried").is_empty() and cue.visible, "a dropped block returns with the destination still visible")
+	var demo: DemoHand = trial.get("_demo")
+	expect(demo.visible, "and a hand shows it going there")
+	expect(await until(func() -> bool: return demo.shown_frame(odd).origin.distance_to(trial.get("_cell_point")[_cell(trial, "odd")]) < 0.05, 6.0), "into the box")
 	await _carry(trial, odd, _cell(trial, "odd"))
 	expect_eq(picked.map(func(args: Array) -> bool: return args[0].correct), [false, true], "re-gripping and putting do not count as choices")
 	expect_eq(ended.size(), 1, "placing just the odd block ends the round")

@@ -55,6 +55,8 @@ var _swing_way := Vector3.ZERO
 var _slow_for := 0.0
 var _net: ButterflyNet
 var _swarm: ButterflySwarm
+var _demo := NetDemo.new()
+var _windups := 0
 
 
 func _ready() -> void:
@@ -65,6 +67,7 @@ func _ready() -> void:
 	_swarm = ButterflySwarm.new()
 	_swarm.name = "Swarm"
 	add_child(_swarm)
+	add_child(_demo)
 
 
 func _setup(round_condition: TrialCondition) -> void:
@@ -78,6 +81,7 @@ func _setup(round_condition: TrialCondition) -> void:
 	_attempts.clear()
 	_answer = {}
 	_wrong = {}
+	_windups = 0
 	_quiet_until = 0.0
 	_swinging = false
 	_slow_for = 0.0
@@ -191,6 +195,33 @@ func _on_touched(hand: StringName, target: Target) -> void:
 		Events.trajectory_marker.emit(&"net_taken", {object_id = &"net_hoop", hand = hand,
 			hoop_pose = _net.global_transform})
 		Events.report(&"net_taken", {trial = condition.trial, hand = hand, seconds = snappedf(seconds(), 0.01)})
+		if App.session.on_ladder() and Ladders.rounds(App.session.block.ladder) == 0:
+			condition.set_value(&"taught", true)
+			_demo.play(_swing_to_show)
+
+
+## The demonstration's next swing meets the butterfly that will be most in front halfway through it, as far as the
+## child can see it all; in the swarm, the flow.
+func _swing_to_show() -> Array:
+	var height := -(UPPER + LOWER) * 0.5
+	var spin := _flow
+	var ahead := (-App.head().global_basis.z).slide(Vector3.UP)
+	var turn := 0.0
+	if not swarm:
+		var least := INF
+		for i in _swarm.size():
+			if not _swarm.flying(i):
+				continue
+			var at := _swarm.position_of(i)
+			var way := signf(_swarm.heading(i).dot(_swarm.along(at, 1.0)))
+			var there := (at - _frame.origin).slide(Vector3.UP).rotated(Vector3.UP,
+				way * _swarm.heading(i).length() / _swarm.radius * NetDemo.SWING * 0.5)
+			if ahead.angle_to(there) < least:
+				least = ahead.angle_to(there)
+				height = at.y - _frame.origin.y
+				spin = way
+				turn = clampf(ahead.signed_angle_to(there, Vector3.UP), -NetDemo.ASIDE, NetDemo.ASIDE)
+	return [Transform3D(Basis.looking_at(ahead.rotated(Vector3.UP, turn)), _frame.origin), _swarm.radius, height, spin]
 
 
 func _notification(what: int) -> void:
@@ -204,6 +235,7 @@ func _notification(what: int) -> void:
 
 
 func _teardown() -> void:
+	_demo.stop()
 	_swarm.release_after(KEEP)
 
 
@@ -306,6 +338,7 @@ func _score_circle_contact(i: int, at: Vector3, against: float, caught: bool) ->
 	_log_attempt(result)
 	_swarm.speed = clampf(_swarm.speed * (SPEED_UP if caught else SPEED_DOWN), SPEED_RANGE.x, SPEED_RANGE.y)
 	if caught:
+		_demo.stop()
 		judge(&"good", at)
 		var left := _swarm.flying_count()
 		if left == 0:
@@ -319,6 +352,7 @@ func _score_circle_contact(i: int, at: Vector3, against: float, caught: bool) ->
 	_quiet_until = seconds() + TRY_GAP
 	judge(&"bad", at)
 	count_try()
+	_demo.play(_swing_to_show)
 	say("It flew away! Swing to meet it, not after it.")
 
 
@@ -368,12 +402,13 @@ func _end_swing(stopped: bool) -> void:
 		var result := _answer
 		_answer = {}
 		if result.correct:
-			var windups := 0 if _wrong.is_empty() else 1
-			if windups:
+			_windups = 0 if _wrong.is_empty() else 1
+			condition.set_value(&"windups", _windups)
+			if _windups:
 				Events.report(&"catch_windup", _wrong)
 			_wrong = {}
 			_log_attempt(result)
-			finish(true, {attempts = _attempts.duplicate(), windups = windups, caught = result.caught,
+			finish(true, {attempts = _attempts.duplicate(), windups = _windups, caught = result.caught,
 				first_attempt_correct = _attempts[0].correct, angle_degrees = result.angle_degrees})
 			return
 		_wrong = result
@@ -387,7 +422,7 @@ func _end_swing(stopped: bool) -> void:
 
 func _attempt(angle: float) -> Dictionary:
 	return {trial = condition.trial, round = condition.round_index, hand = _net.hand,
-		angle_degrees = snappedf(angle, 0.1), swing_speed = snappedf(_net.velocity.length(), 0.01), help = hint_level}
+		angle_degrees = snappedf(angle, 0.1), swing_speed = snappedf(_net.velocity.length(), 0.01), help = help_level}
 
 
 func _log_attempt(result: Dictionary) -> void:
@@ -395,9 +430,15 @@ func _log_attempt(result: Dictionary) -> void:
 	Events.report(&"catch_attempt", result)
 
 
-## Help: catch them all slows everyone; the swarm all flies with the flow.
+## The net met butterflies both ways before the right one counted: sweeping to and fro wins that way too.
+func maybe_luck() -> bool:
+	return _windups > 0
+
+
+## Help: the swing is shown, catch them all slows everyone; the swarm all flies with the flow.
 func _hint(_level: int) -> void:
 	judge(&"hint", focus_point())
+	_demo.play(_swing_to_show)
 	if not swarm:
 		_swarm.slow = 0.5
 		say("Now they fly slowly. Swing to meet one.")

@@ -63,6 +63,27 @@ func test_the_board_stands_clear_of_the_table_and_every_shape_crosses_another() 
 			expect(absf(corner.x) < 0.17 and absf(corner.y) < 0.13, "%s lies on the board" % thing.kind)
 
 
+func test_a_pinch_on_the_card_is_no_answer_and_points_down() -> void:
+	var trial := await _start()
+	var said := record(Events.said)
+	var card: Vector3 = (trial.get("_sample") as Node3D).global_position
+	expect(trial.at_hand(card), "nothing behind the card takes it")
+	await _pinch(card)
+	expect_eq([trial.answers, trial.fumbles], [0, 1], "no answer")
+	expect(not said.is_empty() and said.back()[0].contains("down here"), "the guide says where to look")
+
+
+func test_a_child_who_waves_is_left_to_find_out() -> void:
+	var trial := await _start()
+	trial.wait_for_help(2.5)
+	await wait(1.5)
+	await _wave(trial)
+	expect_eq(trial.layout().waves, 1, "a wave")
+	await wait(1.8)
+	expect_eq(trial.hint_level, 0, "a new shape moved puts help off")
+	expect(await until(func() -> bool: return trial.hint_level == 1, 3.0), "then it comes")
+
+
 func test_a_wave_moves_one_whole_shape_and_the_next_wave_another() -> void:
 	var trial := await _start()
 	await wait(0.6)

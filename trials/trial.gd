@@ -50,6 +50,8 @@ var answers := 0
 var fumbles := 0
 ## Highest hint level reached this round. 0 = solved unaided.
 var hint_level := 0
+## The help showing now: it goes once it did its work ([method help_worked]).
+var help_level := 0
 ## The child asked for help this round (raised a hand), rather than help coming
 ## by itself after a wait: only asked help counts against the staircase.
 var help_asked := false
@@ -118,6 +120,7 @@ func begin(round_condition: TrialCondition) -> void:
 	answers = 0
 	fumbles = 0
 	hint_level = 0
+	help_level = 0
 	help_asked = false
 	_celebrating = false
 	_first = {}
@@ -196,9 +199,18 @@ func needed_hints() -> int:
 func escalate() -> void:
 	if not _has_help():
 		return
-	hint_level = def.max_hint if condition.help_shown() else hint_level + 1
-	_hint(hint_level)
-	Events.report(&"hint", {trial = condition.trial, level = hint_level})
+	help_level = def.max_hint if condition.help_shown() else help_level + 1
+	hint_level = maxi(hint_level, help_level)
+	_hint(help_level)
+	Events.report(&"hint", {trial = condition.trial, level = help_level})
+	_arm_hint()
+
+
+## One thing of several is right: the next is the child's own to find, and help waits again. Help the step shows
+## everyone stays.
+func help_worked() -> void:
+	if not condition.help_shown():
+		help_level = 0
 	_arm_hint()
 
 
@@ -238,7 +250,7 @@ func instruct(text: String, announce := true) -> void:
 func pick(target: String, what: String) -> void:
 	_note_first(what == target)
 	Events.picked.emit({trial = condition.trial, round = condition.round_index, target = target,
-		picked = what, correct = what == target, choices = choices(), help = hint_level, seconds = snappedf(_elapsed, 0.01)})
+		picked = what, correct = what == target, choices = choices(), help = help_level, seconds = snappedf(_elapsed, 0.01)})
 
 
 ## Feedback at [param at]: &"good", &"bad" or &"hint".
@@ -258,6 +270,11 @@ func choices() -> int:
 ## for another reason.
 func too_hard() -> bool:
 	return true
+
+
+## Won, but perhaps not by seeing: the child stays on their step. Override.
+func maybe_luck() -> bool:
+	return false
 
 
 ## What the child has to do before help is any use; said instead of it. Override while something comes first.
@@ -330,7 +347,7 @@ func _measures() -> Dictionary:
 
 func _note_first(right: bool) -> void:
 	if _first.is_empty():
-		_first = {seconds = snappedf(_elapsed, 0.001), right = right, help = hint_level, choices = choices()}
+		_first = {seconds = snappedf(_elapsed, 0.001), right = right, help = help_level, choices = choices()}
 		# At once: the round may never end (the battery dies).
 		Events.report(&"first_answer", _first.merged({trial = condition.trial, round_id = condition.round_id,
 			values = condition.to_log().values}))
@@ -373,7 +390,7 @@ func _hide_tutorial() -> void:
 
 
 func _has_help() -> bool:
-	return not condition.probe and not _celebrating and hint_level < def.max_hint
+	return not condition.probe and not _celebrating and help_level < def.max_hint
 
 
 func _arm_hint() -> void:
