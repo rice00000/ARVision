@@ -14,11 +14,8 @@ const QUIET_END := 3.0
 const DIM := preload("res://content/views/dim.tres")
 const HAZE_IN := 2.0
 const HAZE_OUT := 1.5
-## Onion's calm lines during the rounds (Scene 9, Megan approved): a wrong throw, and a nudge before the
-## time-out (once per round, when the ball is in the hand). Help stays silent.
+## Onion answers a wrong throw. The trial owns reminders while the ball is held.
 const WRONG_LINE := "They were going this way. Let's try again."
-const NUDGE_LINE := "Take your time. Watch them for a moment."
-const NUDGE_AFTER := 20.0
 var _plan: SessionPlan = WALL_TASK.level_by_id(&"steady_flow").plan
 var _onion: Workshop
 var _rounds_ended := 0
@@ -26,8 +23,6 @@ var _rounds_won := 0
 var _in_motion := false
 var _visiting := false           # includes the haze, instruction and closing
 var _block_view: View
-var _round_serial := 0           # counts rounds, so a nudge only speaks in the round it was timed for
-var _watching := false           # the child has the ball and has not thrown it yet
 var _left := false               # the exit token ended the dots early
 var _tutorial: MotionTutorial    # while it runs
 
@@ -36,15 +31,8 @@ var _tutorial: MotionTutorial    # while it runs
 
 func _ready() -> void:
 	Events.trial_ended.connect(_on_trial_ended)
-	Events.trial_started.connect(_on_trial_started)
 	Events.reported.connect(func(what: StringName, _data: Dictionary) -> void:
-		if not _in_motion:
-			return
-		if what == &"motion_grab":
-			_watching = true
-		if what == &"motion_attempt" or what == &"motion_dropped":
-			_watching = false
-		if what == &"motion_wrong":
+		if _in_motion and what == &"motion_wrong":
 			_narrator.say(WRONG_LINE))
 
 
@@ -200,17 +188,6 @@ func _on_trial_ended(_skill: StringName, success: bool, _data: Dictionary) -> vo
 	_rounds_ended += 1
 	if success:
 		_rounds_won += 1
-
-
-func _on_trial_started(_trial: StringName, _condition: Dictionary) -> void:
-	if not _in_motion:
-		return
-	_round_serial += 1
-	_watching = false
-	var serial := _round_serial
-	await get_tree().create_timer(NUDGE_AFTER, false).timeout
-	if _in_motion and serial == _round_serial and _watching:
-		_narrator.say(NUDGE_LINE)   # once per round, before the time-out
 
 
 ## The intro's dots: how many (of all) move together on "But look—some of them are moving together."

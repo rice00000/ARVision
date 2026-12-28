@@ -115,3 +115,15 @@ func test_pickup_and_swing_have_different_prompts() -> void:
 	expect_eq(voice.speaking(), "", "stop on contact")
 	expect(trial.repeat_instruction(), "net in hand")
 	expect_eq(voice.speaking(), "Catch the butterflies! Swing your net to meet them.", "just the swing")
+
+
+func test_the_workshop_nudge_never_queues_behind_a_staff_request() -> void:
+	var trial := await _start(WALL)
+	trial._nudge_due = true
+	var said := record(Events.said)
+	await take_ball(&"right")
+	await wait(trial.NUDGE_AFTER - trial.seconds() - 0.25)
+	expect(trial.repeat_instruction(), "the adult asks for another explanation")
+	await wait(4.0)
+	expect(not said.has([trial.NUDGE_LINE]), "missed its moment")
+	expect(not trial._nudge_due, "no stale reminder on the next throw")

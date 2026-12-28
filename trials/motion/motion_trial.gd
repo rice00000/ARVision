@@ -40,6 +40,8 @@ const SHOW_SECONDS := 1.5
 const REMIND_THROW_AFTER := 2.0
 ## Both languages finish before Trial's help reminder at 8 seconds.
 const WALL_REMIND_AFTER := 4.0
+const NUDGE_AFTER := 20.0
+const NUDGE_LINE := "Take your time. Watch them for a moment."
 ## A ball nobody takes is spoken of after this long (sooner as a block starts), then again every so often, seconds.
 const REMIND_GRAB_AFTER := 6.0
 const REMIND_GRAB_FIRST := 1.0
@@ -93,6 +95,7 @@ var _show_until := 0.0
 var _remind_grab_at := 0.0
 var _reach := DemoHand.new()
 var _grab_prompts := 0
+var _nudge_due := false
 ## This round's number in the run, and the share of dots following the flow as it began (before any help).
 var _serial := 0
 var _coherence_start := 0.0
@@ -115,6 +118,7 @@ func _ready() -> void:
 
 func _setup(round_condition: TrialCondition) -> void:
 	_attempts.clear()
+	_nudge_due = onion_voice and not round_condition.probe
 	_grabs = 0
 	_drops = 0
 	_tutorial_active = false
@@ -230,6 +234,11 @@ func _guide_step(_delta: float) -> void:
 			repeat_instruction(&"idle")
 		elif _cue.offer(THROW_LINE):
 			_remind_throw_at = INF
+	# This moment passes if another line is playing. Never queue it behind a throw.
+	if _nudge_due and seconds() >= NUDGE_AFTER:
+		_nudge_due = false
+		if _stage == Stage.LOOK and seconds() - _taken_at >= WALL_REMIND_AFTER:
+			_cue.offer(NUDGE_LINE)
 
 
 func repeat_instruction(source := &"staff") -> bool:
