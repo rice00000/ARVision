@@ -177,11 +177,18 @@ func test_the_roof_beams_hang_small_dim_lanterns_high_out_of_the_working_view() 
 		expect(lantern.size < Lantern.SCALE and lantern.glow < 1.0, "smaller and dimmer")
 	var rafters := app.get_node(^"Rafters")
 	expect(rafters.get_child_count() == Lantern.BEAM_ROWS.size(), "the beams")
+	var wood := (rafters.get_child(0) as MeshInstance3D).get_active_material(0) as StandardMaterial3D
+	expect(is_zero_approx(wood.albedo_color.a), "no solid bars popping in before the light")
 	for beam: MeshInstance3D in rafters.get_children():
+		expect(beam.get_active_material(0) == wood, "the beams fade together")
 		var half := (beam.mesh as BoxMesh).size.x * 0.5
 		var ends: Array[Vector3] = [beam.global_transform * Vector3(-half, 0, 0), beam.global_transform * Vector3(half, 0, 0)]
 		for end in ends:
 			expect(absf(end.x - eye.x) < 2.3 and end.z - eye.z > -2.4, "a beam stops at the walls")
+	await wait(0.25)
+	expect(wood.albedo_color.a > 0.0 and wood.albedo_color.a < 1.0, "the beams are coming into view")
+	await wait(0.5)
+	expect_eq(wood.transparency, BaseMaterial3D.TRANSPARENCY_DISABLED, "solid wood after the fade")
 
 
 func test_the_specks_stay_on_during_a_game_and_the_lights_switch_off_for_the_quest() -> void:

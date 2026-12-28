@@ -189,6 +189,7 @@ static func hang_high(parent: Node, eye: Vector3, middle: Vector3) -> Array[Lant
 	var wood := StandardMaterial3D.new()
 	wood.albedo_color = BEAM_WOOD
 	wood.roughness = 0.9
+	_fade_in(beams, wood, 0.65)   # one shared material, arriving with the first lantern
 	var hung: Array[Lantern] = []
 	for row in BEAM_ROWS.size():
 		var distance := BEAM_ROWS[row] + (1.4 if App.reality.fixed_plane else 0.0)
@@ -306,15 +307,19 @@ func glass_offset() -> Vector3:
 	return GLASS * size / SCALE
 
 
+## Mobile needs material alpha for the short fade. Return to opaque afterwards.
+static func _fade_in(host: Node, material: StandardMaterial3D, seconds: float) -> void:
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.albedo_color.a = 0.0
+	var tween := host.create_tween()
+	tween.tween_property(material, ^"albedo_color:a", 1.0, seconds).set_trans(Tween.TRANS_SINE)
+	tween.tween_callback(func() -> void: material.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED)
+
+
 ## Fade the body only on arrival. At a restart the ironwork is already hanging there.
 func appear(seconds := 1.5) -> void:
 	if lit > 0.0 and _glass != null:
-		# The Mobile renderer needs material alpha for the short fade. Return to opaque afterwards.
-		_glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		_glass.albedo_color.a = 0.0
-		var body := create_tween()
-		body.tween_property(_glass, ^"albedo_color:a", 1.0, seconds * 0.32).set_trans(Tween.TRANS_SINE)
-		body.tween_callback(func() -> void: _glass.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED)
+		_fade_in(self, _glass, seconds * 0.32)
 	lit = 0.0
 	_apply(1.0)   # no fully lit frame or prewarmed particles before the first process tick
 	create_tween().tween_property(self, ^"lit", 1.0, seconds)

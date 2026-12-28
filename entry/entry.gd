@@ -539,15 +539,8 @@ func _light_lanterns() -> void:
 	var hung := Lantern.hang_style(App.main, _mouth, _plan_head.origin, middle)
 	Lantern.from_reveal = hung
 	Lantern.from_reveal_rafters = App.main.get_node_or_null(^"Rafters") as Node3D
-	var beams: Array[MeshInstance3D] = []
-	if Lantern.from_reveal_rafters != null:
-		for beam: MeshInstance3D in Lantern.from_reveal_rafters.find_children("*", "MeshInstance3D", true, false):
-			beam.transparency = 1.0
-			beams.append(beam)
 	for lantern in hung:
 		lantern.visible = false
-	for beam in beams:   # the beams come with the first light, softly
-		create_tween().tween_property(beam, ^"transparency", 0.0, 1.5)
 	var order: Array[Lantern] = hung.duplicate()
 	order.sort_custom(func(a: Lantern, b: Lantern) -> bool:
 		return a.global_position.distance_to(_ripple_origin) < b.global_position.distance_to(_ripple_origin))
