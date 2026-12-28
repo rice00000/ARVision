@@ -66,11 +66,11 @@ static func key(place: Place) -> StringName:
 	return StringName(place.resource_path.get_file().get_basename())
 
 
-## A level's own staircase reads "Shapes on the shelf · Similar shadows".
+## A level's own staircase reads "Shapes on the shelf (Similar shadows)".
 static func skill_name(skill: StringName) -> String:
 	var parts := String(skill).split(".", true, 1)
 	var name: String = SKILL_NAMES.get(StringName(parts[0]), parts[0].capitalize())
-	return name if parts.size() == 1 else "%s · %s" % [name, parts[1].replace("_", " ").capitalize()]
+	return name if parts.size() == 1 else "%s (%s)" % [name, parts[1].replace("_", " ").capitalize()]
 
 
 ## Whether a check-in is due for [param place].

@@ -28,7 +28,7 @@ static func show_text(text: String) -> void:
 		label.modulate = Color(1.0, 0.95, 0.6)
 		label.position = Vector3(-0.47, 0.28, -0.4)   # the top-left corner of the view
 		App.head().add_child(label)
-	label.text = "DEV · " + text
+	label.text = "DEV  " + text
 	if App.xr == null:   # polish: the laptop controls, so a tester is never stuck (Megan, Nov 15)
 		label.text += "\nclick = tap / pinch\nright-drag = look\nM = staff tools"   # short lines: clear of the setup panel
 	label.visible = true

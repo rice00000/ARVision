@@ -83,8 +83,8 @@ func show_state(flow: RefCounted) -> void:
 		and not flow.block.is_empty() and flow.block.status == "running"
 	var c: Dictionary = flow.config
 	var a: Dictionary = flow.attempt
-	_dev.text = "DEV · DESKTOP FALLBACK INPUT (←/→ keys or buttons; Space/Enter = Next/Continue, P = pause/resume, Esc = leave). Not hand-sweep or Quest verification.\n%s · coherence %d %% · %.2f m/s · blur %.2f° σ (PROVISIONAL, next set) · dataset %s · phase %s · %s%s\nRecord: %s" % [
+	_dev.text = "DEV  DESKTOP FALLBACK INPUT (←/→ keys or buttons; Space/Enter = Next/Continue, P = pause/resume, Esc = leave). Not hand-sweep or Quest verification.\n%s, coherence %d %%, %.2f m/s, blur %.2f° σ (PROVISIONAL, next set), dataset %s, phase %s, %s%s\nRecord: %s" % [
 		c.get("label", "?"), roundi(float(c.get("coherence", 0.0)) * 100.0), float(c.get("speed_m_s", 0.0)),
 		float(c.get("blur_sigma_deg", 0.0)), flow.record.get("dataset_id", "?"), flow.phase, flow.summary(),
-		(" · attempt %s" % a.id) if not a.is_empty() else "",
+		(", attempt %s" % a.id) if not a.is_empty() else "",
 		flow.saved_path if flow.saved_path != "" else "(saved after the first answer, pause or leave)"]

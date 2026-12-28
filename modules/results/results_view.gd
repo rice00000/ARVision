@@ -58,7 +58,7 @@ func show_graph(asked: Dictionary) -> void:
 	if not every:
 		shown = shown.filter(func(r: Dictionary) -> bool: return r.visit == _visit)
 	_graph.show_rounds(StringName(asked.kind), shown,
-		"%s · %s" % [MotionResults.group_title(group), "all visits" if every else "this visit"], int(asked.get("task", 0)))
+		"%s (%s)" % [MotionResults.group_title(group), "all visits" if every else "this visit"], int(asked.get("task", 0)))
 
 
 func graph() -> ResultsGraph:

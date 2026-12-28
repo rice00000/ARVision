@@ -21,7 +21,7 @@ func _ready() -> void:
 		var graph := ResultsGraph.new()
 		viewport.add_child(graph)
 		add_child(viewport)
-		graph.show_rounds(shots[name][0], shots[name][1], "Play · this visit" if name != "coherence" else "Play · all visits")
+		graph.show_rounds(shots[name][0], shots[name][1], "Play (this visit)" if name != "coherence" else "Play (all visits)")
 		await RenderingServer.frame_post_draw
 		await RenderingServer.frame_post_draw
 		viewport.get_texture().get_image().save_png(out.path_join(name + ".png"))

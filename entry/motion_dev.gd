@@ -52,12 +52,12 @@ func _refresh() -> void:
 	var next := "Next %.1f%% (%s)" % [coherence(), "pinned" if on else "auto"]
 	var trial := App.session.trial
 	if not trial or not trial.is_running() or App.session.block != _block:
-		_readout.text = "DEV · Coherence · " + next
+		_readout.text = "DEV  Coherence  " + next
 		return
 	var condition := trial.condition
 	var shown := float(condition.value(&"coherence_shown")) * 100.0
 	var radius_mm := float(condition.value(&"dot_radius")) * 1000.0
-	_readout.text = "DEV · Coherence %.1f%% · r %.1f mm%s\n%s" % [
+	_readout.text = "DEV  Coherence %.1f%%, r %.1f mm%s\n%s" % [
 		shown, radius_mm, " (help)" if trial.help_level > 0 else "", next]
 
 

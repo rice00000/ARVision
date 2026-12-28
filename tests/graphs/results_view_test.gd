@@ -32,9 +32,9 @@ func test_it_opens_on_the_latest_rounds_group_and_draws_this_visit_or_all() -> v
 	var about := _read({"1": [_round(1, 0.9)], "2": [_round(1, 0.9), _round(2, 0.5)]})
 	expect_eq([about.open, _group(about, "play").rounds, _group(about, "dev").rounds], ["play", 3, 0], "three play rounds")
 	view.show_graph({kind = "outcomes", group = "play", scope = "visit"})
-	expect_eq([view.graph().kind, view.graph().rounds.size(), view.graph().context], [&"outcomes", 2, "Play · this visit"], "this visit")
+	expect_eq([view.graph().kind, view.graph().rounds.size(), view.graph().context], [&"outcomes", 2, "Play (this visit)"], "this visit")
 	view.show_graph({kind = "timing", group = "play", scope = "all"})
-	expect_eq([view.graph().kind, view.graph().rounds.size(), view.graph().context], [&"timing", 3, "Play · all visits"], "all visits")
+	expect_eq([view.graph().kind, view.graph().rounds.size(), view.graph().context], [&"timing", 3, "Play (all visits)"], "all visits")
 	view.show_graph({kind = "outcomes", group = "dev", scope = "all"})
 	expect(view.graph().rounds.is_empty(), "another group is never pooled in")
 

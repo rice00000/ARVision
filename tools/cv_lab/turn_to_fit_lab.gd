@@ -9,10 +9,10 @@ extends Control
 ##     Godot --xr-mode off --path . res://tools/cv_lab/turn_to_fit_lab.tscn
 ##     add  -- --demo  to capture 3 targets from the photos by itself and save screenshots
 ##
-## Setup keys: 1 2 3 = capture target (handle left / right / toward you) · C = clear · ← → = photo
+## Setup keys: 1 2 3 = capture target (handle left / right / toward you)    C = clear    ← → = photo
 ## Play keys (after 2+ captures; the game rules are FitGame, modules/cv/fit_game.gd):
-##   G = Turn to fit rounds · P = "Which is mine?" rounds (the check-in) · Esc = back to setup
-##   H = change the help (mirror → glimmer → blind) · Space = "it fits!" (blind rounds)
+##   G = Turn to fit rounds    P = "Which is mine?" rounds (the check-in)    Esc = back to setup
+##   H = change the help (mirror → glimmer → blind)    Space = "it fits!" (blind rounds)
 ##   1 2 3 = pick a card (Which is mine?)
 ## While playing, the score bars are hidden: they would give the answer away.
 ##
@@ -305,10 +305,10 @@ func _show_game() -> void:
 func _draw_info(image_size: Vector2i) -> void:
 	var playing := "setup (help: %s)" % FitGame.HELP_NAMES[_game.help]
 	if _session == "turn":
-		playing = "turn to fit · help %s · round %d" % [FitGame.HELP_NAMES[_game.help], _game.rounds.size() + 1]
+		playing = "turn to fit, help %s, round %d" % [FitGame.HELP_NAMES[_game.help], _game.rounds.size() + 1]
 	elif _session == "pick":
-		playing = "which is mine? · round %d" % (_game.rounds.size() + 1)
-	_info.text = "%s · server %s · box %s · track %.1f ms\n%s" % [
+		playing = "which is mine? (round %d)" % (_game.rounds.size() + 1)
+	_info.text = "%s, server %s, box %s, track %.1f ms\n%s" % [
 		"webcam" if _using_webcam() else "photo %d/%d (← →)" % [_photo_index + 1, _photos.size()],
 		"OK" if _cv.server_ok else "NOT RUNNING: python3 tools/cv_server.py",
 		"yes" if _cv.box.size != Vector2i.ZERO else "none", _cv.track_ms, playing]
@@ -331,7 +331,7 @@ func _show_rows() -> void:
 			row.box.visible = _session == ""
 			row.thumb.texture = _thumbs.get(TARGETS[i])
 			if not _shapes.has(TARGETS[i]):
-				row.label.text = "%d · %s (not captured)" % [i + 1, TARGETS[i]]
+				row.label.text = "%d. %s (not captured)" % [i + 1, TARGETS[i]]
 				row.bar.value = 0.0
 
 
@@ -373,7 +373,7 @@ func _build_ui() -> void:
 		thumb.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		thumb.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		var label := Label.new()
-		label.text = "%d · %s (not captured)" % [i + 1, TARGETS[i]]
+		label.text = "%d. %s (not captured)" % [i + 1, TARGETS[i]]
 		label.custom_minimum_size.x = 150
 		var bar := ProgressBar.new()
 		bar.custom_minimum_size = Vector2(180, 20)
@@ -384,8 +384,8 @@ func _build_ui() -> void:
 		right.add_child(row)
 		_rows[TARGETS[i]] = {box = row, thumb = thumb, bar = bar, label = label}
 	var help := Label.new()
-	help.text = "Setup: 1 2 3 capture (handle left / right / toward you) · C clear · ← → photo\n" \
-		+ "Play: G turn to fit · P which is mine? · H help · Space it fits! · 1 2 3 pick · Esc stop"
+	help.text = "Setup: 1 2 3 capture (handle left / right / toward you)    C clear    ← → photo\n" \
+		+ "Play: G turn to fit    P which is mine?    H help    Space it fits!    1 2 3 pick    Esc stop"
 	help.add_theme_font_size_override(&"font_size", 13)
 	help.custom_minimum_size.x = 420
 	help.autowrap_mode = TextServer.AUTOWRAP_WORD

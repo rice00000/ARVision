@@ -72,6 +72,11 @@ static func median_latency(block: Dictionary) -> Dictionary:
 	return MotionStatistics.median_seconds(values)
 
 
+## Keep older records intact while formatting their saved labels like new ones.
+static func condition_label(block: Dictionary) -> String:
+	return String(block.get("condition_label", block.get("condition_key", "?"))).replace(" · ", ", ")
+
+
 ## Accuracy-versus-coherence series for one dataset. [param records] are whole records (saved or
 ## in memory). [param only_block] = "stem/blockid" limits to one block (the "current block" view).
 ## Returns {condition_key: {label, points: [{coherence_pct, k, n, accuracy, ci, left, right, blocks}]}}.
@@ -87,7 +92,7 @@ static func coherence_series(records: Array, dataset_id: String, only_block := "
 				continue
 			var key: String = b.get("condition_key", "")
 			if not series.has(key):
-				series[key] = {label = b.get("condition_label", key), by_level = {}}
+				series[key] = {label = condition_label(b), by_level = {}}
 			for a: Dictionary in b.get("attempts", []):
 				var uid := "%s/%s" % [r.get("file_stem", "?"), a.id]
 				if seen.has(uid) or not is_eligible(a):

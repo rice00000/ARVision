@@ -355,7 +355,7 @@ func _draw(fit: int, live: PackedByteArray) -> void:
 		_window_material.albedo_texture = ImageTexture.create_from_image(picture)
 	_window.visible = not (session == "pick" and not revealing)
 	_words.text = _note if _note_left > 0.0 else _line()
-	_info.text = "camera: %s · server %s · cup %s\ntargets: %s · help: %s" % [
+	_info.text = "camera: %s, server %s, cup %s\ntargets: %s, help: %s" % [
 		"headset" if App.reality.kind() == "passthrough" else ("webcam" if _camera and _camera.frame() else "none"),
 		"OK" if tracker.server_ok or not tracker.use_server else "NOT RUNNING",
 		"seen" if tracker.box.size != Vector2i.ZERO else "not seen",

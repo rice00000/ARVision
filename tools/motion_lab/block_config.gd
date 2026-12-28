@@ -159,7 +159,7 @@ static func condition_key(stimulus: Dictionary, block_timing: Dictionary, displa
 
 ## Short human label for a condition (graph legends).
 static func condition_label(stimulus: Dictionary, block_timing: Dictionary) -> String:
-	return "%s · %d dots · %.2f m/s · blur %.2f° · %.2f s · %s" % [
+	return "%s, %d dots, %.2f m/s, blur %.2f°, %.2f s, %s" % [
 		stimulus.get("name", "?"), int(stimulus.get("dots", 0)), float(stimulus.get("speed_m_s", 0.0)),
 		float(stimulus.get("blur_sigma_deg", 0.0)), float(block_timing.get("expose_s", 0.0)),
 		stimulus.get("input", "?")]

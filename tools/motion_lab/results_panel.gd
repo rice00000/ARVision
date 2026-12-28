@@ -100,9 +100,9 @@ func show_results(record: Dictionary, block: Dictionary, dataset: Array) -> void
 func _refresh() -> void:
 	var c: Dictionary = _block.get("config", {})
 	var t: Dictionary = _block.get("timing", {})
-	_title.text = "Results for %s (%s) · dataset \"%s\"\nSettings: %s · coherence %d %% requested · input: %s · %d trials planned. Six trials describe this block only: not an ability estimate." % [
+	_title.text = "Results for %s (%s), dataset \"%s\"\nSettings: %s, coherence %d %% requested, input: %s, %d trials planned. Six trials describe this block only: not an ability estimate." % [
 		_block.get("id", "?"), _block.get("status", "?"), _record.get("dataset_id", "?"),
-		_block.get("condition_label", "?"), roundi(float(c.get("coherence", 0.0)) * 100.0),
+		Results.condition_label(_block), roundi(float(c.get("coherence", 0.0)) * 100.0),
 		_block.get("input", "?"), int(_block.get("trials_planned", 0))]
 	var rows := Results.outcome_rows(_block)
 	var summary := Results.block_summary(_block)
@@ -141,8 +141,8 @@ class Graph extends Control:
 	func _draw() -> void:
 		var font := ThemeDB.fallback_font
 		draw_rect(Rect2(Vector2.ZERO, size), Color(1, 1, 1, 0.04))
-		var title: String = {&"outcomes": "1 · Trial outcomes", &"timing": "2 · Time to registered answer",
-			&"coherence": "3 · Accuracy versus coherence"}[kind]
+		var title: String = {&"outcomes": "1. Trial outcomes", &"timing": "2. Time to registered answer",
+			&"coherence": "3. Accuracy versus coherence"}[kind]
 		draw_string(font, Vector2(10, 24), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, INK)
 		var plot := Rect2(Vector2(54, 64), size - Vector2(70, 150))
 		match kind:
@@ -179,7 +179,7 @@ class Graph extends Control:
 
 	func _outcomes(font: Font, plot: Rect2) -> void:
 		var rows: Array = data.get("rows", [])
-		_axes(font, plot, "trial number (direction · realized coherence below)", "")
+		_axes(font, plot, "trial number (direction and realized coherence below)", "")
 		var y_ok := plot.position.y + plot.size.y * 0.25
 		var y_no := plot.position.y + plot.size.y * 0.75
 		draw_string(font, Vector2(4, y_ok + 5), "correct", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, MUTED)
@@ -245,7 +245,7 @@ class Graph extends Control:
 			var x := plot.position.x + plot.size.x * v / 100.0
 			draw_string(font, Vector2(x - 8, plot.end.y + 16), str(v), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, MUTED)
 		var series: Dictionary = data.get("series", {})
-		draw_string(font, Vector2(plot.position.x, plot.position.y - 22), "scope: %s · series %d of %d" % [
+		draw_string(font, Vector2(plot.position.x, plot.position.y - 22), "scope: %s, series %d of %d" % [
 			data.get("scope", "?"), int(data.get("index", 0)) + 1, int(data.get("count", 0))], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, INK)
 		if series.is_empty():
 			draw_string(font, plot.get_center() - Vector2(130, 10), "No eligible judgments yet.", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, INK)

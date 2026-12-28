@@ -1,6 +1,6 @@
 class_name SetupPanel
 extends Node3D
-## The pre-game setup panel, for the grown-up: a sage strip "SETUP · for the grown-up" with
+## The pre-game setup panel, for the grown-up: a sage strip "Setup for the grown-up" with
 ## the step dots, a title, a line of words, a few check lines (a coloured dot and words)
 ## and up to two buttons. One panel; each step replaces what is on it. The Entry does the
 ## checking and listening; this is only the look. It stands upright, facing the head.
@@ -45,7 +45,7 @@ const HOW_TO_PRESS := "To press: aim the hand ray at a button, then pinch."
 func _ready() -> void:
 	_plate(SIZE, Vector3(0, 0, 0), SLATE, 0.008)
 	_plate(Vector2(SIZE.x, 0.036), Vector3(0, SIZE.y * 0.5 - 0.018, 0.001), SAGE, 0.008)
-	var head := _label("SETUP  ·  for the grown-up", 22, Color(0.1, 0.17, 0.1))
+	var head := _label("Setup for the grown-up", 22, Color(0.1, 0.17, 0.1))
 	head.position = Vector3(-SIZE.x * 0.5 + 0.012, SIZE.y * 0.5 - 0.018, 0.006)
 	_step_words = _label("", 22, Color(0.1, 0.17, 0.1))
 	_step_words.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -78,7 +78,7 @@ func _ready() -> void:
 	add_child(_mode_button)
 	_mode_button.setup("", &"entry_mode", GREY, Vector2(0.15, 0.04), 0.01)
 	_new_save_button = EntryButton.new()
-	# Below the plate, left: the top row (Mode · Skip) has no room for a third button on a 46 cm plate.
+	# Below the plate, left: the top row (Mode and Skip) has no room for a third button on a 46 cm plate.
 	_new_save_button.position = Vector3(-SIZE.x * 0.5 + 0.11, -SIZE.y * 0.5 - 0.03, 0.012)
 	add_child(_new_save_button)
 	_new_save_button.setup("", &"entry_new_save", GREY, Vector2(0.22, 0.04), 0.01)

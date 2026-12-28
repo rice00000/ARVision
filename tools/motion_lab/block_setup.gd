@@ -146,7 +146,7 @@ func _refresh() -> void:
 		var v: Array = _values[key]
 		v[0].text = v[2] % (_sliders[key].value * v[1])
 	var deg_s := rad_to_deg(atan(float(stimulus.get("speed_m_s", 0.0)) / maxf(float(stimulus.get("distance_m", 1.0)), 0.01)))
-	_summary.text = "PROVISIONAL developer settings · %s\nSpeed ≈ %.1f °/s at the field's centre · blur: %s" % [
+	_summary.text = "PROVISIONAL developer settings  %s\nSpeed ≈ %.1f °/s at the field's centre, blur: %s" % [
 		BlockConfig.condition_label(stimulus, block_timing), deg_s,
 		"none" if float(stimulus.get("blur_sigma_deg", 0.0)) <= 0.0 else "Gaussian edge on each dot (dots only; not a simulation of any condition)"]
 

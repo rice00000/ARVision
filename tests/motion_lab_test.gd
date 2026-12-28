@@ -42,6 +42,12 @@ const Results := preload("res://tools/motion_lab/results.gd")
 const SYNTHETIC := "SYNTHETIC-FIXTURE-not-participant-data"
 
 
+func test_legacy_condition_label_is_formatted_without_changing_the_record() -> void:
+	var saved := {condition_label = "Flow · 200 dots · 0.50 m/s"}
+	expect_eq(Results.condition_label(saved), "Flow, 200 dots, 0.50 m/s", "display label")
+	expect_eq(saved.condition_label, "Flow · 200 dots · 0.50 m/s", "original record")
+
+
 func _flow(seed := 7) -> RefCounted:
 	var flow := TrialBlock.new()
 	flow.save_dir = Profile.path("motion_lab_test_records")

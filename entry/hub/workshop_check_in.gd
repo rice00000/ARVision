@@ -62,7 +62,7 @@ func show_offer(place: Place) -> void:
 	offer.target.collision_layer = Pointer.UI_LAYER if offer.visible else 0
 	if place != null:
 		var subject := "Moving dots" if _is_motion(place) else "Shapes & colours"
-		_offer_detail.text = "%s  ·  %d rounds" % [subject, place.check_in.round_count()]
+		_offer_detail.text = "%s (%d rounds)" % [subject, place.check_in.round_count()]
 		offer.target.speech = place.check_in.title
 
 

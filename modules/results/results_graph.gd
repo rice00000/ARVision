@@ -26,7 +26,7 @@ const ARROWS := {left = "←", right = "→", toward = "↓", away = "↑"}
 var kind: StringName = &"outcomes"
 ## The rounds to show (already one group and one scope), oldest first.
 var rounds: Array = []
-## Shown top right, e.g. "Play · this visit".
+## Shown top right, e.g. "Play (this visit)".
 var context := ""
 ## Graph 3: which task's series (index into the sorted task ids).
 var task_index := 0
@@ -64,8 +64,8 @@ func _draw() -> void:
 
 func _draw_outcomes() -> void:
 	var s := MotionResults.summary(rounds)
-	_header("Round outcomes · first try",
-		"Right %d of %d counted · %d helped · %d stopped" % [s.correct, s.eligible, s.assisted, s.stopped])
+	_header("First-try outcomes",
+		"Right on %d of %d counted rounds, %d helped, %d stopped" % [s.correct, s.eligible, s.assisted, s.stopped])
 	if rounds.is_empty():
 		_empty("No dots rounds yet")
 		return
@@ -87,10 +87,10 @@ func _draw_outcomes() -> void:
 		_mark(rows[row][0], Vector2(x, top + row_h * (row + 0.5)), 15.0)
 		var base := top + row_h * rows.size() + 44.0
 		_text_centred(Vector2(x, base), str(rounds.size() - shown.size() + c + 1), 34, INK)
-		_text_centred(Vector2(x, base + 40), ARROWS.get(String(r.heading), "·"), 34, MUTED)
+		_text_centred(Vector2(x, base + 40), ARROWS.get(String(r.heading), "–"), 34, MUTED)
 		if r.coherence_start != null:
 			_text_centred(Vector2(x, base + 76), "%d%%" % roundi(float(r.coherence_start) * 100.0), 28, MUTED)
-	var foot := "Round · direction · coherence"
+	var foot := "Round, direction and coherence"
 	if rounds.size() > MAX_ROUNDS:
 		foot += "   (last %d of %d)" % [MAX_ROUNDS, rounds.size()]
 	_text(Vector2(24, SIZE.y - 18), foot, 28, MUTED)
@@ -100,7 +100,7 @@ func _draw_outcomes() -> void:
 
 func _draw_timing() -> void:
 	var median := MotionResults.median_first_throw(rounds)
-	_header("Time to first throw", "Dots still showing · not reaction time · faster isn't better")
+	_header("Time to first throw", "Dots stay visible. This is not reaction time. Faster isn't better.")
 	if rounds.is_empty():
 		_empty("No dots rounds yet")
 		return
@@ -143,10 +143,10 @@ func _draw_coherence() -> void:
 	var series := MotionResults.coherence_series(rounds)
 	var ids := series.keys()
 	var task: String = ids[task_index % ids.size()] if not ids.is_empty() else ""
-	var chart_note := "%s · counted rounds · 95 %% intervals, no fit" % MotionResults.task_title(task) if task else \
-		"Counted rounds · 95 % intervals, no fit"
+	var chart_note := "%s, counted rounds, 95 %% intervals, no fit" % MotionResults.task_title(task) if task else \
+		"Counted rounds, 95 % intervals, no fit"
 	if ids.size() > 1:
-		chart_note += " · %d of %d tasks" % [task_index % ids.size() + 1, ids.size()]
+		chart_note += " (task %d of %d)" % [task_index % ids.size() + 1, ids.size()]
 	_header("Right on first try vs coherence", chart_note)
 	var plot := Rect2(130, 160, SIZE.x - 170, 330)
 	for pct in [0, 50, 100]:
@@ -175,7 +175,7 @@ func _draw_coherence() -> void:
 		draw_circle(at, 15.0, BACK)
 		draw_circle(at, 12.0, RIGHT)
 		_text_centred(Vector2(x, maxf(y_hi - 14, 150.0)), "%d/%d" % [p.k, p.n], 32, INK)
-	_text(Vector2(24, SIZE.y - 18), "Coherence (%, in 10 % bands) · the bar is how unsure we are", 28, MUTED)
+	_text(Vector2(24, SIZE.y - 18), "Coherence in 10 % bands. Bars show uncertainty.", 28, MUTED)
 
 
 # -- pieces ------------------------------------------------------------------------
