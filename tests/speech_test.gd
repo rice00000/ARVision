@@ -40,6 +40,21 @@ func test_named_things_are_baked_in_their_lines() -> void:
 	_baked("That's the %s. Find the %s!" % ["teddy bear", labels[0]])
 
 
+func test_repeated_search_instructions_stay_in_hindi() -> void:
+	var lines := PackedStringArray(["Look around the room."])
+	for shape in FIND.SHAPES:
+		lines.append("Find the %s!" % shape)
+		lines.append("Find the %s with a different colour!" % shape)
+	var trial := POINT.instantiate()
+	for label in trial.labels:
+		lines.append("Point at the %s and pinch your fingers." % label)
+	trial.free()
+	for line in lines:
+		expect(BakedSpeech.shown(line, "hi") != line, "Hindi translation for %s" % line)
+		var clip := BakedSpeech.stream(line, "hi")
+		expect(clip != null and clip.get_length() > 0.0, "playable Hindi recording for %s" % line)
+
+
 func test_every_place_menu_intro_is_baked() -> void:
 	for file in DirAccess.get_files_at("res://content/places"):
 		if file.ends_with(".tres"):

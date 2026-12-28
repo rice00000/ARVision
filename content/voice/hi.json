@@ -134,6 +134,33 @@
       }
     },
     {
+      "title": "Finding toys and pointing to real objects",
+      "about": "The first request and any later reminder name the same target.",
+      "lines": {
+        "Find the ball!": "गेंद ढूँढो!",
+        "Find the block!": "ब्लॉक ढूँढो!",
+        "Find the cone!": "शंकु ढूँढो!",
+        "Find the drum!": "ढोल ढूँढो!",
+        "Find the ring!": "छल्ला ढूँढो!",
+        "Find the egg!": "अंडा ढूँढो!",
+        "Find the ball with a different colour!": "अलग रंग की गेंद ढूँढो!",
+        "Find the block with a different colour!": "अलग रंग का ब्लॉक ढूँढो!",
+        "Find the cone with a different colour!": "अलग रंग का शंकु ढूँढो!",
+        "Find the drum with a different colour!": "अलग रंग का ढोल ढूँढो!",
+        "Find the ring with a different colour!": "अलग रंग का छल्ला ढूँढो!",
+        "Find the egg with a different colour!": "अलग रंग का अंडा ढूँढो!",
+        "Look around the room.": "कमरे में चारों तरफ़ देखो।",
+        "Point at the cup and pinch your fingers.": "कप की तरफ़ इशारा करो और अँगूठा-उँगली मिलाओ।",
+        "Point at the bottle and pinch your fingers.": "बोतल की तरफ़ इशारा करो और अँगूठा-उँगली मिलाओ।",
+        "Point at the book and pinch your fingers.": "किताब की तरफ़ इशारा करो और अँगूठा-उँगली मिलाओ।",
+        "Point at the apple and pinch your fingers.": "सेब की तरफ़ इशारा करो और अँगूठा-उँगली मिलाओ।",
+        "Point at the chair and pinch your fingers.": "कुर्सी की तरफ़ इशारा करो और अँगूठा-उँगली मिलाओ।",
+        "Point at the vase and pinch your fingers.": "फूलदान की तरफ़ इशारा करो और अँगूठा-उँगली मिलाओ।",
+        "Point at the tv and pinch your fingers.": "टीवी की तरफ़ इशारा करो और अँगूठा-उँगली मिलाओ।",
+        "Point at the potted plant and pinch your fingers.": "गमले में लगे पौधे की तरफ़ इशारा करो और अँगूठा-उँगली मिलाओ।"
+      }
+    },
+    {
       "title": "Hidden shapes",
       "about": "Paper shapes cover each other. The child finds the one shown on the sample and pinches it.",
       "lines": {

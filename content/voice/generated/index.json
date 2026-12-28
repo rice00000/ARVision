@@ -1,5 +1,5 @@
 {
-  "fingerprint": "6c1e5ff7eff6fca3076081ca9d5d2fce6ca2d6086747d5f3bc93178c510aa2fc",
+  "fingerprint": "9745b3b10309d69fcaf620f4ae0a3bac2b63aae94a841de076da1a2fb91750ed",
   "clips": {
     "0": "res://content/voice/generated/89e11fe5c6b05d702fe71160.ogg",
     "1": "res://content/voice/generated/e03341765602c2c5374a4524.ogg",
@@ -811,6 +811,90 @@
         "yum your pet loves it": [
           "वाह, मज़ेदार! नन्हे दोस्त को बहुत पसंद आया।",
           "res://content/voice/generated/4a8ddde7a0d5cb1d75cae21b.ogg"
+        ],
+        "find the ball": [
+          "गेंद ढूँढो!",
+          "res://content/voice/generated/b1a5236c4fccccacd2e9bdf3.ogg"
+        ],
+        "find the block": [
+          "ब्लॉक ढूँढो!",
+          "res://content/voice/generated/fe72cc6beff32dc493cbf8dc.ogg"
+        ],
+        "find the cone": [
+          "शंकु ढूँढो!",
+          "res://content/voice/generated/5d8eff91a3037b54f7aa6568.ogg"
+        ],
+        "find the drum": [
+          "ढोल ढूँढो!",
+          "res://content/voice/generated/1e6d364132a5f3f6e762fd34.ogg"
+        ],
+        "find the ring": [
+          "छल्ला ढूँढो!",
+          "res://content/voice/generated/22f4ce88230e9a27cf710dfa.ogg"
+        ],
+        "find the egg": [
+          "अंडा ढूँढो!",
+          "res://content/voice/generated/d9b243dd25df0c2ad0d87021.ogg"
+        ],
+        "find the ball with a different colour": [
+          "अलग रंग की गेंद ढूँढो!",
+          "res://content/voice/generated/ed09c6744a56cde7231669c6.ogg"
+        ],
+        "find the block with a different colour": [
+          "अलग रंग का ब्लॉक ढूँढो!",
+          "res://content/voice/generated/72109ec12a9fa4dfa186d363.ogg"
+        ],
+        "find the cone with a different colour": [
+          "अलग रंग का शंकु ढूँढो!",
+          "res://content/voice/generated/96d56d461d27cf55d8adbad7.ogg"
+        ],
+        "find the drum with a different colour": [
+          "अलग रंग का ढोल ढूँढो!",
+          "res://content/voice/generated/f04946a279504b775212ca66.ogg"
+        ],
+        "find the ring with a different colour": [
+          "अलग रंग का छल्ला ढूँढो!",
+          "res://content/voice/generated/e685febaf2c180fdfe75e85f.ogg"
+        ],
+        "find the egg with a different colour": [
+          "अलग रंग का अंडा ढूँढो!",
+          "res://content/voice/generated/9bdf4d5fb66a2f75e43588ff.ogg"
+        ],
+        "look around the room": [
+          "कमरे में चारों तरफ़ देखो।",
+          "res://content/voice/generated/b85dfe23c6bb867e37d091ff.ogg"
+        ],
+        "point at the cup and pinch your fingers": [
+          "कप की तरफ़ इशारा करो और अँगूठा-उँगली मिलाओ।",
+          "res://content/voice/generated/1045a605cdea173715d1b137.ogg"
+        ],
+        "point at the bottle and pinch your fingers": [
+          "बोतल की तरफ़ इशारा करो और अँगूठा-उँगली मिलाओ।",
+          "res://content/voice/generated/184b4c22df867f8715afca3a.ogg"
+        ],
+        "point at the book and pinch your fingers": [
+          "किताब की तरफ़ इशारा करो और अँगूठा-उँगली मिलाओ।",
+          "res://content/voice/generated/2f333aa15392e3b9b0850564.ogg"
+        ],
+        "point at the apple and pinch your fingers": [
+          "सेब की तरफ़ इशारा करो और अँगूठा-उँगली मिलाओ।",
+          "res://content/voice/generated/1ad2cee65bf3901976a9b169.ogg"
+        ],
+        "point at the chair and pinch your fingers": [
+          "कुर्सी की तरफ़ इशारा करो और अँगूठा-उँगली मिलाओ।",
+          "res://content/voice/generated/a87b40d0907babfbb3390a51.ogg"
+        ],
+        "point at the vase and pinch your fingers": [
+          "फूलदान की तरफ़ इशारा करो और अँगूठा-उँगली मिलाओ।",
+          "res://content/voice/generated/a1889c92326f36aa22b706ed.ogg"
+        ],
+        "point at the tv and pinch your fingers": [
+          "टीवी की तरफ़ इशारा करो और अँगूठा-उँगली मिलाओ।",
+          "res://content/voice/generated/9b8f961dba1150a02124063b.ogg"
+        ],
+        "point at the potted plant and pinch your fingers": [
+          "गमले में लगे पौधे की तरफ़ इशारा करो और अँगूठा-उँगली मिलाओ।",
+          "res://content/voice/generated/5e62d23215ce9434383a6c3a.ogg"
         ],
         "your pet's shapes are all mixed up can you find the right ones": [
           "नन्हे दोस्त के टुकड़े आपस में मिल गए हैं। सही वाले ढूँढ दो!",
