@@ -87,6 +87,7 @@ var _gear_rest := Vector3.ZERO      # where it lands after coming out of the cau
 var _mechanism: Node3D              # the table panel with the socket
 var _mech_spin: GearSpin            # the little cog beside the socket
 var _socket_at := Vector3.ZERO      # the middle of the socket, world
+var _seated_at := 0.0               # _clock at contact, even if the story is still on pick-up
 var _ripple_origin := Vector3.ZERO  # where the ripple starts: the socket
 var _surface_points: Array[Dictionary] = []   # real surfaces the depth rays found: {position, normal}
 var beat := ""
@@ -473,18 +474,12 @@ func _place() -> void:
 		_demo.lower_release(_socket_at)
 		await say("Set it in here, then open your fingers.")
 		await _child_sets_in()
-	_demo.stop()
-	_dock_at_once()   # settled, upright, and now turning
-	# "Found its place" (Megan's scene review, Nov 17): one soft ring and the click, the same signal as a
-	# shape fitting its cubby and the gear going home. The only feedback here (Carry's hint is off).
-	_sounds.play(&"seat", _socket_at)   # the click, once (PlaceSignal's own click is this same sound)
-	_sounds.play(&"power_up", _socket_at)   # and the mechanism winds up: it runs
-	PlaceSignal.play(self, _socket_at, Vector3.UP, 0.08, false).add_to_group(&"entry_transient")
 	_orb.actions.lean_to(_runner, 0.0, 0.4)
 	_orb.actions.lift(_runner, 0.02, 0.6)   # lifts slightly
 	_attend(_mechanism)   # and looks at the connected mechanism (no line: Megan cut "Ah. There we go.")
-	await _wait(PlaceSignal.SECONDS)   # the ring plays out; then ~1 s (Onion's rise) before the reveal's light
-	# (was 1.2 s + the rise: 2.2 s)
+	var remaining := PlaceSignal.SECONDS - (_clock - _seated_at)
+	if remaining > 0.0:
+		await _wait(remaining)   # finish the ring once, even when the child was ahead of the story
 	# Onion rises and turns to the room.
 	_attend(_ahead * 1.5 + App.head().global_position)
 	await _move(_orb, _lifted_spot(), 1.0)
@@ -2104,7 +2099,7 @@ func _configure_interaction() -> void:
 	_carry.dock_feedback = false   # the opening's own "found its place" signal instead (Scene 5)
 	_carry.reminder_due.connect(func() -> void: _demo.pinch_lift(_gear))
 	_carry.picked_up.connect(_demo.stop)
-	_carry.docked.connect(_demo.stop)
+	_carry.docked.connect(_on_gear_docked)
 	# Scene 4: a soft sound as the gear is lifted, another as it lands away from the socket (from the gear,
 	# under the voice). Docking has its own click and nothing else.
 	_carry.picked_up.connect(func() -> void: _sounds.play(&"gear_lift", _gear.global_position))
@@ -2116,6 +2111,16 @@ func _configure_interaction() -> void:
 	_carry.was_reset.connect(func() -> void:
 		_glow_gear(false)
 		_demo.stop())
+
+
+## The child can finish during any of the gear lines. A jump that just sets up the room stays silent.
+func _on_gear_docked() -> void:
+	_seated_at = _clock
+	_demo.stop()
+	_dock_at_once()
+	_sounds.play(&"seat", _socket_at)
+	_sounds.play(&"power_up", _socket_at)   # the recording leaves the first 120 ms to the click
+	PlaceSignal.play(self, _socket_at, Vector3.UP, 0.08, false).add_to_group(&"entry_transient")
 
 
 ## DESKTOP: the mouse hand sits on the cursor's line at a depth the wheel (and the W/S keys) change, so its
@@ -2146,20 +2151,14 @@ func _unhandled_key_input(event: InputEvent) -> void:
 func _try_carry() -> void:
 	if _carry == null or _gear == null or _mechanism == null:
 		return   # not built yet: the setup is still on
-	_demo.stop()
-	_gear.visible = true
-	_gear.scale = Vector3.ONE * GEAR_PLAY_SCALE
-	_gear.global_position = _gear_rest
-	_gear.rotation = Vector3.ZERO
+	_carry.reset()
+	_gear_to_rest()
 	_gear_spin.running = false
 	_mech_spin.running = false
 	_carry.begin(_gear, _socket_at)
 	var driver := _desktop_driver()
 	if driver != null:   # the mouse hand sits as far out as the gear, so a click on it takes it
 		driver.depth = clampf(App.head().global_position.distance_to(Carry.middle_of(_gear)) - 0.05, 0.2, 0.9)
-	_carry.docked.connect(func() -> void:
-		_gear_spin.running = true
-		_mech_spin.running = true, CONNECT_ONE_SHOT)
 	print("ENTRY try-carry: the gear is out; click-hold it, drag it to the socket, let go")
 
 

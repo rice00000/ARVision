@@ -61,6 +61,7 @@ var _sounds: Sounds
 ## The one bubble lit now (aimed at or a hand near; Nov 19: lit means a pinch takes it), or null.
 var lit: Impression
 var _announced: Impression
+var _choice: SceneTreeTimer   # one pop until the menu sinks or the choices change
 
 
 ## The menu facing [param eye], its middle at [param middle] ([method spot] gives the usual place), under
@@ -82,6 +83,7 @@ static func make(parent: Node, choices: Array[Impression], middle: Vector3, eye:
 ## Shows [param games], left to right, with number [param ahead] straight in front of the child. The others wait
 ## hidden; pets and presents not chosen are gone.
 func show_games(games: Array[Impression], ahead: int) -> void:
+	_choice = null
 	for old in impressions:
 		if old.item != null:
 			old.queue_free()
@@ -158,23 +160,25 @@ func impression_for(target: Target) -> Impression:
 	return null
 
 
-## The child pressed [param impression]: true if it is chosen (it pops; [signal chosen] follows), false while the
-## menu is closed or moving.
+## Accept one pinch per open menu. The bubble pops now and [signal chosen] follows.
 func press(impression: Impression) -> bool:
-	if turning or not opened:
+	if turning or not opened or _choice != null or impression not in impressions:
 		return false
 	_choose(impression)
 	return true
 
 
 func _choose(impression: Impression) -> void:
+	var pop := get_tree().create_timer(0.6)   # the pop, then the name, then the game
+	_choice = pop
+	lit = null
 	impression.touched()
 	impression.pop()
 	# Its name over it, in big retro letters, with a chime (Megan, Nov 18).
 	var top := impression.bubble.global_position + Vector3.UP * (Impression.BUBBLE_RADIUS * impression.scale.y + 0.015)
 	ChosenTitle.show_over(get_parent(), impression.label(), top, App.head().global_position)
-	await get_tree().create_timer(0.6).timeout   # the pop, then the name, then the game
-	if is_instance_valid(impression) and impression in impressions:   # staff may have changed the menu meanwhile
+	await pop.timeout
+	if _choice == pop and is_instance_valid(impression):   # staff may have changed the menu meanwhile
 		chosen.emit(impression)
 
 
@@ -194,6 +198,7 @@ func quiet(seconds := 0.8) -> void:
 ## The menu closes: the bubbles sink back into the cauldron's [param mouth] and are gone (before a game or
 ## the closing).
 func sink(mouth: Vector3, seconds := 1.0) -> void:
+	_choice = null
 	_quiet = true
 	turning = true
 	lit = null
@@ -221,7 +226,7 @@ func sink(mouth: Vector3, seconds := 1.0) -> void:
 
 ## The menu opens: the bubbles rise out of the cauldron's [param mouth] to their places (the child's tap on
 ## the cauldron; back after a game).
-func rise(mouth: Vector3, seconds := OPEN_SECONDS) -> void:
+func rise(mouth: Vector3, seconds := OPEN_SECONDS, with_sound := true) -> void:
 	visible = true
 	turning = true
 	_quiet = false
@@ -237,7 +242,8 @@ func rise(mouth: Vector3, seconds := OPEN_SECONDS) -> void:
 	for impression in pieces:
 		ends.append(impression.global_position)
 		sizes.append(impression.scale)
-	_sound(&"brew_rise", mouth)
+	if with_sound:
+		_sound(&"brew_rise", mouth)
 	var tween := create_tween()
 	tween.tween_method(func(k: float) -> void:
 		for i in pieces.size():
@@ -326,7 +332,7 @@ func _process(delta: float) -> void:
 	var pieces := impressions
 	var focus: Impression
 	var strength := 0.0
-	if opened and not turning:
+	if opened and not turning and _choice == null:
 		var found := focus_of(pieces, pointers)
 		focus = found.piece
 		strength = found.near

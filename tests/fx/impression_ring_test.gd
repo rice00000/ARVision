@@ -75,6 +75,45 @@ func test_one_press_picks_any_bubble_at_once_and_it_pops() -> void:
 	expect(app.find_child("chosen_title", true, false) == null, "the name goes after a moment")
 
 
+func test_a_second_pinch_cannot_replay_the_pop_or_pick_another_bubble_until_reopened() -> void:
+	await boot(null, &"intro")
+	var ring := _ring()
+	await _hands_away(ring)
+	var first := ring.leader()
+	var other := ring.impressions[0]
+	var picked := record(ring.chosen)
+	var hovered := record(ring.hovered)
+	expect(ring.press(first), "the first pinch counts")
+	input.point(&"right", other.target.global_position + Vector3.BACK * 0.05, other.target.global_position)
+	await frames(3)
+	expect(not ring.press(first), "a repeat pinch cannot pop the bubble twice")
+	expect(not ring.press(other), "a second bubble cannot interrupt the choice")
+	expect_eq(first._sounds.played.count(&"bubble_pop"), 1, "one pop sound")
+	expect_eq(app.find_children("*", "ChosenTitle", true, false).size(), 1, "one title and chime")
+	await wait(0.7)
+	expect_eq(picked, [[first]], "only the first bubble is chosen")
+	expect(hovered.is_empty(), "no other name or hover sound over the choice")
+	var mouth := ring.global_position + Vector3.DOWN * 0.2
+	await ring.sink(mouth, 0.3)
+	await ring.rise(mouth, 0.3)
+	expect(ring.press(other), "the next menu accepts another choice")
+	await wait(0.7)
+	expect_eq(picked, [[first], [other]], "one choice per opening")
+
+
+func test_replacing_the_menu_during_a_pop_cancels_the_old_choice() -> void:
+	await boot(null, &"intro")
+	var ring := _ring()
+	var first := ring.leader()
+	var other := ring.impressions[0]
+	var picked := record(ring.chosen)
+	expect(ring.press(first), "the old menu starts a pop")
+	ring.show_games([first, other] as Array[Impression], 1)
+	expect(ring.press(other), "the new menu accepts a choice immediately")
+	await wait(0.7)
+	expect_eq(picked, [[other]], "the old choice is gone even when the same piece is shown again")
+
+
 func test_aiming_at_a_side_choice_lights_it() -> void:
 	await boot(null, &"intro")
 	var ring := _ring()

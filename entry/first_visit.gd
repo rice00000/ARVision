@@ -213,8 +213,7 @@ func _exit_tree() -> void:
 	Entry.show_sim_props(true)
 
 
-## "Found its place" (Scene 5's signal) where a shape has just settled in its cubby (Wei's trial moves it there
-## over ~0.35 s first).
+## Ring only. The trial already played the placement and success sounds when it accepted the shape.
 func _place_signal(key: StringName) -> void:
 	var trial := App.session.trial
 	if trial == null or not ("_key" in trial):
@@ -224,7 +223,7 @@ func _place_signal(key: StringName) -> void:
 		if is_instance_valid(thing) and StringName(str(keys[thing])) == key:
 			await get_tree().create_timer(0.4, false).timeout
 			if is_instance_valid(thing):
-				PlaceSignal.play(self, (thing as Node3D).global_position, Vector3.UP, 0.06)
+				PlaceSignal.play(self, (thing as Node3D).global_position, Vector3.UP, 0.06, false)
 			return
 
 

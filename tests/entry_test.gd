@@ -860,6 +860,22 @@ func test_the_cauldron_stays_during_the_first_shelf_level() -> void:
 	expect(workshop.find_children("*", "OmniLight3D", true, false).size() == 1, "Onion is still there")
 
 
+func test_a_shelf_fit_keeps_the_ring_without_a_second_seating_click() -> void:
+	await _boot_entry()
+	await _to_setup_panel()
+	await jump_to_intro_part(&"shelf")
+	expect(await until(func() -> bool: return App.session.trial is Tidy and App.session.trial.is_running(), 30.0), "a shelf round")
+	var trial := App.session.trial as Tidy
+	var thing := trial._things[0]
+	var sounds := record(Events.sound)
+	trial._take(&"right", thing)
+	trial._put(&"right", trial._cell_of(thing))
+	await wait(0.5)
+	var ring := app.get_node(^"FirstVisit/Visit").get_node_or_null(^"place_signal")
+	expect_eq(sounds.filter(func(args: Array) -> bool: return args[0] == &"place").size(), 1, "one placement sound")
+	expect(ring != null and ring.find_children("*", "Sounds", true, false).is_empty(), "the ring adds no second click")
+
+
 func test_the_first_visit_does_not_claim_success_after_a_time_out() -> void:
 	await _boot_entry()
 	await _to_setup_panel()

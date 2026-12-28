@@ -28,7 +28,7 @@ func test_the_lift_and_the_set_down_are_two_different_sounds_and_neither_is_the_
 	var drop: Dictionary = Sounds.BORROWS.gear_drop
 	expect(Sounds.KEYS.has(&"gear_lift"), "the lift has its own sound")
 	expect(drop.file != &"seat", "the set-down never borrows the seating click's file (a drop is not a success)")
-	expect(float(drop.db) <= 0.0, "no louder than its source on the SFX bus (%.0f dB)" % drop.db)
+	expect(float(drop.db) < 0.0, "quieter than its arrival from the cauldron (%.0f dB)" % drop.db)
 
 
 func test_picking_the_gear_up_plays_the_lift_from_the_gear() -> void:
@@ -45,6 +45,8 @@ func test_letting_go_away_from_the_socket_plays_the_set_down_when_it_lands() -> 
 	carry.call("_release")   # the gear rests away from the socket: it floats down
 	expect_eq(_count(&"gear_drop") - before, 0, "nothing yet: it is still floating down")
 	expect(await until(func() -> bool: return _count(&"gear_drop") - before == 1, 3.0), "the set-down sound as it lands")
+	var player := entry._sounds.get_child(-1) as AudioStreamPlayer3D
+	expect(player != null and player.max_db < 0.0, "the quieter level holds close to the listener")
 
 
 func test_docking_plays_no_set_down() -> void:

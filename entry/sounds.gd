@@ -18,7 +18,7 @@ const KEYS: Array[StringName] = [&"pre_rattle", &"rattle_soft", &"device_rattle"
 ## socket is gear_land (never the click: a drop must not sound like success).
 const BORROWS := {
 	place = {file = &"seat", db = -6.0},
-	gear_drop = {file = &"gear_land", db = 0.0},
+	gear_drop = {file = &"gear_land", db = -5.0},
 }
 ## Seconds into brew_sink at which its gulp lands: [method ImpressionRing.sink] starts it this long before
 ## the bubbles reach the brew (tools/sound/design.py BREW_LAND).
@@ -56,7 +56,7 @@ func play(key: StringName, where: Vector3, pitch := 1.0) -> void:
 	player.pitch_scale = pitch
 	player.bus = &"SFX"
 	player.unit_size = 1.0
-	player.max_db = 0.0
+	player.max_db = player.volume_db   # keep a quiet take quiet even within arm's reach
 	add_child(player)
 	player.global_position = where
 	player.finished.connect(player.queue_free)

@@ -207,14 +207,19 @@ func has_docked() -> bool:
 	return _docked
 
 
-## Tests simulate a child carrying the gear into the same docking sequence.
+## Tests and Onion's helping hand use the same docking sequence. A jump or real grab cancels the help.
 func simulate(after := 1.0) -> void:
-	await get_tree().create_timer(after).timeout
+	var token := _token
+	await get_tree().create_timer(after, false).timeout
+	if token != _token or not enabled or not _gear_ok():
+		return
 	_picked = true
 	if _spin != null:
 		_spin.running = false
 	picked_up.emit()
-	await get_tree().create_timer(after).timeout
+	await get_tree().create_timer(after, false).timeout
+	if token != _token or not enabled or not _gear_ok():
+		return
 	_dock()
 
 

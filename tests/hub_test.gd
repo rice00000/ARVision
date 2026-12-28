@@ -214,11 +214,15 @@ func test_after_the_goodbye_a_cauldron_tap_restarts_with_the_gear_to_set_back() 
 	var reported := record(Events.reported)
 	var hub := await _to_hub()
 	expect(await _open(hub), "the menu is open")
+	var workshop := App.main.get_node(^"Workshop") as Workshop
+	var gear := workshop.gear_node()
+	var original := gear.global_position
+	var sounds: Sounds = workshop.get("_sounds")
 	Engine.time_scale = 4.0
-	hub.carry.released.emit(false)   # the gear lifted out and let go: the visit ends
+	gear.global_position += Vector3(0.24, 0.10, 0.0)
+	hub.carry._release()   # let go well away from the socket
 	expect(await until(func() -> bool: return hub.state == &"closed", 90.0), "the closing plays")
 	Engine.time_scale = 1.0
-	var workshop := App.main.get_node(^"Workshop") as Workshop
 	var lines := said.size()
 	Events.selected.emit(&"right", hub.cauldron_menu.target, Vector3.ZERO, Vector3.FORWARD)   # a tap on the cauldron
 	expect(await until(func() -> bool: return hub.state == &"restarting", 5.0), "it starts again")
@@ -229,7 +233,15 @@ func test_after_the_goodbye_a_cauldron_tap_restarts_with_the_gear_to_set_back() 
 	hub.carry.held = true
 	hub.carry.call(&"_let_go")   # the hand is lost with the gear in it
 	expect(not hub.carry.has_docked(), "the gear doesn't go in by itself")
+	await hub.carry.settled
+	expect_eq(sounds.played.count(&"gear_drop"), 1, "a soft landing when it misses the socket")
+	expect(not sounds.played.has(&"seat"), "no false success on the table")
 	hub.carry.simulate(0.2)   # the child sets it back in
+	await hub.carry.docked
+	expect_eq(sounds.played.count(&"gear_lift"), 1, "the restart has the lift sound too")
+	expect_eq(sounds.played.count(&"seat"), 1, "one click on contact")
+	expect(gear.global_position.is_equal_approx(original), "the click and the gear return to the original socket")
+	expect(hub.find_child("place_signal", true, false) != null, "the same ring as in the opening")
 	expect(await until(func() -> bool: return hub.state == &"hub" and hub.ring.opened, 20.0), "the gear in: the menu opens")
 	expect_eq(said.size(), lines, "no hello and no lines")
 	expect(not _said_line(said.slice(lines), WorkshopController.ALL_DONE), "picking the gear up was not \"All done for today?\"")

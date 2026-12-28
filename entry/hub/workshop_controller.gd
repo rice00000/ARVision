@@ -744,9 +744,6 @@ func stop_game() -> void:
 
 
 func _closing_starts() -> void:
-	var gear := workshop.gear_node() if workshop != null else null
-	if gear != null:
-		_seat_at = gear.global_position + Vector3.UP * GEAR_SEAT   # for a restart
 	carry.stop()
 	_demo.stop()
 	ambience.fade_out(3.0)
@@ -890,24 +887,29 @@ func _build_carry() -> void:
 				socket.rotation.y, pot.global_position if pot != null else Vector3.INF, 0.2)
 		carry.follow(pot, socket)
 	carry.picked_up.connect(func() -> void:
+		_play(&"gear_lift", _gear_at())
 		if state == &"restarting":
 			return   # putting the gear back after the goodbye: not "All done for today?"
 		_stop_tour()
-		_play(&"gear_lift", _gear_at())
 		if workshop != null:
 			workshop.slow_gears(2.5)   # the workshop starts slowing (story chat); setting the gear back wakes it
 		print("HUB gear lifted")
 		Onion.line(ALL_DONE, self))
+	carry.settled.connect(func() -> void:
+		if state == &"restarting":
+			_play(&"gear_drop", _gear_at()))
 	carry.docked.connect(func() -> void:
-		_play(&"seat", _gear_at())
-		_play(&"power_up", _gear_at())
+		var dock_position := _gear_at() + Vector3.UP * GEAR_SEAT
+		_play(&"seat", dock_position)
+		_play(&"power_up", dock_position)
+		PlaceSignal.play(self, dock_position, Vector3.UP, 0.08, false)
 		if workshop != null:
 			workshop.start_gears()
 		_spin_gear(true)
 		if state == &"hub":
 			_begin_carry())   # and it can be lifted again
 	carry.released.connect(func(docked: bool) -> void:
-		if not docked:
+		if not docked and state == &"hub":
 			print("HUB gear out: the visit ends")
 			_pick(&"gear_finish"))
 
@@ -918,7 +920,9 @@ func _begin_carry() -> void:
 		return
 	if carry.has_docked():   # set back in earlier
 		carry.reset()
-	carry.begin(gear, gear.global_position + Vector3.UP * GEAR_SEAT)
+	# Remember the socket before the child lifts the gear. At goodbye it may be anywhere on the table.
+	_seat_at = gear.global_position + Vector3.UP * GEAR_SEAT
+	carry.begin(gear, _seat_at)
 
 
 func _spin_gear(on: bool) -> void:

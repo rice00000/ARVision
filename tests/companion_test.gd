@@ -258,6 +258,8 @@ func test_the_paw_takes_a_present_to_the_brew_and_back_without_awarding_another(
 	expect(mat._example == null, "the hand gets out of the way at once")
 	expect_eq(companion.layout.slots, [&"", &"bed", &"", &""], "put away")
 	expect_eq(mat.stock.leader().kind, &"bowl", "a bubble over the pot")
+	expect_eq(mat._sounds.played.count(&"brew_sink"), 1, "the gift sinks into the pot")
+	expect(mat.stock._sounds == null or not mat.stock._sounds.played.has(&"brew_rise"), "no opening sound over the gulp")
 	Events.help_requested.emit()
 	await frames(3)
 	expect(mat._example != null, "help shows how to bring it back")
@@ -292,11 +294,13 @@ func test_browsing_and_replacing_from_a_distance() -> void:
 	input.click(&"right", &"trigger_click")
 	await wait(0.6)
 	expect_eq(mat.stock.impressions.size(), 2, "another page")
+	expect_eq(mat.stock._sounds.played.count(&"brew_rise"), 2, "opening and turning the page each sound once")
 	var before := companion.layout.slots[0]
 	var bubble := mat.stock.leader()
 	var id := bubble.kind
 	await _drag(bubble.target.global_position, mat.spots[0].global_position, true)
 	expect_eq(companion.layout.slots[0], id, "ray places it")
+	expect_eq(mat.stock._sounds.played.count(&"brew_rise"), 2, "the gift has its own sound when placed")
 	expect(before in companion.layout.stored(companion.presents), "previous item in the pot")
 	await _turn_pet(false)
 	expect(not mat.editing and not mat.visible and hub.ring.visible, "staff can turn it off")

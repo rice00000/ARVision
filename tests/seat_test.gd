@@ -34,6 +34,41 @@ func test_seating_plays_the_place_signal_at_the_socket_and_one_click_only() -> v
 	expect(feedback.is_empty(), "no generic hint sound or mark on top")
 
 
+func test_the_gear_answers_at_contact_even_during_the_pickup_line() -> void:
+	await _boot()
+	entry.simulate_child = false
+	var carry: Carry = entry.get("_carry")
+	var sounds: Sounds = entry.get("_sounds")
+	entry.jump_to(&"pickup")
+	expect(await until(func() -> bool: return carry.enabled, 10.0), "the gear is available while Onion speaks")
+	carry.simulate(0.05)
+	await carry.picked_up
+	expect(not sounds.played.has(&"seat"), "still in the hand")
+	await carry.docked
+	expect(entry.beat.begins_with("4"), "the placement beat has not started yet")
+	expect_eq(sounds.played.count(&"seat"), 1, "a click on the very frame of contact")
+	expect_eq(sounds.played.count(&"power_up"), 1, "the mechanism starts with the click")
+	expect(entry.find_child("place_signal", true, false) != null, "the ring starts at contact too")
+	expect(entry._gear_spin.running and entry._mech_spin.running, "both gears turn immediately")
+	expect(await until(func() -> bool: return entry.beat.begins_with("6"), 20.0), "the story catches up")
+	expect_eq(sounds.played.count(&"seat"), 1, "the story does not repeat the click")
+	expect_eq(sounds.played.count(&"power_up"), 1, "or restart the mechanism")
+
+
+func test_a_jump_cancels_a_pending_helping_hand_without_a_click() -> void:
+	await _boot()
+	entry.simulate_child = false
+	var carry: Carry = entry.get("_carry")
+	entry.jump_to(&"pickup")
+	await until(func() -> bool: return carry.enabled, 10.0)
+	carry.simulate(0.2)
+	await carry.picked_up
+	entry.jump_to(&"hello")
+	await wait(1.0)
+	expect(not carry.has_docked(), "the previous part cannot finish docking")
+	expect(not entry._sounds.played.has(&"seat"), "no click from the old part")
+
+
 func test_about_a_second_of_quiet_after_the_signal_before_the_reveal() -> void:
 	await _boot()
 	var sounds: Sounds = entry.get("_sounds")

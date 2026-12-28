@@ -166,7 +166,7 @@ func _stop_demo() -> void:
 		_example = null
 
 
-func _refresh() -> void:
+func _refresh(with_sound := true) -> void:
 	var items := _companion.layout.stored(_companion.presents)
 	if _page >= items.size():
 		_page = 0
@@ -176,7 +176,7 @@ func _refresh() -> void:
 	stock.show_games(pieces, (pieces.size() - 1) / 2)
 	more.visible = items.size() > PAGE
 	if not pieces.is_empty():
-		stock.rise(_mouth, 0.42)
+		stock.rise(_mouth, 0.42, with_sound)
 
 
 ## Fingertips near the mat take precedence over a ray pointing at something beyond it.
@@ -328,7 +328,7 @@ func _drop() -> void:
 		PlaceSignal.play(self, _companion.stands[dest].global_position, Vector3.UP, 0.06, false)
 		_companion.use_present(dest)
 	if dest == POT or _source == POT:
-		_refresh()
+		_refresh(false)   # hear the gift land or sink, without the menu opening sound on top
 
 
 func _sink(from: Vector3) -> void:
