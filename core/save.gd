@@ -14,20 +14,22 @@ extends Node
 ## [b]Writing needs no asking.[/b] Rounds and reports are written once at the end
 ## of the frame; [method write] writes now, and so do quitting and pausing. The
 ## file is replaced through a temporary one, so a failed write keeps the last
-## save. A file from another [constant VERSION] is not loaded: that child starts fresh.
+## save. If neither copy is readable, preserve both for recovery.
 
 const GROUP := &"saveable"
 const VERSION := 1
 const FILE := "save.json"
+const SaveFile := preload("res://core/save_file.gd")
 
 var _data: Dictionary = {}
+var _file: SaveFile
 var _queued := false
 ## What the file holds now, so an event that changes nothing writes nothing.
 var _written := ""
 
 
 func _ready() -> void:
-	_read()
+	_load(read_profile(Profile.id))
 	get_tree().node_added.connect(_on_node_added)
 	for node in get_tree().root.get_children(): # autoloads that loaded before us
 		_on_node_added(node)
@@ -51,39 +53,38 @@ func request() -> void:
 
 
 func _flush() -> void:
+	if _queued:   # a synchronous write, wipe or switch may already have consumed it
+		write()
+
+
+func failed() -> bool:
+	return _file.failed
+
+
+## The selected file and its backup were already unreadable at startup.
+func read_only() -> bool:
+	return _file.unreadable
+
+
+func write() -> bool:
 	_queued = false
-	write()
-
-
-func write() -> void:
+	if read_only():
+		return false
 	for node in get_tree().get_nodes_in_group(GROUP):
 		_capture(node)
 	var text := JSON.stringify(JSON.from_native({version = VERSION, nodes = _data}), "\t")
-	if text == _written:
-		return
-	var path := _path()
-	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
-	var file := FileAccess.open(path + ".tmp", FileAccess.WRITE)
-	if file == null:
-		push_error("[Save] Cannot open temporary save: %s" % path)
-		return
-	file.store_string(text)
-	file.flush()
-	var error := file.get_error()
-	file.close()
-	if error == OK:
-		error = DirAccess.rename_absolute(path + ".tmp", path)
-	if error != OK:
-		push_error("[Save] Could not replace save (%s): %s" % [error_string(error), path])
-		return
+	if text == _written and not failed():
+		return true
+	if not _file.write(_path(), text):
+		return false
 	_written = text
+	return true
 
 
 ## Re-reads the file and puts every saveable back to what it says, dropping
 ## anything not written yet. Profile.wipe does this, so nothing outlives a wipe.
-func reload() -> void:
-	_queued = false
-	_read()
+func reload(snapshot := read_profile(Profile.id)) -> void:
+	_load(snapshot)
 	for node in get_tree().get_nodes_in_group(GROUP):
 		_restore(node)
 
@@ -92,17 +93,56 @@ func _path() -> String:
 	return Profile.path(FILE)
 
 
-func _read() -> void:
-	_data = {}
+## Check a destination before closing the current game or changing the active profile.
+func read_profile(player: StringName) -> Dictionary:
+	var file := SaveFile.new()
+	var loaded: Variant = file.read(Profile.ROOT.path_join(String(player)).path_join(FILE), _decode)
+	return {file = file, nodes = loaded if loaded != null else {}}
+
+
+func _load(snapshot: Dictionary) -> void:
+	_queued = false
+	_file = snapshot.file
+	_data = snapshot.nodes
 	_written = ""
-	if not FileAccess.file_exists(_path()):
-		return
-	var encoded: Variant = JSON.parse_string(FileAccess.get_file_as_string(_path()))
-	var parsed: Variant = JSON.to_native(encoded) if encoded is Dictionary and encoded.has("type") else null
-	if parsed is Dictionary and parsed.get("version") == VERSION and parsed.get("nodes") is Dictionary:
-		_data = parsed.nodes
-	else:
-		push_warning("[Save] Not a save this version can read, starting fresh: %s" % _path())
+
+
+func _decode(text: String) -> Variant:
+	var json := JSON.new()
+	if json.parse(text) != OK or not json.data is Dictionary or json.data.get("type") != "Dictionary":
+		return null
+	var parsed: Variant = JSON.to_native(json.data)
+	if not parsed is Dictionary or parsed.get("version") != VERSION or not parsed.get("nodes") is Dictionary:
+		return null
+	var nodes: Dictionary = parsed.nodes
+	for key: Variant in nodes:
+		if not key is String or not nodes[key] is Dictionary:
+			return null
+	# The autoloads are present on every write, even before any scene is built.
+	if not nodes.has_all(["levels", "vision", "ladders"]):
+		return null
+	if not nodes.levels.get("levels") is Dictionary or not nodes.levels.get("streaks") is Dictionary:
+		return null
+	if not nodes.vision.get("view") is Dictionary or not nodes.ladders.get("places") is Dictionary:
+		return null
+	for place: Variant in nodes.ladders.places.values():
+		if not place is Dictionary or not place.has_all(["step", "streak", "settled", "held", "rounds", "stalls"]):
+			return null
+	var world: Dictionary = nodes.get("world", {})
+	var hub: Dictionary = nodes.get("hub", {})
+	if not world.get("motion_taught", false) is bool or not world.get("done", {}) is Dictionary or not world.get("seen", []) is Array:
+		return null
+	for levels: Variant in world.get("done", {}).values():
+		if not levels is Array:
+			return null
+	if not hub.get("played", []) is Array or not hub.get("said", []) is Array:
+		return null
+	var check_ins: Dictionary = nodes.get("check_ins", {})
+	if not check_ins.get("history", []) is Array or not check_ins.get("asked", []) is Array:
+		return null
+	if not nodes.get("Companion", {}).get("presents", []) is Array:
+		return null
+	return nodes
 
 
 func _on_node_added(node: Node) -> void:

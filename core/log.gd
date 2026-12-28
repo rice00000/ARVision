@@ -10,6 +10,7 @@ extends Node
 var file_path := ""
 
 var _file: FileAccess
+var _failed := false
 
 
 func _ready() -> void:
@@ -30,9 +31,25 @@ func _ready() -> void:
 func write(entry: Dictionary) -> void:
 	if _file == null:
 		_open()
+		if _file == null:
+			return
 	entry.time = Time.get_unix_time_from_system()
-	_file.store_line(JSON.stringify(plain(entry)))
+	if not _file.store_line(JSON.stringify(plain(entry))):
+		_fail()
+		return
 	_file.flush()
+	if _file.get_error() != OK:
+		_fail()
+	else:
+		_failed = false
+
+
+## Keep playing if storage is unavailable. Retry on the next event, warning once per outage.
+func _fail() -> void:
+	if not _failed:
+		push_warning("[Log] Could not write %s" % file_path)
+	_failed = true
+	close()
 
 
 ## Ends this file; the next line starts a new one (a profile was wiped).
@@ -66,7 +83,12 @@ func _open() -> void:
 	DirAccess.make_dir_recursive_absolute(folder)
 	file_path = "%s%s.jsonl" % [folder, Time.get_datetime_string_from_system().replace(":", "-")]
 	_file = FileAccess.open(file_path, FileAccess.READ_WRITE if FileAccess.file_exists(file_path) else FileAccess.WRITE)
+	if _file == null:
+		_fail()
+		return
 	_file.seek_end()
-	_file.store_line(JSON.stringify({type = "session", profile = String(Profile.id),
+	var session := {type = "session", profile = String(Profile.id),
 		reality = App.reality.kind() if App.reality else "", mode = PlayMode.name(), device = OS.get_model_name(),
-		version = ProjectSettings.get_setting("application/config/version"), time = Time.get_unix_time_from_system()}))
+		version = ProjectSettings.get_setting("application/config/version"), time = Time.get_unix_time_from_system()}
+	if not _file.store_line(JSON.stringify(session)):
+		_fail()

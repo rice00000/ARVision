@@ -12,7 +12,7 @@ const MINE := "Is this your pet?"
 const BEEN_HERE := "Have you been here before?"
 const PET_SIZE := 0.17
 
-signal _answered(how: StringName)   # &"same", &"other", or &"gone": the scene went
+signal _answered(how: StringName)   # &"same" or &"gone" when switching scenes or profiles
 
 var asking := false
 ## Tests are never asked, unless they turn this on.
@@ -49,10 +49,14 @@ func _may_be_another() -> bool:
 
 ## The answer to the question: from the card, or staff on their page.
 func answer(same: bool) -> void:
-	if asking:
+	if asking and not Profile.switching:
 		Events.report(&"handover", {same = same})
 		Events.play(&"menu_close")
-		_close(&"same" if same else &"other")
+		if same:
+			_close(&"same")
+		else:
+			# Keep the previous child's game paused until the switch actually succeeds.
+			Profile.start_new()
 
 
 func _close(how: StringName) -> void:
@@ -84,9 +88,6 @@ func _ask(settle := 0.0) -> bool:
 	App.main.show_activity(false)   # nothing in front of the card, nor anything of the last child's
 	_show_card(settle)
 	var how: StringName = await _answered
-	if how == &"other":
-		App.main.current_scene = &"intro"   # the save switch reloads this scene
-		Profile.switch(Profile.new_save())
 	return how == &"same"
 
 

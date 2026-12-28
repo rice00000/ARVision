@@ -95,36 +95,62 @@ func _init() -> void:
 
 ## A setup with at least two cards is saved for this player.
 static func has_setup() -> bool:
-	return load_setup().get("shapes", {}).size() >= 2
+	return not load_setup().is_empty()
 
 
-## The player's saved setup: {shapes = {target: shape}, model = colours}, or {}.
-static func load_setup() -> Dictionary:
-	var file := FileAccess.open(Profile.path(TurnToFit.SAVE_FILE), FileAccess.READ)
+## Keep the previous cards or progress until the whole replacement has reached disk.
+static func write_record(filename: String, data: Dictionary) -> bool:
+	var path := Profile.path(filename)
+	var temp := path + ".tmp"
+	DirAccess.make_dir_recursive_absolute(Profile.path())
+	var file := FileAccess.open(temp, FileAccess.WRITE)
+	if file == null:
+		push_warning("[TurnToFit] Cannot open temporary file: %s" % temp)
+		return false
+	var stored := file.store_var(data)
+	file.flush()
+	var ok := stored and file.get_error() == OK
+	file.close()
+	if not ok or DirAccess.rename_absolute(temp, path) != OK:
+		DirAccess.remove_absolute(temp)
+		push_warning("[TurnToFit] Could not save: %s" % path)
+		return false
+	return true
+
+
+static func _read_record(filename: String) -> Dictionary:
+	var file := FileAccess.open(Profile.path(filename), FileAccess.READ)
 	if file == null:
 		return {}
-	var data: Variant = file.get_var()
-	file.close()
-	if not data is Dictionary or data.get("version", 0) != TurnToFit.SAVE_VERSION:
+	# store_var prefixes the bytes with their length. Reject a truncated file before decoding.
+	if file.get_length() < 4 or file.get_32() != file.get_length() - 4:
 		return {}
-	return data
+	file.seek(0)
+	var data: Variant = file.get_var()
+	return data if data is Dictionary else {}
+
+
+## Only offer cards and colour tables that the renderer and tracker can index safely.
+static func load_setup() -> Dictionary:
+	var data := _read_record(TurnToFit.SAVE_FILE)
+	if data.get("version") != TurnToFit.SAVE_VERSION or not data.get("shapes") is Dictionary:
+		return {}
+	if not data.get("model") is PackedFloat32Array or data.model.size() != ShapeCV.table_index(255, 255, 255) + 1:
+		return {}
+	for target: Variant in data.shapes:
+		var shape: Variant = data.shapes[target]
+		if target not in TurnToFit.TARGETS or not shape is PackedByteArray or shape.size() != ShapeCV.NORM_W * ShapeCV.NORM_H:
+			return {}
+	return data if data.shapes.size() >= 2 else {}
 
 
 static func progress() -> Dictionary:
-	var file := FileAccess.open(Profile.path(PROGRESS_FILE), FileAccess.READ)
-	if file == null:
-		return {goes = 0}
-	var data: Variant = file.get_var()
-	file.close()
-	return data if data is Dictionary else {goes = 0}
+	var data := _read_record(PROGRESS_FILE)
+	return data if data.get("goes") is int and data.goes >= 0 else {goes = 0}
 
 
-static func save_progress(data: Dictionary) -> void:
-	DirAccess.make_dir_recursive_absolute(Profile.path())
-	var file := FileAccess.open(Profile.path(PROGRESS_FILE), FileAccess.WRITE)
-	if file:
-		file.store_var(data)
-		file.close()
+static func save_progress(data: Dictionary) -> bool:
+	return write_record(PROGRESS_FILE, data)
 
 
 # --- the go ------------------------------------------------------------------------------------------
@@ -140,7 +166,9 @@ func play() -> StringName:
 	go = FitGo.new(game)
 	game.finished.connect(_on_round)
 	if matcher.targets.size() < 2:
-		return &"done"
+		_ending = true   # no board was built for leave() to animate
+		await get_tree().process_frame   # let the hub connect to finished
+		return &"left"
 	var record := progress()
 	first_go = int(record.get("goes", 0)) == 0
 	_place()
@@ -152,9 +180,15 @@ func play() -> StringName:
 	tracker.stepped.connect(_step)
 	add_child(tracker)
 	Events.report(&"turn_to_fit", {event = &"go_start", first = first_go, cards = matcher.names})
+	_start_go(record)
+	return await _ended
+
+
+## Listen for the ending throughout the introduction. Leaving during either line keeps it for next time.
+func _start_go(record: Dictionary) -> void:
 	await _appear()
 	if _ending:
-		return await _ended
+		return
 	if workshop != null and workshop.has_method(&"attend"):
 		workshop.attend(_window)
 	if first_go:
@@ -162,17 +196,18 @@ func play() -> StringName:
 		while free_look and not _ending:
 			await get_tree().process_frame
 		if _ending:
-			return await _ended
+			return
 		await _say(OPEN_LOOKING)
+		if _ending:
+			return
 		await _say(OPEN_TURN)
+		if _ending:
+			return
 	record.goes = int(record.get("goes", 0)) + 1
 	save_progress(record)
-	if _ending:
-		return await _ended
 	go.start()
 	phase = &"turn"
 	_round_started()
-	return await _ended
 
 
 ## Ends the go early (the hub's exit token): the round is logged as interrupted, "We can come back to these."

@@ -63,8 +63,8 @@ h1 { font-size: 1.9rem; line-height: 1.15; font-weight: 650; letter-spacing: -0.
 h2 { font-size: 1rem; font-weight: 600; }
 .head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
 
-#call, #who { margin-top: 16px; }
-#call { background: var(--call); color: var(--on-call); padding: 12px; font-weight: 600; }
+#call, #who, #save_failed { margin-top: 16px; }
+#call, #save_failed { background: var(--call); color: var(--on-call); padding: 12px; font-weight: 600; }
 #rounds { display: flex; gap: 10px; min-height: 18px; }
 #rounds svg { width: 18px; height: 18px; fill: none; stroke-width: 2.5; }
 .right { stroke: var(--go); } .right circle { fill: var(--go); } .helped { stroke: var(--quiet); } .wrong { stroke: var(--wrong); }
@@ -133,6 +133,7 @@ progress { width: 100%; height: 6px; accent-color: var(--go); }
   </nav>
 </div>
 
+<p id="save_failed" role="alert" hidden></p>
 <p id="call" role="alert" hidden>Asked for help</p>
 <div id="who" hidden>
   <h2 id="who_text"></h2>
@@ -315,6 +316,10 @@ function show(s) {
   $("link").className = "";
   $("pause").hidden = false;
   text("child", s.child);
+  $("save_failed").hidden = !s.save_failed;
+  if (s.save_failed) text("save_failed", s.read_only
+    ? "Save error. This save is unreadable. New progress will be lost. Choose another player before playing."
+    : "Save error. Check headset storage and the active player before continuing.");
   const g = s.game;
   text("place", g ? g.title : s.place);
   const now = s.off ? ["Headset off"] : s.away ? ["Headset menu open"] : [];
@@ -359,11 +364,17 @@ function show(s) {
   text("align", s.plane.aligning ? "Hands flat…" : "Set by hands");
   $("align").className = s.plane.aligning ? "on" : "";
 
-  const reading = s.child + s.place + (g ? g.title + g.level : "");
+  const reading = s.profile + s.child + s.place + (g ? g.title + g.level : "");
   if (reading !== known) { known = reading; readMore(); }
-  if (s.child !== child) {   // never the last child's rounds under this one's name
-    child = s.child;
+  if (s.profile !== child) {   // labels may be shared or renamed
+    child = s.profile;
     graphed = "";
+    results = null;
+    fill("groups", []);
+    fill("kinds", []);
+    $("scope").hidden = $("task").hidden = true;
+    chosen.task = 0;
+    URL.revokeObjectURL($("graph").src);
     $("graph").removeAttribute("src");
   }
   if (child !== graphed && $("results").open) readResults();
@@ -605,12 +616,17 @@ $("exports").onclick = async e => {
 
 const KINDS = {outcomes: "Rounds", timing: "Time", coherence: "Coherence"};
 async function readResults() {
-  graphed = child;
-  try { results = await (await ask("/results")).json(); } catch (e) { graphed = ""; return offline(e); }
+  const whose = graphed = child;
+  try {
+    const response = await (await ask("/results")).json();
+    if (whose !== child) return;
+    results = response;
+  } catch (e) { graphed = ""; return offline(e); }
   if (!results.groups.find(g => g.id === chosen.group && g.rounds)) chosen.group = results.open;
   drawResults();
 }
 async function drawResults() {
+  if (!results) return;
   const group = results.groups.find(g => g.id === chosen.group);
   if (chosen.kind === "coherence" && !group.coherence) chosen.kind = "outcomes";
   const pick = (words, change, on) => {
@@ -624,6 +640,7 @@ async function drawResults() {
   fill("kinds", Object.keys(KINDS).filter(k => k !== "coherence" || group.coherence)
     .map(k => pick(KINDS[k], {kind: k, scope: k === "coherence" ? "all" : "visit"}, k === chosen.kind)));
   text("scope", chosen.scope === "all" ? "All visits" : "This visit");
+  $("scope").hidden = false;
   $("task").hidden = chosen.kind !== "coherence" || group.tasks.length < 2;
   const whose = child;
   try {

@@ -87,7 +87,10 @@ func _ready() -> void:
 	Events.block_started.connect(func(index: int, _info: Dictionary) -> void:
 		if index == 0:
 			_rounds.clear())
-	Events.profile_closing.connect(func() -> void: _child_name = "")
+	Events.profile_closing.connect(func() -> void:
+		_child_name = ""
+		_rounds.clear()
+		_hands = null)
 	Events.trial_ended.connect(_on_round)
 	Events.scene_changing.connect(func() -> void: _step_left = 0.0)
 	if not PlayMode.testing_now():
@@ -205,6 +208,8 @@ func state() -> Dictionary:
 		_child_name = Profile.label()
 	var handover := App.module(&"Handover") as Handover
 	return {child = _child_name, place = _place(), done = hub != null and hub.state == &"closed",
+		profile = Profile.id, save_failed = Save.failed() or Profile.index_failed() or Profile.open_failed,
+		read_only = Save.read_only(),
 		asking = handover != null and handover.asking, can_end = hub != null and hub.state in [&"hub", &"pet", &"game"],
 		paused = paused(), away = App.pause_reasons().has(&"headset"),
 		off = App.pause_reasons().has(&"off_head"),
@@ -342,7 +347,7 @@ func act(asked: Dictionary) -> Variant:
 	var what := StringName(str(asked.get("do", "")))
 	if not _actions.has(what):
 		return null
-	if not App.main.switching and (App.session.block or what not in IN_A_BLOCK):
+	if not App.main.switching and not Profile.switching and (App.session.block or what not in IN_A_BLOCK):
 		var details := asked.duplicate()
 		details.erase("name")   # a child's name stays out of the research log
 		Events.report(&"facilitator", details)
@@ -477,12 +482,14 @@ func _look(asked: Dictionary) -> void:
 func _child(asked: Dictionary) -> void:
 	var save := StringName(str(asked.get("id", "")))
 	if save in Profile.saves() and save != Profile.id:
-		_switch_to(save)
+		_pause(false)
+		Profile.switch(save, true)
 
 
 func _new_child(asked: Dictionary) -> void:
 	Events.report(&"fresh_start", {from = String(Profile.id)})
-	_switch_to(Profile.new_save(str(asked.get("name", "")).strip_edges().left(NAME_LENGTH)))
+	_pause(false)
+	Profile.start_new(str(asked.get("name", "")).strip_edges().left(NAME_LENGTH))
 
 
 func _rename(asked: Dictionary) -> void:
@@ -529,13 +536,6 @@ func _goodbye() -> void:
 		App.hub.say_goodbye()
 
 
-## Another child: the opening starts for them.
-func _switch_to(save: StringName) -> void:
-	_pause(false)
-	App.main.current_scene = &"intro"   # the save switch reloads this scene
-	Profile.switch(save)
-
-
 ## Any game's difficulty, before it is played too: {id, by}.
 func _ladder(asked: Dictionary) -> void:
 	for ladder: Ladder in Ladders.all:
@@ -580,5 +580,5 @@ func _cup_setup() -> void:
 
 func _end() -> void:
 	Events.report(&"session_ended", {by = "staff_page"})
-	Save.write()
-	get_tree().quit()
+	if Save.write():
+		get_tree().quit()

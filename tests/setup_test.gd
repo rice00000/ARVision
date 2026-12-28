@@ -193,6 +193,7 @@ func test_the_staff_pages_opening_runs_every_step_without_the_offer() -> void:
 	SetupMemory.remember(_scanned_table(), 0.0)
 	await shutdown()
 	await _boot_entry()
+	HubMemory.get_or_make().mark_played(&"shelf")
 	await _press(&"entry_reuse_yes")
 	await until(func() -> bool: return _target(&"entry_part_all") != null, 10.0)
 	await staff("opening")
@@ -201,6 +202,19 @@ func test_the_staff_pages_opening_runs_every_step_without_the_offer() -> void:
 	expect(await until(func() -> bool: return _target(&"entry_step_next") != null, 20.0), "Redo: step 1")
 	expect(_target(&"entry_reuse_yes") == null, "Redo never offers the last setup")
 	expect(not Entry.redo_next, "and it is used once")
+	expect_eq(entry._start_part(), &"all", "an explicit Opening still plays the story for a returning child")
+	_done()
+
+
+func test_skip_setup_takes_a_returning_child_directly_to_the_workshop() -> void:
+	await _boot_entry()
+	HubMemory.get_or_make().first_time(&"opening")
+	Save.write()
+	Save.reload()
+	var said := record(Events.said)
+	await _press(&"entry_skip_setup")
+	expect(await until(func() -> bool: return App.hub != null, 20.0), "the saved opening is skipped")
+	expect(not said.has(["Oh! Hello there."]), "Onion does not introduce himself again")
 	_done()
 
 

@@ -6,6 +6,7 @@ extends SubViewport
 var _rounds: Array = []
 var _visit := ""
 var _graph := ResultsGraph.new()
+var _generation := 0
 
 
 func _init() -> void:
@@ -13,6 +14,17 @@ func _init() -> void:
 	disable_3d = true
 	render_target_update_mode = SubViewport.UPDATE_DISABLED
 	add_child(_graph)
+
+
+func _ready() -> void:
+	Events.profile_closing.connect(_clear_results)
+
+
+func _clear_results() -> void:
+	_generation += 1
+	_rounds.clear()
+	_visit = ""
+	_graph.show_rounds(&"outcomes", [], "")
 
 
 ## Reads the logs again and says what there is to draw: the groups, which one to open on, and for each its tasks
@@ -30,9 +42,12 @@ func about(folder := Profile.path("logs/"), current := Log.file_path) -> Diction
 
 ## A PNG of the graph [param asked] names: {kind, group, scope = "visit" or "all", task = index}.
 func picture(asked: Dictionary) -> PackedByteArray:
+	var generation := _generation
 	show_graph(asked)
 	render_target_update_mode = SubViewport.UPDATE_ONCE
 	await RenderingServer.frame_post_draw
+	if generation != _generation:   # this frame was requested for the previous child
+		return PackedByteArray()
 	return get_texture().get_image().save_png_to_buffer()
 
 

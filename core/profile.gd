@@ -31,6 +31,9 @@ var save_key := "levels"
 var _pin: StringName = &""
 ## The list of saves, as its file has it.
 var _book: ConfigFile
+var _index_file := preload("res://core/save_file.gd").new()
+var switching := false
+var open_failed := false
 var _levels: Dictionary[StringName, float] = {}
 var _streaks: Dictionary[StringName, int] = {}
 
@@ -47,7 +50,10 @@ func _ready() -> void:
 	id = StringName(_index().get_value("profiles", "current", ""))
 	if not saves().has(id):
 		id = saves()[0] if not saves().is_empty() else new_save()
-		_remember()
+		if id.is_empty():
+			id = _unused_id()   # index unavailable: never use the profiles root or another child's files
+		else:
+			_write("profiles", "current", String(id))
 
 
 func save_state() -> Dictionary:
@@ -89,20 +95,31 @@ func played(save: StringName) -> int:
 	return FileAccess.get_modified_time(file) if FileAccess.file_exists(file) else 0
 
 
-## Adds an empty save called [param title] and returns its id. Does not switch to it.
+## Adds an empty save called [param title]. An empty result means the list could not be saved.
 func new_save(title := "") -> StringName:
+	var index := _copy_index()
+	var save := _add_save(index, title)
+	return save if _keep(index) else &""
+
+
+func _add_save(index: ConfigFile, title: String) -> StringName:
+	var save := _unused_id()
 	var known := saves()
-	var taken := known + removed()
-	var number := 1
-	while taken.has(StringName("%ss%d" % [_prefix(), number])):
-		number += 1
-	var save := StringName("%ss%d" % [_prefix(), number])
-	if not _pin.is_empty():
-		_remove(ProjectSettings.globalize_path(ROOT + String(save))) # left by a wiped test profile
 	known.append(save)
-	_list(known)
+	index.set_value("profiles", "saves", known.map(func(item: StringName) -> String: return String(item)))
 	if not title.is_empty():
-		rename(save, title)
+		index.set_value("names", String(save), title)
+	return save
+
+
+## Even a lost index must not assign an old folder to a new player.
+func _unused_id() -> StringName:
+	var taken := saves() + removed()
+	var number := 1
+	var save := StringName("%ss%d" % [_prefix(), number])
+	while save in taken or save == id or DirAccess.dir_exists_absolute(ROOT + String(save)):
+		number += 1
+		save = StringName("%ss%d" % [_prefix(), number])
 	return save
 
 
@@ -112,6 +129,8 @@ func rename(save: StringName, title: String) -> void:
 
 ## Takes [param save] off the list. Not the one in use.
 func remove(save: StringName) -> void:
+	if save == id or save not in saves():
+		return
 	var gone := removed()
 	var known := saves()
 	known.erase(save)
@@ -121,6 +140,8 @@ func remove(save: StringName) -> void:
 
 ## Puts a removed [param save] back on the list.
 func restore(save: StringName) -> void:
+	if save not in removed():
+		return
 	var gone := removed()
 	var known := saves()
 	gone.erase(save)
@@ -129,15 +150,48 @@ func restore(save: StringName) -> void:
 
 
 ## Plays [param save] from where it left off: the game in play ends and starts again.
-func switch(save: StringName) -> void:
+func switch(save: StringName, to_intro := false) -> void:
+	if switching or save == id or save not in saves():
+		return
+	switching = true
+	_open.call_deferred(save, to_intro)
+
+
+## Create and select in one index write, only after saving the outgoing child.
+func start_new(title := "", from_setup := false) -> void:
+	if switching:
+		return
+	switching = true
+	_open.call_deferred(&"", true, title, from_setup)
+
+
+func _open(save: StringName, to_intro: bool, title := "", from_setup := false) -> void:
+	while switching and App.main and App.main.switching:
+		await get_tree().process_frame
+	if not switching or not App.main or (not save.is_empty() and save not in saves()):
+		switching = false
+		return
+	# A damaged startup save cannot be written. Let staff leave it untouched
+	# and choose a working profile. A transient write failure still blocks switching.
+	if not Save.read_only() and not Save.write():
+		switching = false
+		return
+	var index := _copy_index()
+	if save.is_empty():
+		save = _add_save(index, title)
+	index.set_value("profiles", "current", String(save))
+	var incoming := Save.read_profile(save)
+	open_failed = incoming.file.failed
+	if open_failed or not _keep(index):
+		switching = false
+		return
 	Events.report(&"save_switched", {from = String(id), to = String(save)})
-	Save.write()
-	App.main.restart.call_deferred(func() -> void:
+	App.main.restart(func() -> void:
 		Events.profile_closing.emit()
 		id = save
-		_remember()
 		Log.close()
-		Save.reload())
+		Save.reload(incoming), to_intro, from_setup)
+	switching = false
 
 
 ## Whether several children share this headset, so it asks who is playing ([Handover]).
@@ -178,6 +232,8 @@ func adapt(skill: StringName, success: bool, up_after: int, step: float) -> floa
 
 ## Deletes this save's files; everything saved starts fresh. Tests start from here.
 func wipe() -> void:
+	switching = false
+	open_failed = false
 	Events.profile_closing.emit()
 	Log.close()
 	_remove(ProjectSettings.globalize_path(path()))
@@ -186,8 +242,8 @@ func wipe() -> void:
 	Save.reload()
 
 
-func _remember() -> void:
-	_write("profiles", "current", String(id))
+func index_failed() -> bool:
+	return _index_file.failed
 
 
 func _listed(which: String) -> Array[StringName]:
@@ -198,23 +254,30 @@ func _listed(which: String) -> Array[StringName]:
 
 
 func _list(known: Array[StringName], gone := removed()) -> void:
-	var index := _index()
+	var index := _copy_index()
 	index.set_value("profiles", "saves", known.map(func(save: StringName) -> String: return String(save)))
 	index.set_value("profiles", "removed", gone.map(func(save: StringName) -> String: return String(save)))
 	_keep(index)
 
 
-func _write(section: String, key: String, value: Variant) -> void:
-	var index := _index()
+func _write(section: String, key: String, value: Variant) -> bool:
+	var index := _copy_index()
 	index.set_value(section, key, value)
-	_keep(index)
+	return _keep(index)
 
 
-## Through a temporary file: a headset that dies while writing never loses the list.
-func _keep(index: ConfigFile) -> void:
-	DirAccess.make_dir_recursive_absolute(_index_path().get_base_dir())
-	index.save(_index_path() + ".tmp")
-	DirAccess.rename_absolute(_index_path() + ".tmp", _index_path())
+## Only publish edits to the in-memory list after committing them on disk.
+func _copy_index() -> ConfigFile:
+	var copy := ConfigFile.new()
+	copy.parse(_index().encode_to_text())
+	return copy
+
+
+func _keep(index: ConfigFile) -> bool:
+	if not _index_file.write(_index_path(), index.encode_to_text()):
+		return false
+	_book = index
+	return true
 
 
 func _index_path() -> String:
@@ -227,9 +290,34 @@ func _prefix() -> String:
 
 func _index() -> ConfigFile:
 	if _book == null:
-		_book = ConfigFile.new()
-		_book.load(_index_path())
+		_book = _index_file.read(_index_path(), _decode_index)
+		if _book == null:
+			_book = ConfigFile.new()
 	return _book
+
+
+func _decode_index(text: String) -> ConfigFile:
+	var index := ConfigFile.new()
+	if index.parse(text) != OK or not index.has_section_key("profiles", "saves"):
+		return null
+	var ids := {}
+	for key: String in ["saves", "removed"]:
+		var items: Variant = index.get_value("profiles", key, [])
+		if not items is Array:
+			return null
+		for item: Variant in items:
+			if not item is String or not item.is_valid_filename() or ids.has(item):
+				return null
+			ids[item] = true
+	if index.get_value("profiles", "saves").is_empty() or not index.get_value("profiles", "current", "") is String:
+		return null
+	if not index.get_value("profiles", "shared", true) is bool:
+		return null
+	if index.has_section("names"):
+		for key in index.get_section_keys("names"):
+			if not index.get_value("names", key) is String:
+				return null
+	return index
 
 
 func _remove(folder: String) -> void:

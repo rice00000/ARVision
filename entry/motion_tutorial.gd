@@ -29,8 +29,6 @@ const RIGHT_LINE := "Yes! That's the way."
 const WRONG_LINE := "Look, they went this way. Let's try again."
 const DONE_LINE := "You broke the wall! Now some dots will wander off. Go the way most of them go."
 
-static var _taught_to := ""
-
 var ball := ThrowBall.new()
 ## Which way the dots go, an index into the trial's headings, or -1 while the ball is alone.
 var heading := -1
@@ -45,17 +43,18 @@ var _wall: WallBreak
 var _quiet_for := 0.0
 
 
-## Whether this player has yet to finish it, in this run of the app.
+## The workshop and the standalone game share one lesson per save.
 static func needed() -> bool:
-	return _taught_to != Profile.id
+	return not App.main.progress.motion_taught
 
 
 static func mark_taught() -> void:
-	_taught_to = Profile.id
+	App.main.progress.motion_taught = true
+	Save.write()
 
 
 static func forget() -> void:
-	_taught_to = ""
+	App.main.progress.motion_taught = false
 
 
 func _ready() -> void:
@@ -102,7 +101,6 @@ func _run(opening: String) -> void:
 	await _demonstrate(0)
 	await _practise_throwing()
 	await _practise_following()
-	mark_taught()
 	_end()
 
 
@@ -170,6 +168,7 @@ func _practise_following() -> void:
 		if wrongs % 2 == 0:
 			await _demonstrate(heading)
 			heading = randi() % 2
+	mark_taught()   # Leaving during the closing line still counts both correct throws.
 	await _say(DONE_LINE, WALL_STAYS)
 
 

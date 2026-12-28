@@ -182,6 +182,19 @@ func test_saves_are_renamed_removed_and_brought_back() -> void:
 	expect_eq([other in Profile.saves(), Profile.removed()], [true, []], "and back")
 
 
+func test_changing_player_from_a_plan_keeps_the_old_scene_until_the_switch() -> void:
+	await _boot(plan_of(FIND, 1))
+	var first := Profile.id
+	var old_place: String = page.state().place
+	var answer: Dictionary = page.act({do = "new_child", name = "P09"})
+	expect_eq([answer.profile, answer.place], [first, old_place], "the immediate response describes one player and scene")
+	page.act({do = "new_child", name = "P10"})
+	await frames(3)
+	expect_eq([Profile.saves().size(), Profile.label()], [2, "P09"], "repeated actions do not queue multiple restarts")
+	expect(App.main.intro() != null and App.main.plan == null, "a new child never inherits the last plan")
+	expect(MotionTutorial.needed(), "the previous player's lesson stays behind")
+
+
 func test_off_the_head_play_waits_and_the_page_goes_on() -> void:
 	await _boot(plan_of(FIND, 1))
 	Events.headset_off.emit()

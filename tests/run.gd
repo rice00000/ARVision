@@ -63,7 +63,7 @@ func _ready() -> void:
 				failed.append("%s :: %s" % [path.get_file(), method.name])
 			case.queue_free()
 	_reset_saves(test_profile)
-	DirAccess.remove_absolute(_test_index(test_profile))
+	_clear_test_index(test_profile)
 	if passed == 0 and failed.is_empty():
 		push_error("No tests matched: %s" % only)
 		get_tree().quit(2)
@@ -82,8 +82,9 @@ func _ready() -> void:
 	get_tree().quit(failed.size())
 
 
-func _test_index(profile: StringName) -> String:
-	return Profile.ROOT.path_join("%s.cfg" % profile)
+func _clear_test_index(profile: StringName) -> void:
+	for suffix: String in ["", ".bak", ".tmp", ".bak.tmp"]:
+		DirAccess.remove_absolute(Profile.ROOT.path_join("%s.cfg%s" % [profile, suffix]))
 
 
 ## A case may switch saves. The next case starts on the pinned profile, with a fresh save list.
@@ -93,7 +94,7 @@ func _reset_saves(profile: StringName) -> void:
 			Profile.id = save
 			Profile.wipe()
 	Profile.id = profile
-	DirAccess.remove_absolute(_test_index(profile))
+	_clear_test_index(profile)
 	Profile._book = null
 	Profile.wipe()
 

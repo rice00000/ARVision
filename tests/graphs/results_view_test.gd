@@ -53,6 +53,23 @@ func test_a_dev_round_shows_only_under_dev() -> void:
 	expect_eq(view.graph().rounds.size(), 1, "and it is what the graph draws")
 
 
+func test_switching_profiles_drops_the_drawn_and_cached_rounds() -> void:
+	await boot()
+	view = App.module(&"Facilitator").get("_results")
+	Log.write(_round(1, 0.9))
+	view.about()
+	var query := {kind = "outcomes", group = "play", scope = "all"}
+	view.show_graph(query)
+	expect_eq(view.graph().rounds.size(), 1, "the first child's graph is on screen")
+	var next := Profile.new_save()
+	Profile.switch(next)
+	await frames(2)
+	expect_eq(Profile.id, next, "the second save is active")
+	expect(view.graph().rounds.is_empty(), "the displayed rounds are gone")
+	view.show_graph(query)
+	expect(view.graph().rounds.is_empty(), "even a graph request before the next results query sees no old data")
+
+
 ## Hub review, Nov 17: graph 3 waits for two coherence levels (Steady Flow is always 90 %).
 func test_the_coherence_graph_waits_for_two_coherence_levels() -> void:
 	expect(not _group(_read({"1": [_round(1, 0.9), _round(2, 0.9), _round(3, 0.92)]}), "play").coherence, "one level (90 %)")

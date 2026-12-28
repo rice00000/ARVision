@@ -256,14 +256,11 @@ func _save_setup() -> void:
 	if shapes.size() < 2:
 		_say_note("Capture at least 2 cards before saving.")
 		return
-	DirAccess.make_dir_recursive_absolute(Profile.path())
-	var file := FileAccess.open(Profile.path(SAVE_FILE), FileAccess.WRITE)
-	if file == null:
+	var data := {version = SAVE_VERSION, shapes = shapes, model = tracker.model,
+		saved = Time.get_datetime_string_from_system()}
+	if not TurnToFitGame.write_record(SAVE_FILE, data):
 		_say_note("Couldn't save the setup.")
 		return
-	file.store_var({version = SAVE_VERSION, shapes = shapes, model = tracker.model,
-		saved = Time.get_datetime_string_from_system()})
-	file.close()
 	_saved = true
 	Events.report(&"turn_to_fit", {event = &"setup_saved", cards = shapes.keys()})
 	_say_note("Setup saved for this player: it comes back next time.")
@@ -272,16 +269,11 @@ func _save_setup() -> void:
 
 ## Loads the player's saved setup, if there is one.
 func _load_setup() -> void:
-	var file := FileAccess.open(Profile.path(SAVE_FILE), FileAccess.READ)
-	if file == null:
-		return
-	var data: Variant = file.get_var()
-	file.close()
-	if not data is Dictionary or data.get("version", 0) != SAVE_VERSION:
+	var data := TurnToFitGame.load_setup()
+	if data.is_empty():
 		return
 	for target: String in data.shapes:
-		if target in TARGETS:
-			_add_card(target, data.shapes[target])
+		_add_card(target, data.shapes[target])
 	tracker.model = data.model
 	_saved = true
 	_rebuild_matcher()

@@ -1834,6 +1834,9 @@ func test_the_motion_tutorial_shows_the_throw_then_the_child_practises_with_noth
 	expect(wall.broken, "two in a row break the wall")
 	expect(await until(func() -> bool: return run.settled.size() == 1, 15.0), "and it is over")
 	expect(not MotionTutorial.needed(), "learned")
+	MotionTutorial.forget()
+	Save.reload()
+	expect(not MotionTutorial.needed(), "the lesson is saved even before the first scored round")
 	expect(events.is_empty() and started.is_empty(), "nothing in the research log: %s" % [events])
 	await frames(2)
 	expect(not is_instance_valid(tutorial), "nothing is left of it")
@@ -1868,6 +1871,8 @@ func test_stopping_the_motion_tutorial_ends_it_at_once() -> void:
 	expect(not is_instance_valid(run.tutorial), "the ball, the dots and the hand are gone")
 	expect(App.stage.find_children("*", "WallBreak", true, false).is_empty(), "the cracks close")
 	expect(MotionTutorial.needed(), "it was not learned")
+	Save.reload()
+	expect(MotionTutorial.needed(), "leaving early never records a completed lesson")
 
 
 # --- Does Wei's sweep detection see a seated child's real sweeps? (rig/pointer.gd, by simulation) -----------------

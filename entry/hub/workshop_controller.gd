@@ -600,7 +600,9 @@ func _run(activity: Summonable) -> void:
 		memory.mark_played(activity.id())
 	elif not played.has(activity.id()):
 		played.append(activity.id())
-	var finished := not _exited
+	# The cup game can also stop itself when no cup is found. Other games use
+	# "left" for a full set of rounds with no right answers, which still counts.
+	var finished := not _exited and (not activity is TurnToFitActivity or outcome == &"done")
 	if finished:
 		App.main.progress.complete(activity.task(), activity.played_level)
 	if activity.id() == &"shelf":

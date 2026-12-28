@@ -96,6 +96,26 @@ func test_leaving_a_game_by_the_x_never_marks_it_done() -> void:
 	expect(_piece(hub, &"shelf") != null and _piece(hub, &"dots") == null, "trying the desk opens Find Objects only")
 
 
+func test_an_unavailable_cup_setup_never_marks_a_level_done() -> void:
+	var reports := record(Events.reported)
+	var hub := await _to_hub(Callable(), &"turn_to_fit")
+	expect(await until(func() -> bool:
+		return reports.any(func(args: Array) -> bool: return args[0] == &"hub_activity_finished") and hub.current == null,
+		20.0), "missing cards return to the workshop")
+	expect(hub._activity(&"turn_to_fit").done_levels().is_empty(), "the game ended before any card was played")
+
+
+func test_switching_away_from_the_dots_clears_their_view_and_subtitles() -> void:
+	var block := MotionVisit.WALL_TASK.level_by_id(&"steady_flow").plan.blocks[0]
+	var original := block.view
+	await _to_hub(Callable(), &"dots")
+	expect(await until(func() -> bool: return App.session.trial != null, 30.0), "playing the dots")
+	expect_eq(block.view, MotionVisit.DIM, "the dots are dimmed")
+	await staff("new_child")
+	expect_eq(block.view, original, "the shared plan no longer holds the dimmed view")
+	expect(is_nan(App.module(&"Voice").fixed_elevation), "the next player has normal subtitles")
+
+
 func test_returning_after_the_desk_offers_shadow_match_in_one_press() -> void:
 	var hub := await _to_hub(func() -> void: _played([&"real_life"]))
 	expect(await _open(hub), "the menu opens")

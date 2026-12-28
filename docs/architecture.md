@@ -35,7 +35,8 @@ Session ─ waits for App.reality.settled (the child's seat is found) ─ Block 
 - **Help** escalates by itself (`TrialCondition.help_after`: from the ladder step, or `TrialDef.hint_after`, later each round) or when the child raises a hand; every hint is logged. Where a round has several things, help goes after each right one (`help_worked`). Where help only comes when asked (-1), a child with no try after 8 s hears once how to ask (`Trial.REMINDER`, logged `help_reminded`).
 - **Rounds:** `RoundDots` shows a block's rounds; "Last one!" plays in the pause before the last (not in no-pause levels). `Session.stop()` (player menu → Stop this game) ends the whole play unfinished.
 - **Log:** `user://profiles/<id>/logs/*.jsonl`, every round with its full condition and view. [What the team gets from it](data.md).
-- **Save:** `user://profiles/<id>/save.json` (ladder places, staircase levels, the adventure's progress), written through a temporary file. `user://profiles.cfg` lists the saves and the one in use (`Profile`, as in XRVision). Opening another save writes everything, then `Main.restart` frees the Session, World and stage and builds them fresh on the new files; room, rig and modules stay.
+- **Save** keeps ladder places, staircase levels, adventure progress and tutorial completion in `user://profiles/<id>/save.json`. `user://profiles.cfg` lists the saves and the one in use. Both files are replaced through a temporary file, then copied to a sibling `.bak`. Loading tries the backup if the main file is missing or invalid. If neither existing copy is readable, automatic writes to that file stop to preserve the originals.
+- **Profile** saves the outgoing player and checks the destination before committing the selection. `Main.restart` then rebuilds the Session, World and stage for the new player. The room, rig and modules stay.
 
 Without a plan the [World](world.md) chooses: it plays one `Task` level (a plan) at a time with `Session.play(plan)`.
 

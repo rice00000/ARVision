@@ -83,15 +83,24 @@ func change_scene(id: StringName, fade := true) -> void:
 
 
 ## Rebuild the current scene, optionally changing the save between scenes.
-func restart(between := Callable()) -> void:
+func restart(between := Callable(), to_intro := false, from_setup := false) -> void:
 	if switching: return
 	switching = true
 	App.hold_pause(&"scene", true)
 	_clear_scene()
 	if between.is_valid():
+		# Jump requests belong to the outgoing player. Only a new save from
+		# the setup panel should go directly to the story without setup.
+		Entry.start_at = &"all" if from_setup else &""
+		Entry.redo_next = false
+		FirstVisit.invite = false
+		FirstVisit.start_with = &""
+		FirstVisit.start_level = &""
 		between.call()
+	if to_intro:
+		plan = null
 	App.reality.apply_view(View.new())
-	_load_scene(current_scene)
+	_load_scene(&"intro" if to_intro else current_scene)
 	App.hold_pause(&"scene", false)
 	switching = false
 
@@ -125,10 +134,12 @@ func _load_scene(id: StringName) -> void:
 		_scene.get_node(^"Session").plan = plan
 	add_child(_scene)
 	if autostart:
-		_start_scene.call_deferred()
+		_start_scene.call_deferred(_scene.get_instance_id())
 
 
-func _start_scene() -> void:
+func _start_scene(scene_id: int) -> void:
+	if _scene.get_instance_id() != scene_id:
+		return   # this launch was superseded by a restart in the same frame
 	if plan:
 		App.session.run()
 	elif current_scene == &"intro":

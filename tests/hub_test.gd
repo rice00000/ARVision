@@ -251,6 +251,7 @@ func test_the_dots_dim_the_room_put_subtitles_under_the_cloud_and_onion_answers_
 	var said := record(Events.said)
 	Engine.time_scale = 1.0
 	await boot(null, &"intro")
+	MotionTutorial.forget()
 	app.autostart = true
 	entry = app.get_node(^"Intro/Entry")
 	entry.plan_at_start = false
@@ -262,7 +263,6 @@ func test_the_dots_dim_the_room_put_subtitles_under_the_cloud_and_onion_answers_
 	expect(await until(func() -> bool: return _said_line(said, "So many little dots. It all looks a bit jumbled, doesn't it?"), 60.0), "Onion's intro to the dots")
 	var arrived := App.main.find_children("*", "MotionCloud", true, false)
 	expect(not arrived.is_empty(), "the dots come in as Onion speaks (Megan, Nov 18)")
-	MotionTutorial.forget()
 	Engine.time_scale = 4.0
 	expect(await until(func() -> bool: return App.main.find_child("MotionTutorial", true, false) != null, 60.0), "then the throw is taught")
 	MotionTutorial.mark_taught()

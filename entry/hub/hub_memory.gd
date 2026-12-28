@@ -56,7 +56,7 @@ func first_time(line: StringName) -> bool:
 
 ## This child has been in the workshop before, or started a game in it (staff can send them straight to one).
 func been_here() -> bool:
-	return &"welcome" in said or &"game" in said or not played.is_empty()
+	return &"opening" in said or &"welcome" in said or &"game" in said or not played.is_empty()
 
 
 ## What the room shows in the hub (no game): the child's own filter, but Normal for one that lights only a game's focus.

@@ -37,7 +37,7 @@ func boot(plan: SessionPlan = null, scene := &"find_object", check_ins := false)
 		app.get_node(^"Modules").add_child(module)
 	add_child(app)
 	input = App.sim_input
-	MotionTutorial.mark_taught()
+	App.main.progress.motion_taught = true   # test fixture only, no write on boot
 	await frames(2)
 
 

@@ -26,7 +26,8 @@ var _onion: Workshop
 var _rounds_ended := 0
 var _rounds_won := 0
 var _in_motion := false
-var _plays := 0                  # dots visits so far (the demonstration is the first time only)
+var _visiting := false           # includes the haze, instruction and closing
+var _block_view: View
 var _round_serial := 0           # counts rounds, so a nudge only speaks in the round it was timed for
 var _watching := false           # the child has the ball and has not thrown it yet
 var _left := false               # the exit token ended the dots early
@@ -50,6 +51,10 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	if _visiting:
+		_subtitles_under_cloud(false)
+	if _in_motion:
+		_plan.blocks[0].view = _block_view
 	Motion.onion_voice = false
 	Lantern.dimmed = 0.0
 
@@ -63,13 +68,13 @@ func in_motion() -> bool:
 ## &"left" or &"interrupted".
 func run_motion() -> StringName:
 	_onion = App.main.get_node_or_null(^"Workshop") as Workshop
-	_plays += 1
+	_visiting = true
 	if _onion != null:
 		_onion.attend(null)
 	_left = false
 	await _haze(true)   # Scene 9: the bad energy creeps in before the dots rise
 	_subtitles_under_cloud(true)
-	if _plays == 1:
+	if not _left and MotionTutorial.needed():
 		SceneMarker.show_text("Tutorial")
 		# Story chat, Nov 18 (revision): thoughtful curiosity, a shared discovery; Onion studies the dots. Megan, Nov 18:
 		# the dots come in as Onion speaks: the cloud rises from below and behind the table, every dot its own way
@@ -84,7 +89,7 @@ func run_motion() -> StringName:
 		await _narrator.say("But look—some of them are moving together.")
 		await get_tree().create_timer(0.7, false).timeout
 		await _narrator.say("Watch which way they go.")
-		if MotionTutorial.needed() and not _left:
+		if not _left:
 			await _teach(arrived)
 		else:
 			arrived.queue_free()
@@ -98,11 +103,11 @@ func run_motion() -> StringName:
 		dev = EntryMotionDev.new(_plan.blocks[0])
 		add_child(dev)
 	var block := _plan.blocks[0]
-	var block_view := block.view
+	_block_view = block.view
 	block.view = DIM   # every round runs (and is logged) in the dimmed room
 	if not _left:
 		await App.session.play(_plan, false)
-	block.view = block_view
+	block.view = _block_view
 	_in_motion = false
 	if dev != null:
 		dev.queue_free()
@@ -124,12 +129,13 @@ func run_motion() -> StringName:
 		await _narrator.say(WorkshopController.LEFT_EARLY)
 	var outcome := &"left" if _left or _rounds_won == 0 else &"done"
 	_left = false
+	_visiting = false
 	return outcome
 
 
 ## The exit token ended the dots early: the round is dropped (skipped) and the haze clears as at the end.
 func leave() -> void:
-	if not _in_motion and _plays == 0:
+	if not _visiting:
 		return
 	_left = true
 	if _tutorial != null:

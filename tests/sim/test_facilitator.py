@@ -111,15 +111,17 @@ class StaffPage(SimCase):
         sim.staff("new_child", name="Ben")
         sim.wait(0.5)
         observation = sim.observe()
-        self.assertEqual((observation["profile"], observation["paused"], observation["staff"]["child"], observation["scene"]),
-                         ("test_sim_saves_s1", False, "Ben", "intro"), "the new child's opening starts at once")
+        ben = observation["profile"]
+        self.assertRegex(ben, r"^test_sim_saves_s[1-9]\d*$")  # An earlier run may still own s1 on disk.
+        self.assertEqual((observation["staff"]["profile"], observation["paused"], observation["staff"]["child"], observation["scene"]),
+                         (ben, False, "Ben", "intro"), "the new child's opening starts at once")
         self.assertEqual((set(observation["steps"].values()), observation["view"]["title"]), ({1}, "Normal"), "from the start")
         sim.staff("child", id="test_sim_saves")
         sim.wait(0.5)
         observation = sim.observe()
         self.assertEqual((observation["profile"], observation["staff"]["child"]), ("test_sim_saves", "test_sim_saves"))
         self.assertEqual([(r["from"], r["to"]) for r in self.reports(sim, "save_switched")],
-                         [("test_sim_saves", "test_sim_saves_s1"), ("test_sim_saves_s1", "test_sim_saves")])
+                         [("test_sim_saves", ben), (ben, "test_sim_saves")])
         self.assert_log_ok(sim)
 
     def menu(self, sim):

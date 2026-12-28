@@ -73,6 +73,24 @@ func test_not_mine_starts_a_new_child_and_keeps_the_last_ones_save() -> void:
 	expect(not handover.asking, "a new child is not asked")
 
 
+func test_a_failed_handover_keeps_the_previous_player_hidden_until_retry() -> void:
+	await _put_on(_been_here)
+	expect(await until(func() -> bool: return handover.asking, 20.0), "the headset asks")
+	var first := Profile.id
+	var blocked := Profile._index_path() + ".tmp"
+	expect_eq(DirAccess.make_dir_absolute(blocked), OK, "block the profile list")
+	handover.answer(false)
+	await frames(2)
+	expect(handover.asking and get_tree().paused and not App.stage.visible, "the old game stays hidden")
+	expect_eq(Profile.saves(), [first], "no half-created save")
+	DirAccess.remove_absolute(blocked)
+	handover.answer(false)
+	handover.answer(false)
+	await frames(3)
+	expect(Profile.id != first and not handover.asking, "the new child starts after storage recovers")
+	expect_eq(Profile.saves().size(), 2, "a double tap makes only one save")
+
+
 func test_staff_can_answer_or_pick_the_child_on_their_page() -> void:
 	await _put_on(_been_here)
 	var reports := record(Events.reported)

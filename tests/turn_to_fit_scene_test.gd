@@ -156,6 +156,27 @@ func test_setup_goes_step_by_step_and_a_saved_setup_comes_back_next_time() -> vo
 	expect_eq(again.session, "turn", "play starts straight away")
 
 
+func test_a_failed_write_keeps_the_previous_cards_and_go_count() -> void:
+	var fit := await _start()
+	_capture(fit, ["left", "right"])
+	await _press(fit, "fit_save")
+	expect(TurnToFitGame.save_progress({goes = 2}), "saved two goes")
+	_capture(fit, ["toward"])
+	for filename: String in [TurnToFit.SAVE_FILE, TurnToFitGame.PROGRESS_FILE]:
+		expect_eq(DirAccess.make_dir_absolute(Profile.path(filename) + ".tmp"), OK, "block a new temporary file")
+	await _press(fit, "fit_save")
+	expect(not fit._saved and fit._note.contains("Couldn't save"), "the board reports the failed save")
+	expect_eq(TurnToFitGame.load_setup().shapes.size(), 2, "the two saved cards remain")
+	expect(not TurnToFitGame.save_progress({goes = 3}), "progress write reports failure")
+	expect_eq(TurnToFitGame.progress().goes, 2, "the previous progress remains")
+	for filename: String in [TurnToFit.SAVE_FILE, TurnToFitGame.PROGRESS_FILE]:
+		DirAccess.remove_absolute(Profile.path(filename) + ".tmp")
+	await _press(fit, "fit_save")
+	expect_eq(TurnToFitGame.load_setup().shapes.size(), 3, "the cards can be replaced after retry")
+	expect(TurnToFitGame.save_progress({goes = 3}), "retry the progress write")
+	expect_eq(TurnToFitGame.progress().goes, 3, "the next count replaces the previous one")
+
+
 ## The setup page (Megan, Nov 18): the laptop's address is typed on the board's number pad, once per headset.
 func test_the_number_pad_saves_the_laptops_address_on_the_headset() -> void:
 	var fit := await _start()

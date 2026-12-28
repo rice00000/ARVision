@@ -76,6 +76,45 @@ func test_offered_only_with_a_saved_setup_and_the_server_answering() -> void:
 	expect(not activity.is_available(), "the server isn't answering: not offered")
 
 
+func test_incomplete_cards_and_truncated_progress_are_not_loaded() -> void:
+	_save_setup()
+	var setup := TurnToFitGame.load_setup()
+	setup.shapes.left = PackedByteArray([1])
+	expect(TurnToFitGame.write_record(TurnToFit.SAVE_FILE, setup), "wrote the damaged card fixture")
+	expect(not TurnToFitGame.has_setup(), "the tracker never gets the short mask")
+	var activity := await _activity()
+	var outcomes := record(activity.finished)
+	activity.summon()
+	activity.leave()   # even a simultaneous stop cannot end it twice
+	await frames(2)
+	expect_eq(outcomes, [[&"left"]], "a missing setup at launch returns to the hub once")
+	activity.fold()
+	var file := FileAccess.open(Profile.path(TurnToFitGame.PROGRESS_FILE), FileAccess.WRITE)
+	file.store_32(128)
+	file.close()
+	expect_eq(TurnToFitGame.progress(), {goes = 0}, "a truncated record cannot skip the first go")
+
+
+func test_interrupted_first_go_retries_the_lesson_until_the_first_card() -> void:
+	_save_setup()
+	var activity := await _activity()
+	var outcomes := record(activity.finished)
+	for line: String in [TurnToFitGame.OPEN_LOOKING, TurnToFitGame.OPEN_TURN]:
+		_said.clear()
+		outcomes.clear()
+		activity.summon()
+		_show(activity, "left")
+		expect(await until(func() -> bool: return _said_line(line), 20.0), "opening line: " + line)
+		activity.leave()
+		expect(await until(func() -> bool: return not outcomes.is_empty(), 15.0), "back to the hub")
+		expect_eq(outcomes, [[&"left"]], "one early exit")
+		expect_eq(TurnToFitGame.progress().goes, 0, "no card played yet")
+		if line == TurnToFitGame.OPEN_LOOKING:
+			expect(not _said_line(TurnToFitGame.OPEN_TURN), "the next instruction is cancelled")
+		activity.fold()
+		await frames(2)
+
+
 func test_a_first_go_free_look_lines_five_rounds_check_in_and_ending() -> void:
 	_save_setup()
 	var activity := await _activity()
@@ -109,6 +148,7 @@ func test_a_first_go_free_look_lines_five_rounds_check_in_and_ending() -> void:
 	Events.touched.emit(&"right", g.find_child("ttf_card_%d" % slot, true, false) as Target)
 	expect(await until(func() -> bool: return not outcomes.is_empty(), 30.0), "the go ends")
 	expect_eq(outcomes[0][0] if not outcomes.is_empty() else &"", &"done", "outcome")
+	expect_eq(TurnToFitGame.progress().goes, 1, "the first go is saved once")
 	expect(_said_line(TurnToFitGame.FOUND_PLACE), "5 of 5 fits: \"There. Everything's found its place.\"")
 	var rounds := reported.filter(func(r: Array) -> bool: return r[0] == &"turn_to_fit_round")
 	expect_eq(rounds.size(), 6, "6 rounds logged (5 turns + the check-in): %s" % [rounds.map(func(r: Array) -> String: return "%s/%s" % [r[1].get("mode", ""), r[1].get("result", "")])])

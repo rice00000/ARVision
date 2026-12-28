@@ -110,6 +110,12 @@ class Adventure(SimCase):
         self.assertEqual(world["done"], {"tidy_shelf": ["shadow"], "break_wall": ["steady_flow"]}, "saved")
         self.assertEqual(again.observe()["view"]["title"], "Normal", "relaunching keeps normal colour")
         self.assertFalse(world["guide"]["visible"], "everything open was seen before: no nagging")
+        returning = Actor(again)
+        self.switch_scene(again, returning, "global_motion")
+        self.menu_at(again, "Spell wall")
+        self.press(again, returning, "task_break_wall_steady_flow")
+        self.assertTrue(again.run_until("trial_started", timeout=15))
+        self.assertFalse(again.observe()["stimuli"]["layout"]["teaching"], "the throw lesson survives a relaunch")
 
     def test_every_card_can_be_aimed_at_with_every_body(self):
         for body in ("small", "medium", "large"):

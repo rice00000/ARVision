@@ -35,5 +35,31 @@ func test_wrong_pick_then_help() -> void:
 	expect_eq(trial.hint_level, 1, "a raised hand asks for the first hint")
 
 
+func test_log_retries_when_the_logs_folder_becomes_writable() -> void:
+	var blocked := Profile.path("logs")
+	DirAccess.make_dir_recursive_absolute(Profile.path())
+	var obstacle := FileAccess.open(blocked, FileAccess.WRITE)
+	obstacle.close()
+	Log.write({type = "unavailable"})
+	expect(Log.file_path.is_empty(), "no session file was opened")
+	DirAccess.remove_absolute(blocked)
+	Log.write({type = "recovered"})
+	var lines := FileAccess.get_file_as_string(Log.file_path).split("\n", false)
+	expect_eq(lines.size(), 2, "one session and the first event after storage recovered")
+	expect_eq(JSON.parse_string(lines[0]).profile, String(Profile.id), "the session belongs to this child")
+	expect_eq(JSON.parse_string(lines[1]).type, "recovered", "logging resumes")
+
+
+func test_log_drops_a_broken_writer_and_reopens_on_the_next_event() -> void:
+	Log.write({type = "first"})
+	var path := Log.file_path
+	Log._file = FileAccess.open(path, FileAccess.READ)
+	Log.write({type = "unwritable"})
+	expect(Log.file_path.is_empty() and Log._file == null, "the failed writer is released")
+	Log.write({type = "next"})
+	expect(FileAccess.get_file_as_string(path).contains('"first"'), "earlier events survive")
+	expect(FileAccess.get_file_as_string(Log.file_path).contains('"next"'), "a new writer takes over")
+
+
 func _round_running() -> bool:
 	return App.session.trial != null and App.session.trial.is_running()

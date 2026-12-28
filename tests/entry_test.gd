@@ -903,6 +903,7 @@ func test_the_motion_route_starts_play_and_replays_the_tutorial_on_request() -> 
 	var task := preload("res://content/tasks/break_wall.tres")
 	var plan := task.level_by_id(&"steady_flow").plan
 	expect_eq(App.session.plan, plan, "Onion plays the same Steady Flow level as the menu")
+	expect(not _said_line(said, "So many little dots. It all looks a bit jumbled, doesn't it?"), "no automatic introduction on return")
 	expect(not _said_line(said, plan.blocks[0].intro), "the tutorial waits for a press")
 	var trial := App.session.trial
 	var replay := trial.find_child("replay_tutorial", true, false) as UITarget

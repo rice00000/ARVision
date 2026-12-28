@@ -11,13 +11,16 @@ const LEGACY_IDS := {
 var save_key := "world"
 var done: Dictionary = {}
 var seen: Array = []
+## The unscored throw lesson can finish before the player plays a single round.
+var motion_taught := false
 
 
 func save_state() -> Dictionary:
-	return {stable_ids = true, done = done, seen = seen}
+	return {stable_ids = true, done = done, seen = seen, motion_taught = motion_taught}
 
 
 func load_state(data: Dictionary) -> void:
+	motion_taught = data.get("motion_taught", false)
 	if data.get("stable_ids", false):
 		done = data.get("done", {})
 		seen = data.get("seen", [])

@@ -115,6 +115,7 @@ var _reach_seen := 0.0              # the farthest the hand slid out along the t
 var skip_setup := PlayMode.testing_now()
 ## The staff page's Opening: the next opening plays in full, and its setup runs all four steps.
 static var redo_next := false
+var _redo := false
 var _table_scanned := false         # step 2 confirmed a table the room scan found (only those are kept)
 ## Plan the room when Start (or a jump) is pressed: the child is seated then. Tests that look at the room
 ## before pressing anything turn it off.
@@ -148,6 +149,8 @@ func _exit_tree() -> void:
 
 ## Plays the arrival, then starts the World.
 func run() -> void:
+	_redo = redo_next
+	redo_next = false
 	DevSkip.ensure()   # desktop only: "Skip ▸" / N to move through the scenes fast (Megan, Nov 18)
 	var memory := HubMemory.get_or_make()   # the child's saved view is the base view from the start of the visit
 	if memory != null and App.reality != null:
@@ -188,10 +191,7 @@ func run() -> void:
 		if first == &"" and with_setup:
 			first = await _choose_part()
 		elif first == &"":   # nobody has to press Start: the opening begins, or the place asked for
-			first = _queued_part
-			if first == &"":   # a child who has been here goes straight to the workshop, unless staff ask for the opening
-				first = &"hub" if memory.been_here() and not redo_next else &"all"
-			redo_next = false
+			first = _queued_part if _queued_part != &"" else _start_part()
 			_queued_part = &""
 		await _plan_and_build()
 		_pending = first
@@ -586,6 +586,7 @@ func _to_workshop(fast := false) -> void:
 		await get_tree().process_frame
 	_beat("5: to the workshop")
 	if not fast:
+		HubMemory.get_or_make().first_time(&"opening")   # saved at handover, even if the welcome is interrupted
 		FirstVisit.invite = true   # the opening's own flow: the hub's first visit, with Onion's welcome
 	Engine.time_scale = 1.0
 	# The hub lifts the gear out to finish (visual pass, Nov 18): it must stand in its socket, and only the
@@ -596,7 +597,12 @@ func _to_workshop(fast := false) -> void:
 		_dock_at_once()
 	_hand_over()
 	_beat("done: workshop")
-	App.main.change_scene.call_deferred(&"first_visit", false)   # no black blink at the handover
+	_enter_workshop.call_deferred()
+
+
+## Deferred on this entry so a profile switch cancels the old child's handover.
+func _enter_workshop() -> void:
+	App.main.change_scene(&"first_visit", false)
 
 
 
@@ -618,7 +624,7 @@ func _seat_child() -> bool:
 	_beat("setup: the seat")
 	await App.reality.find_seat()
 	var handover := App.module(&"Handover") as Handover
-	if _queued_part == &"" and not redo_next and handover != null and not await handover.same_child():
+	if _queued_part == &"" and not _redo and handover != null and not await handover.same_child():
 		return false
 	_asked = true
 	if _queued_part == &"":
@@ -663,9 +669,7 @@ func _setup() -> void:
 	add_child(_panel)
 	_panel.place(App.head().global_transform)
 	_panel.show_mode(PlayMode.name(), PlayMode.is_dev())   # the adult's Mode toggle and "Skip setup"
-	var redo := redo_next
-	redo_next = false
-	if (_queued_part in HUB_JUMPS or _queued_part == &"all") and not redo:   # a jump, or a new player save   # the staff page: no questions; the last table and reach if found
+	if (_queued_part in HUB_JUMPS or _queued_part == &"all") and not _redo:   # a jump, or a new player save
 		_panel.hide_all()
 		var table := SetupMemory.match_in(App.reality.surfaces(&"table"))
 		if table != null:
@@ -673,14 +677,14 @@ func _setup() -> void:
 			_use_reach(SetupMemory.last().reach)
 		print("ENTRY setup: skipped for a jump to ", _queued_part, ", the last table ", "reused" if table != null else "not found")
 		return
-	if skip_setup and not redo:   # "Redo setup" is the grown-up asking: it runs even where setup is skipped
+	if skip_setup and not _redo:   # "Redo setup" is the grown-up asking: it runs even where setup is skipped
 		_panel.hide_all()
 		print("ENTRY setup: skipped (tests)")
 		return
 	App.reality.begin_table_setup()
 	_setting_up = true
 	_table_scanned = false
-	if not redo:
+	if not _redo:
 		var reused := await _offer_last_setup()
 		if reused != &"no":
 			_setting_up = false
@@ -874,6 +878,11 @@ func _chime() -> void:
 
 # --- TESTING: Start, and jumping to one part ----------------------------------
 
+## Start and Skip setup follow the same rule as starting without table setup.
+func _start_part() -> StringName:
+	return &"hub" if not _redo and HubMemory.get_or_make().been_here() else &"all"
+
+
 ## Waits for Start or a jump from the Tools page.
 func _choose_part() -> StringName:
 	if _queued_part == &"":
@@ -1009,7 +1018,7 @@ func _on_target(target: Target) -> void:
 		if new_save:
 			_start_on_new_save()
 			return
-		jump_to(&"all")
+		jump_to(_start_part())
 		return
 	if target != null and String(target.id).begins_with("entry_") and target.id != &"entry_cauldron":
 		_presses.append(target.id)
@@ -1145,11 +1154,9 @@ func _new_hand() -> Array:
 ## "New player save" was on and Start (or Skip) pressed: a new save, then the opening from the hello. Setup is not
 ## asked again: the table stays chosen (the headset's room carries over) and the last saved reach is reused.
 func _start_on_new_save() -> void:
-	new_save = false
 	print("ENTRY setup: a new player save, then the opening")
 	Events.report(&"fresh_start", {from = String(Profile.id), by = "setup"})
-	start_at = &"all"
-	Profile.switch(Profile.new_save())
+	Profile.start_new("", true)
 
 
 ## The staff page, and Restart in the hub (Megan, Nov 18): the opening again, going straight to [param place]

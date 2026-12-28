@@ -22,6 +22,12 @@ On every page: the child, Pause, "Asked for help", and **Still P07?** while the 
 - **Data:** [downloads](data.md), dots results, hand recording.
 - **Setup:** look, difficulty of every game, whether the headset asks who is playing, session, developer.
 
+## Save errors
+
+If **Save error** appears, check the active player and the free space on the headset. A failed save or load leaves the current player selected. Keep the app open while you resolve a storage problem, then retry the action. If the warning persists, preserve the files and their `.bak` copies for recovery.
+
+If a save is unreadable at startup, the page warns that new progress will be lost. Select a working save before playing. The unreadable files stay on the headset.
+
 ## Off the head
 
 Play pauses when the headset comes off and goes on when it is back. The page works until the headset sleeps; no app can stop that, so **once per headset** set *Settings → General → Power*: **Sleep mode** and **Display off** to the longest time (names vary by version). The power button always sleeps it.
