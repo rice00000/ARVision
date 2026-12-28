@@ -22,6 +22,18 @@ On every page: the child, Pause, "Asked for help", and **Still P07?** while the 
 - **Data:** [downloads](data.md), dots results, hand recording.
 - **Setup:** look, difficulty of every game, whether the headset asks who is playing, session, developer.
 
+## Research mode
+
+1. Select the child's existing study code in **Saves**. Check their language and vision settings before starting. Entering research closes the current activity.
+2. Open **Setup → Research mode → Start experiment** and confirm the participant. The headset shows a waiting sign and speaks once. The child has no game picker or replay button.
+3. Choose a task, 1 to 100 rounds and a fixed step. **Send group** starts it. During play, **Easier** and **Harder** change the next round. They leave the round in progress intact. The game's usual step-specific help still applies.
+4. After the group the child waits. **Repeat group** sends the same settings again. You can also edit the task or dose first. **Stop group** keeps finished rounds and stops the current one.
+5. **New experiment** uses the same child with a fresh experiment ID. It preserves the previous record. **End experiment** leaves the headset on its final screen. Choose **Return to normal play** to use **Data** or select the next child in **Saves**.
+
+The child's pause button, a staff pause, removing the headset or losing contact with the staff page pauses the group. Confirm who is wearing the headset before resuming. Keep the staff page open on the network while playing. If the app quits, the saved rounds remain in [the export](data.md#research-mode). Start a new experiment after relaunch.
+
+Research uses its own fixed steps and skips workshop unlocks, pets, rewards and the first wall lesson. A child who needs that lesson can practise in normal play first. Turn to Fit runs separately and is unavailable here.
+
 ## If the child missed an instruction
 
 In **Now**, tap **Repeat instruction** to hear the current step again in the headset. The game keeps the same round and score. Only **Hint** counts as staff help. Repeat is available during practice when play is running, the guide is quiet and there is an instruction to give. Check-ins omit it. A tap that arrives after the round changes has no effect.

@@ -10,6 +10,15 @@
 
 "Saved" on the page means every byte arrived. Removed saves are still included.
 
+## Research mode
+
+Each [staff-led experiment](staff-page.md#research-mode) belongs to the selected save. One child can have many experiments. Ordinary play stays in the top-level tables. Open the ZIP's **research/** folder for the separate tables.
+
+- **sessions.csv** has one row per experiment. Use `run` to distinguish experiments on the same day. `status` is `active`, `completed` (staff ended it), `restarted` (staff started over), or `interrupted` (no recorded end). A completed experiment can include an early stop.
+- **rounds.csv** and **picks.csv** include `run`, `status` and `group`. Each dispatched group starts its own sequence of rounds. Use the actual `step` on each round. Research day 1 is the first research day for this save.
+- **movement.csv** in the head and hands download includes `run`. Match samples to rounds by `run` and `round_id`.
+- **Everything** includes the original events and recordings under `raw/<save>/research/<run>/`. The events include assignments, manual changes, pauses and stops.
+
 In the raw logs, `instruction_repeated` records a repeated practice instruction with `round_id`, elapsed `seconds` and `source` (`idle` or `staff`). It leaves the attempt count, hint level and first-try status unchanged.
 
 ## Before a study
