@@ -79,6 +79,8 @@ var hand_file := HAND_FILE
 var _material: ShaderMaterial
 var _shown := 0.0               # how much of it shows, 0 to 1
 var _figure: Node3D
+## Keep the imported mesh and animations across gestures. Only the live hand is freed on fade-out.
+var _hand_scene: PackedScene
 var _index: Array[MeshInstance3D] = []
 var _thumb: Array[MeshInstance3D] = []
 var _player: AnimationPlayer    # the GLB hand's clips (null: the primitive hand)
@@ -430,12 +432,13 @@ func _show_ring(at: Vector3, seconds: float) -> void:
 ## The MRTK right hand from the GLB, turned to our frame and scaled. False (and nothing left behind)
 ## if the file is missing or is not what we expect: the caller then builds the primitive hand.
 func _build_glb_hand() -> bool:
-	if not ResourceLoader.exists(hand_file):
-		return false
-	var scene := load(hand_file) as PackedScene
-	if scene == null:
-		return false
-	var model := scene.instantiate() as Node3D
+	if _hand_scene == null or _hand_scene.resource_path != hand_file:
+		if not ResourceLoader.exists(hand_file):
+			return false
+		_hand_scene = load(hand_file) as PackedScene
+		if _hand_scene == null:
+			return false
+	var model := _hand_scene.instantiate() as Node3D
 	if model == null:
 		return false
 	var player := model.find_child("AnimationPlayer", true, false) as AnimationPlayer

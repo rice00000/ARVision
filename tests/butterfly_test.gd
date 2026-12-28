@@ -219,8 +219,16 @@ func test_the_first_time_a_pale_net_shows_the_swing_against_the_flight() -> void
 	var hoop: Vector3 = demo._net.global_position
 	expect(demo._net.velocity.dot(trial._swarm.along(hoop, signf(trial._swarm._spin[0]))) < -0.1, "it meets them")
 	expect(absf(hoop.distance_to(trial._frame.origin) - trial._swarm.radius) < 0.1, "where they fly")
+	expect(await until(func() -> bool: return not demo._hand.visible, 2.0), "the hand fades between swings")
+	await frames(2)
+	expect_eq(demo._hand.get_child_count(), 0, "no live model between swings")
+	expect(not demo._hand.is_processing(), "no hand updates during the rest")
+	expect(ResourceLoader.has_cached(DemoHand.HAND_FILE), "keep the imported hand for the next swing")
+	expect(await until(func() -> bool: return demo._hand.visible, 1.0), "the next swing starts")
 	expect(await until(func() -> bool: return not demo.playing(), 8.0), "a few times, then the child is left to it")
 	expect(not demo._net.visible, "and it is gone")
+	await wait(DemoHand.FADE_SECONDS + 0.1)
+	expect_eq(demo._hand.get_child_count(), 0, "the last swing releases the hand")
 
 
 # -- helpers ------------------------------------------------------------------
