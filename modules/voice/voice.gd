@@ -5,7 +5,7 @@ extends Module
 ## [param completed] is false when another line or a scene change cut this one short.
 signal line_finished(text: String, completed: bool)
 
-## Only the step that offered a reminder can withdraw it. It expires when the menu opens.
+## Only the step that offered a reminder can withdraw it. Any pause expires it.
 var reminder: RefCounted
 
 var _player := AudioStreamPlayer.new()
@@ -24,6 +24,9 @@ func _ready() -> void:
 	add_child(_player)
 	Events.said.connect(_say)
 	Events.player_menu_toggled.connect(_player_menu)
+	Events.pause_changed.connect(func(_reason: StringName, _held: bool, paused: bool) -> void:
+		if paused and reminder != null:
+			skip())
 	if not _simulate_audio:
 		_player.finished.connect(_end_line.bind(true))
 	Events.scene_changing.connect(func() -> void:

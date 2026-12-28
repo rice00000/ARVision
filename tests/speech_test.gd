@@ -92,6 +92,25 @@ func test_a_reminder_never_interrupts_or_cancels_someone_elses_line() -> void:
 	expect_eq(voice.speaking(), "", "progress immediately stops this step's voice")
 
 
+func test_a_pause_outside_the_player_menu_also_stops_an_action_reminder() -> void:
+	await boot()
+	var cue := preload("res://core/spoken_cue.gd").new()
+	var voice := App.module(&"Voice")
+	voice.skip()
+	for reason in [&"facilitator", &"cauldron", &"handover"]:
+		expect(cue.offer("Find the ball!"), "before pause")
+		App.hold_pause(reason, true)
+		expect_eq(voice.speaking(), "", "cancel on %s pause" % reason)
+		expect(not cue.offer("Find the ball!"), "no new reminder during pause")
+		App.hold_pause(reason, false)
+		expect_eq(voice.speaking(), "", "no old reminder on resume")
+		voice.skip()
+	Events.say("Look around the room.")
+	App.hold_pause(&"facilitator", true)
+	expect_eq(voice.speaking(), "Look around the room.", "ordinary speech keeps its own playback rules")
+	App.hold_pause(&"facilitator", false)
+
+
 func test_the_voice_says_when_a_line_ends_and_whether_it_was_cut_off() -> void:
 	await boot(plan_of(load("res://trials/find/find.tres"), 1))
 	var voice := App.module(&"Voice")
