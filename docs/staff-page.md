@@ -17,10 +17,10 @@ If the phone goes away, play goes on. A staff pause can be ended in the headset 
 On every page: the child, Pause, "Asked for help", and **Still P07?** while the headset asks who is playing ([handover](pet.md#whose-turn-is-it)).
 
 - **Now** shows the game, round, tries and hints. Use Repeat instruction, Hint, Skip or Stop during play. Finish starts the goodbye. Easier / Harder changes the difficulty. On a ladder a new step restarts the round without scoring it. Lock step holds the difficulty. Table controls include Lower / Raise (2 cm), Set by hands (both flat on the table) and Bring in front.
-- **Games:** start any level, played before or not.
+- **Games** starts any ordinary game, including ones the child has yet to unlock.
 - **Saves:** tap one to load it. **⋯**: rename, remove, pet on or off. A removed save can be restored, and stays in the data.
 - **Data:** [downloads](data.md), dots results, hand recording.
-- **Setup:** look, difficulty of every game, whether the headset asks who is playing, session, developer.
+- **Setup** controls appearance, ordinary game difficulty, participant selection, session settings, developer tools and Research mode.
 
 ## Research mode
 
@@ -32,7 +32,9 @@ On every page: the child, Pause, "Asked for help", and **Still P07?** while the 
 
 The child's pause button, a staff pause, removing the headset or losing contact with the staff page pauses the group. Confirm who is wearing the headset before resuming. Keep the staff page open on the network while playing. If the app quits, the saved rounds remain in [the export](data.md#research-mode). Start a new experiment after relaunch.
 
-Research uses its own fixed steps and skips workshop unlocks, pets, rewards and the first wall lesson. A child who needs that lesson can practise in normal play first. Turn to Fit runs separately and is unavailable here.
+Choose **Basic vision tasks** in the task list for the geometric matching games and Odd Color. They are available only here. [Make a Sandwich](sandwich.md) adds two choices to the form. **Sample** selects separated layers, a whole sandwich or multiple angles. **Observation** defaults to a fixed sample. Select preset rotation for an automatic tour or free exploration for a turn button. The child can move their head in every condition. Repeat group preserves both choices.
+
+Research uses its own fixed steps and skips workshop unlocks, pets, rewards and the introductory notebook and wall lessons. A child who needs these lessons can practise in normal play first. Turn to Fit runs separately and is unavailable here.
 
 ## If the child missed an instruction
 

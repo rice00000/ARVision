@@ -10,6 +10,8 @@
 
 "Saved" on the page means every byte arrived. Removed saves are still included.
 
+Ordinary play records behaviour automatically, including games the child chooses. Turning **Hand recording** off leaves the round, choice and event logs on. It stops continuous MCAP recordings. All three downloads include `sandwich_views.csv` wherever sandwich observations are available. Use **Everything** for the original events, including game selection and unscored actions.
+
 ## Research mode
 
 Each [staff-led experiment](staff-page.md#research-mode) belongs to the selected save. One child can have many experiments. Ordinary play stays in the top-level tables. Open the ZIP's **research/** folder for the separate tables.
@@ -61,6 +63,17 @@ One row per visit, also when the app stays open from one to the next. `minutes`:
 ## picks.csv
 
 One row per thing chosen: `try` counts them in the round (`round_id`), `choices` = how many were left to choose from, `help` = the help level then. In the matching games the last thing has 1 choice: leave it out of accuracy.
+
+For sandwiches, `layer` counts the starting toast as 1, so the first filling is 2. `layer_try` starts at 1 on each layer. `layer_first_attempt` identifies its first answer and `layer_errors` counts mistakes on that layer through this answer. Use `correct` and `help` on that same row. Missing evidence in earlier builds leaves cells blank.
+
+## sandwich_views.csv
+
+Use `save` and `round_id` to link observations to rounds. In `research/sandwich_views.csv` also use `run` and `group`. Match `answer` to `try` in the corresponding picks file. Each row includes local `time`, `unix_seconds` and active round `seconds`. A stopped round can have observations without an answer.
+
+- `sample_mode` is `layered`, `whole` or `multi_angle`. `observation_mode` is `fixed`, `preset` or `free`. These also appear as `v_sample_mode` and `v_observation_mode` in rounds. Check `v_sample_demo`, `v_sample_offsets_mm`, `v_sample_preset_deg` and `v_sample_turns` (child turns only) when comparing groups.
+- `event` marks the initial pose (`start`), a turn request (`turn`), an intermediate change (`head` or `rotation`), the end of a turn (`settled`), the end of the introductory tilt (`tilted`) or a scored release (`answer`). `source` identifies the most recent stand motion (`none`, `demo`, `preset`, `child`). `goal_deg` is the requested turn. `yaw_deg` and `pitch_deg` are actual stand angles in degrees, with yaw zero at the starting orientation.
+- `x_m,y_m,z_m` give head position in metres relative to the stationary sample centre. Positive axes point right, up and out from the front toward the child. `qx,qy,qz,qw` give head orientation in the same frame. The frame stays still as the sample rotates. Head orientation alone does not establish gaze.
+- Intermediate events occur at least 0.18 seconds apart when the head shifts by 2.5 cm, its forward direction changes by 6° or sample yaw changes by 8° since the last record. Start, motion boundaries and answers are recorded separately. These observations remain available with MCAP off. For continuous motion use [Hand recording](trajectory.md).
 
 ## movement.csv
 

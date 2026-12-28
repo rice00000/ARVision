@@ -15,13 +15,15 @@ Put the headset on and hold still: the opening starts by itself, with no setup a
 
 **[Staff page](docs/staff-page.md):** a web page the headset serves on its own Wi-Fi address. Any phone follows and steers the session from it: pause, hints, difficulty, table height, games, how things look, saves, data download. The left-palm menu pinch or **Menu → Staff tools** shows the address and code.
 
-**Quest controls (hands, no controllers)**. Aim the hand ray at UI and pinch to confirm. UI rays appear for open panels and aimed side entries. In tidy up, reach and pinch a thing, carry it to its sticker, then release. For the dots, rest a hand briefly on the ball, watch the dots and push the ball their way. No pinch or wait for a signal is needed. The steps above the round dots show the current wall difficulty. For butterflies, pinch the net on the table, then swing it to meet them. Raise a hand above your eyes to ask for help. At the end, point at the yellow ball and pinch to play again.
+**Quest controls (hands, no controllers)**. Aim the hand ray at UI and pinch to confirm. UI rays appear for open panels and aimed side entries. In [Ready to Study](docs/study-desk.md), follow the teaching hand. Pinch the large notebook, carry it to its outline and release. The next round adds the pencil. For the dots, rest a hand briefly on the ball, watch the dots and push the ball their way. No pinch or wait for a signal is needed. The steps above the round dots show the current wall difficulty. For butterflies, pinch the net on the table, then swing it to meet them. Raise a hand above your eyes to ask for help. At the end, point at the yellow ball and pinch to play again.
 
 In standalone games, point and pinch **Menu**. **Close** (×) resumes the same round. **Stop this game** returns to the levels. Dots at the upper right show a level's rounds (gold done, ringed now). The guide says "Last one!" before the last. **Games** offers Find the object and Global motion.
 
 If the child misses a step, give them time. In most practice rounds the guide repeats the current action once after six quiet seconds without progress. Where a gesture can be shown without giving away the answer, a hand can demonstrate it after another six quiet seconds. Picking something up, carrying it or moving to the next step stops the old reminder. Staff can also use [Repeat instruction](docs/staff-page.md#if-the-child-missed-an-instruction) during practice. Repetition costs no points and needs no gesture from the child.
 
-In the workshop the child looks after **[a pet](docs/pet.md)**: each game is something it needs. An open palm calls it. The headset asks whose turn it is when it changes heads.
+The [workshop](docs/workshop.md) opens with Everyday Objects, followed by The Dots, Hidden Shapes, Butterflies and Turn to Fit. The child can look after [a pet](docs/pet.md) and call it with an open palm. The headset asks whose turn it is when it changes heads.
+
+Use [Research mode](docs/staff-page.md#research-mode) to assign repeated rounds at a fixed step, including geometric shelf tasks and Odd Color. Each experiment has its own record under the selected child and leaves workshop progress unchanged.
 
 In workshop games, pinch the cauldron and let go in place to pause. Drag it to move it along the tabletop plane. Pinch ▶ to go on or × to leave. See [workshop](docs/workshop.md).
 

@@ -2,12 +2,23 @@
 
 `entry/hub/workshop_controller.gd`, `entry/fx/impression_ring.gd`, `entry/fx/impression.gd`.
 
-The children are learning to see, so the menu is few, big, solid and still.
+## A child's first visit
+
+The games open in this order. The first three start automatically, with or without a pet. A tap on the cauldron or leaving a game early brings up the menu.
+
+1. **Everyday Objects** opens with [Ready to Study](study-desk.md). The child learns to pinch, carry and release one large notebook. A pencil joins it in the next round. Bookshelf Match and [Make a Sandwich](sandwich.md) are later levels of this same game.
+2. **The Dots** teaches the child to send the ball in the direction the dots move.
+3. **Hidden Shapes** asks the child to find a toy among overlapping 3D objects.
+4. **Butterflies** lets the child catch butterflies with a net.
+5. **Turn to Fit** uses a real cup. It appears when the child has a saved cup setup and the computer vision server is reachable.
+
+Playing one game opens the next. A child can reach The Dots before finishing every level of Everyday Objects. Older saves keep their history. The geometric shelf tasks and Odd Color are available through [Research mode](staff-page.md#research-mode) and stay out of the child's menu and ordinary staff game list.
+
+## Using the workshop
 
 - **Cauldron:** the menu. A tap opens it. In a game a pinch on it pauses.
 - **Games:** at most three. The next one is straight ahead and biggest, the last two played are beside it. A game that is not open yet is not shown. When all have been played, the one left alone longest comes next.
-- **The first three games start by themselves,** with or without a pet. Blind tests with AI playing the child: "put each toy in its place" next to bubbles, with no toy or shelf in sight, was the moment they were lost. A tap on the cauldron, or leaving a game early, still brings the menu.
-- **One pinch plays.** The level is the child's next one (`Summonable.recommended`). Staff start any other game or level from their page.
+- **One pinch plays.** The level is the child's next one (`Summonable.recommended`). Staff can start any workshop level from **Games**. The log records a child's own game choice as `hub_game_chosen`.
 - **Bubbles:** white behind games, dark behind pets and presents. Opaque, dark rim, never overlapping, never moving by themselves; the thing inside stirs while a hand is near.
 - **Pet:** on the table between games. It asks for the game straight ahead and a finished game brings a present to choose. Pinch the paw to [arrange presents](pet.md#arranging-presents). While arranging, the cauldron offers stored presents, the gear stays seated and the check mark restores the game choices.
 - **Pause:** ▶ and ✕ over the cauldron. They wait for the child.

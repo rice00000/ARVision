@@ -1,6 +1,6 @@
 # Difficulty ladders
 
-Every menu game has its own **ladder** (`content/ladders/*.tres`): a list of steps, easiest first. The first step is one a child who has just gained sight can do, usually one or two big things with the answer showing. Each next step changes one thing, and help fades along the way.
+A **ladder** (`content/ladders/*.tres`) lists the difficulty steps for a level, easiest first. Most start with one or two big things and the answer showing. Help fades as the steps get harder. Turn to Fit has its own sequence outside the ladder system.
 
 A step holds what the round is made of (`values`: the trial's axes) and when help comes (`help_after`: 0 = showing from the start, seconds without progress, or -1 = only when the child asks).
 
@@ -15,32 +15,57 @@ A step holds what the round is made of (`values`: the trial's axes) and when hel
 - Help the step shows from the start counts as part of the step, so solving it with that help is right. The log's strict `first_try` still says there was help.
 - **Stuck:** every second wrong try in a round brings help within 3 s.
 - **Head start:** a child who has never played a game starts it part of the way up, by how far they got on the others in its `group`.
-- **Next game:** recommended once the child is 70% up the ladder, or after 4 rounds that were not right (the ladder has found their step).
-- **Finished** (reward, medal) when at least half the rounds were solved.
+- After the child finishes a level, the next level is recommended if they have climbed 70% of its ladder or had four rounds scored as neutral or wrong. The [workshop](workshop.md) opens the next game after playing the previous one.
+- The workshop counts a full set of rounds as finished. In the standalone level menus, a ladder level earns a medal when the child solves at least half the scored rounds.
 - A gold bar on the menu card shows how far up the child is.
 
 ## Staff
 
-On the [staff page](staff-page.md): **Easier** / **Harder** (one step) and **Lock step** during a game, and the same for any game under Setup → Difficulty, before it is played too. In play, the round starts again on the new step a second after the last tap. `tools/progress.py` draws the games by day.
+In ordinary play, use **Easier**, **Harder** or **Lock step** on the [staff page](staff-page.md) during a game. **Setup → Difficulty** also lets staff adjust an ordinary level before play. A step change restarts the current round a second after the last tap.
 
-## The games
+In [Research mode](staff-page.md#research-mode), staff assign a fixed step and a number of rounds. A step change takes effect on the next round. The child's saved steps and workshop unlocks stay unchanged.
 
-| Group | Ladder: first step → last step |
-|---|---|
-| matching | Shadow Match 1 big thing → 5 · Size Match 2 big → 5 · Color Match 2 big → 6 · Similar Shadows 2 big look-alikes → 6 things · Clutter Search 2 big things, 1 scrap → 4 things, 12 scraps · Ready to Study 2 → 5 · Bookshelf Match 1 → 5 · Make a Sandwich 1 → 3 fillings |
-| odd colour | Odd Color opposite → near colors · Odd Color 2 → almost the same · Odd Color Adaptive, endless |
-| wholes | Hidden Shapes 2 toys in clear view → 5 toys with more occlusion |
-| flow | Steady Flow 100% big dots → 50% · Mixed Flow 70% → 15% |
-| catching | Butterfly Circle 3 slow → 8 fast · Both Ways 4 → 12 · Butterfly Swarm 100% → 55% · Busy Swarm 70% → 20% |
+## Ordinary play
+
+| Group | Level | First to last step |
+|---|---|---|
+| matching | [Ready to Study](study-desk.md) | 2 to 5 props |
+| matching | Bookshelf Match | 1 to 5 props |
+| matching | [Make a Sandwich](sandwich.md) | 1 to 3 fillings |
+| flow | Steady Flow (The Dots) | 100% of dots moving together to 50% |
+| flow | Mixed Flow (Global motion menu) | 70% to 15% |
+| wholes | Hidden Shapes | 2 toys in clear view to 5 with more overlap |
+| catching | Butterfly Circle | 3 slow butterflies to 8 fast ones |
+| catching | Both Ways | 4 to 12 butterflies |
+| catching | Butterfly Swarm | 100% moving together to 55% |
+| catching | Busy Swarm | 70% to 20% |
+
+The first ordinary Ready to Study lesson uses one large notebook, then a notebook and pencil. This introduction works even with a head start. A locked step or research assignment uses the chosen step's prop count.
 
 **Inside a round:** catch-all butterflies also adapt: each catch makes the flock 10% faster, each wrong swing 15% slower.
 
-Session plans (`content/sessions/`) have no ladder: they keep a fixed level or the textbook 2-up / 1-down staircase per skill (`Profile.adapt`), so research data stays comparable.
+## Research tasks
+
+Research mode also offers the following [shelf and colour tasks](tidy.md). They stay out of the workshop, standalone level menus and ordinary staff controls.
+
+| Group | Level | First to last step |
+|---|---|---|
+| matching | Shadow Match | 1 to 5 things |
+| matching | Similar Shadows | 2 look-alikes to 6 things |
+| matching | Size Match | 2 to 5 sizes |
+| matching | Color Match | 2 to 6 colours |
+| matching | Clutter Search | 2 things and 1 scrap to 4 things and 12 scraps |
+| odd colour | Odd Color | Opposite to near colours |
+| odd colour | Odd Color 2 | Different to almost identical colours |
+
+Odd Color Adaptive is an endless plan. It is excluded from both ordinary play and research assignments.
+
+Session blocks without a ladder use a fixed difficulty or a staircase per skill (`Profile.adapt`).
 
 ## Changing or adding one
 
 - **Edit steps:** open the ladder in Godot. Add, remove or reorder steps, change `values` and `help_after`, and write a `label` staff can read.
-- **New game:** make a `Ladder` in `content/ladders/` and set it as the block's **Ladder**. The panel, menu, save, log and report pick it up.
+- **New game.** Make a `Ladder` in `content/ladders/` and set it as the block's **Ladder**. Check the task's [ordinary level list](world.md) and the workshop activity before offering a level to children.
 - Keep the file name once children have played: it is their place in the save.
 - **New kind of difficulty:** add a `TrialAxis` to the trial and use it in `values`.
 

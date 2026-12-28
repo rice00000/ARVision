@@ -13,7 +13,7 @@ The design brief measures success by "no-help check-ins on new objects, not game
 - a check-in that was skipped or left unfinished is not asked again for 12 hours;
 - staff can make one due on the [staff page](staff-page.md) (Setup → Difficulty).
 
-In the Workshop Hub, **Quick check-in** appears above the game buttons once the child has played at the relevant place. Shelf and Odd Color use the table plan. Dots and Butterflies use the motion plan. The button shows the subject and the number of rounds. Choosing a game opens that game. Choosing the check-in shows instructions and progress for the full plan. **Back to games** returns to the same menu at any time.
+With check-ins enabled, the [workshop](workshop.md) can offer the motion plan after the child plays The Dots or Butterflies. The current workshop has no game that triggers the table plan. **Quick check-in** shows the subject and the number of rounds. Choosing it shows instructions and progress for the full plan. **Back to games** returns to the same menu at any time.
 
 In the World place menus, a due check-in runs before the menu opens. Probe rounds leave the training level and stone balance unchanged.
 
