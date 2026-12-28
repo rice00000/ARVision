@@ -165,6 +165,7 @@ func test_a_first_go_with_no_cup_ends_by_itself() -> void:
 	expect(await until(func() -> bool: return _said_line(TurnToFitGame.CUP_MISSING), 20.0), "it asks for the cup")
 	expect(await until(func() -> bool: return not outcomes.is_empty(), 90.0), "and does not wait for ever")
 	expect_eq(outcomes[0][0] if outcomes else &"", &"left", "nothing scored")
+	expect_eq(_said.count([TurnToFitGame.CUP_MISSING]), 2, "one repeat, then quiet until the go ends")
 	activity.fold()
 
 
@@ -202,16 +203,80 @@ func test_leaving_early_logs_the_round_as_interrupted() -> void:
 	activity.fold()
 
 
-func test_no_cup_in_view_asks_for_it_once() -> void:
+func test_the_cup_request_waits_before_repeating_and_stops_when_the_cup_appears() -> void:
 	_save_setup()
 	TurnToFitGame.save_progress({goes = 1})
 	var activity := await _activity()
 	activity.summon()
 	_show(activity, "")
 	expect(await until(func() -> bool: return _said_line(TurnToFitGame.CUP_MISSING), 15.0), "\"Hold the cup up, where I can see it.\"")
-	var count := _said.filter(func(args: Array) -> bool: return args[0] == TurnToFitGame.CUP_MISSING).size()
-	await wait(4.0)
-	expect_eq(_said.filter(func(args: Array) -> bool: return args[0] == TurnToFitGame.CUP_MISSING).size(), count, "only once per go")
+	var g := activity.current
+	g.tracker.set_process(false)
+	var voice := App.module(&"Voice")
+	await until(func() -> bool: return voice.speaking() == "")
+	g._step(PackedByteArray(), TurnToFitGame.ASK_AGAIN_AFTER - 0.5)
+	expect_eq(_said.count([TurnToFitGame.CUP_MISSING]), 1, "time to get the cup")
+	g._step(PackedByteArray(), 0.6)
+	expect_eq(voice.speaking(), TurnToFitGame.CUP_MISSING, "one more chance to hear it")
+	g._step(g.matcher.targets[(g.game.card + 1) % VIEWS.size()], 0.2)
+	expect_eq(voice.speaking(), "", "no stale request once the cup comes into view")
+	activity.leave()
+	activity.fold()
+
+
+func test_a_turn_prompt_waits_for_a_still_cup_and_quiet_voice_without_scoring() -> void:
+	_save_setup()
+	TurnToFitGame.save_progress({goes = 1})
+	var activity := await _activity()
+	activity.summon()
+	var g := activity.current
+	g.tracker.set_process(false)
+	expect(await until(func() -> bool: return g.phase == &"turn"), "waiting for a turn")
+	var a := g.matcher.targets[(g.game.card + 1) % VIEWS.size()]
+	var b := g.matcher.targets[(g.game.card + 2) % VIEWS.size()]
+	var voice := App.module(&"Voice")
+	g._step(a, TurnToFitGame.STILL_AFTER - 0.5)
+	g._step(b, 1.0)
+	expect(not _said_line(TurnToFitGame.OPEN_TURN), "a change of view buys more quiet time")
+	Events.say("Yes!")
+	g._step(b, TurnToFitGame.STILL_AFTER)
+	expect_eq(voice.speaking(), "Yes!", "never speaks over another line")
+	voice.skip()
+	g._step(b, 0.2)
+	expect_eq(voice.speaking(), TurnToFitGame.OPEN_TURN, "a reminder for the current step")
+	g._step(a, 0.2)
+	expect_eq(voice.speaking(), "", "turning the cup stops the reminder")
+	g._step(a, TurnToFitGame.STILL_AFTER)
+	expect_eq(_said.count([TurnToFitGame.OPEN_TURN]), 1, "one turn reminder per card")
+	expect(g.game.playing and g.game.rounds.is_empty() and g.game.help == FitGame.Help.MIRROR, "no answer or hint")
+	expect(is_equal_approx(g.game.time, 3.0 * TurnToFitGame.STILL_AFTER + 0.9), "the round clock keeps running")
+	activity.leave()
+	activity.fold()
+
+
+func test_a_blind_turn_repeats_the_button_instruction_and_check_ins_stay_quiet() -> void:
+	_save_setup()
+	TurnToFitGame.save_progress({goes = 1})
+	var activity := await _activity()
+	activity.summon()
+	var g := activity.current
+	g.tracker.set_process(false)
+	expect(await until(func() -> bool: return g.phase == &"turn"), "waiting for a turn")
+	g.game.set_help(FitGame.Help.BLIND)
+	g.go.turns = FitGo.TURN_ROUNDS - 1
+	g._step(g.matcher.targets[g.game.card], TurnToFitGame.STILL_AFTER)
+	var voice := App.module(&"Voice")
+	expect_eq(voice.speaking(), TurnToFitGame.FIRST_BLIND, "repeat the rule even when the view fits")
+	expect(g.game.playing and not g.game.shows_live(), "no answer given away")
+	g.game.commit()
+	expect_eq(voice.speaking(), "", "the turn reminder ends at the reveal")
+	g._after_reveal()
+	expect_eq(g.phase, &"pick", "the check-in follows")
+	voice.skip()
+	_said.clear()
+	g._step(PackedByteArray(), TurnToFitGame.ASK_AGAIN_AFTER)
+	g._step(g.matcher.targets[0], TurnToFitGame.STILL_AFTER)
+	expect(_said.is_empty(), "no reminders during the check-in")
 	activity.leave()
 	activity.fold()
 

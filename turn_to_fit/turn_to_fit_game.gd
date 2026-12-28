@@ -11,7 +11,7 @@ extends Node3D
 ## board with the cards, big and well spaced.
 ##
 ## The go (beats 1–6):
-## 1. The window appears in place. If the cup isn't in view: "Hold the cup up, where I can see it." (once).
+## 1. The window appears in place. If the cup isn't in view: "Hold the cup up, where I can see it."
 ##    First go only (per child): a free look (the live grey shadow only, no card, no green) for ~5 s or until
 ##    the cup has turned a bit; then "This shadow is looking for its cup." / "Turn the cup slowly, until it
 ##    fits." and the first card.
@@ -27,6 +27,7 @@ extends Node3D
 
 signal _ended(outcome: StringName)
 
+const SpokenCue := preload("res://core/spoken_cue.gd")
 const OPEN_LOOKING := "This shadow is looking for its cup."
 const OPEN_TURN := "Turn the cup slowly, until it fits."
 const CUP_MISSING := "Hold the cup up, where I can see it."
@@ -46,7 +47,9 @@ const CARD_LINE_WIDTH := 1.6   # thicker on the check-in cards (beat 5)
 const REVEAL := 2.5             # the answer stays up this long after each round
 const FREE_LOOK := 5.0          # the free look's longest wait (first go)
 const FREE_LOOK_TURNED := 0.8   # ...or until the shadow has changed this much (IoU with the first one)
-const CUP_MISSING_AFTER := 2.5  # seconds with no cup before "Hold the cup up…" (once per go)
+const CUP_MISSING_AFTER := 2.5  # seconds with no cup before "Hold the cup up…"
+const ASK_AGAIN_AFTER := 12.0   # one more chance to hear it
+const STILL_AFTER := 8.0        # seconds with the same view before repeating the turn instruction
 const NO_CUP := 60.0            # the free look with no cup this long: the go ends
 const APPEAR := 0.4
 const PROGRESS_FILE := "turn_to_fit_progress.dat"
@@ -79,7 +82,11 @@ var fits: FitsButton
 var _camera: QuestCamera
 var _reveal_left := 0.0
 var _missing := 0.0
-var _said_missing := false
+var _cue := SpokenCue.new()
+var _resting_view := PackedByteArray()
+var _still_for := 0.0
+var _cup_requests := 0
+var _turn_reminded := false
 var _first_shape := PackedByteArray()
 var _free_time := 0.0
 var _live := PackedByteArray()
@@ -235,6 +242,11 @@ func _what_is_played() -> Dictionary:
 
 
 func _round_started() -> void:
+	_still_for = 0.0
+	_turn_reminded = false
+	_resting_view = _live
+	if not _live.is_empty():
+		_cup_requests = 0
 	Events.report(&"turn_to_fit_started", _what_is_played())
 	result = {}
 	_reveal_left = 0.0
@@ -244,6 +256,7 @@ func _round_started() -> void:
 
 
 func _on_round(record: Dictionary) -> void:
+	_cue.cancel()
 	result = record
 	Events.report(&"turn_to_fit_round", record)
 	phase = &"reveal"
@@ -278,6 +291,7 @@ func _end() -> void:
 
 
 func _finish(outcome: StringName, line: String) -> void:
+	_cue.cancel()
 	_refresh()
 	if workshop != null and workshop.has_method(&"attend"):
 		workshop.attend(null)
@@ -286,16 +300,36 @@ func _finish(outcome: StringName, line: String) -> void:
 	_ended.emit(outcome)
 
 
+func _exit_tree() -> void:
+	_cue.cancel()
+
+
 # --- every tracking step ---------------------------------------------------------------------------
+
+## Compare the live silhouette only with the child's previous view. Even in blind rounds neither the
+## timing nor the words tell the child whether the cup is close to the target.
+func _remind(dt: float) -> void:
+	var missing := _live.is_empty()
+	if missing != _resting_view.is_empty() or (not missing and ShapeCV.iou(_live, _resting_view) < FREE_LOOK_TURNED):
+		_cue.cancel()
+		_resting_view = _live
+		_still_for = 0.0
+	_still_for += dt
+	if missing:
+		var delay := CUP_MISSING_AFTER if _cup_requests == 0 else ASK_AGAIN_AFTER
+		if _cup_requests < 2 and _still_for >= delay and _cue.offer(CUP_MISSING):
+			_cup_requests += 1
+			_still_for = 0.0
+	elif not free_look and not _turn_reminded and _still_for >= STILL_AFTER:
+		_turn_reminded = _cue.offer(FIRST_BLIND if game.help == FitGame.Help.BLIND else OPEN_TURN)
+
 
 func _step(shape: PackedByteArray, dt: float) -> void:
 	_live = shape
 	var cup := not shape.is_empty()
 	_missing = 0.0 if cup else _missing + dt
-	if _missing >= CUP_MISSING_AFTER and not _said_missing and not _ending and phase != &"reveal":
-		_said_missing = true
-		_say(CUP_MISSING)
 	if free_look:
+		_remind(dt)
 		if cup:
 			if _first_shape.is_empty():
 				_first_shape = shape
@@ -312,6 +346,8 @@ func _step(shape: PackedByteArray, dt: float) -> void:
 		if go.tick(dt):
 			_report_unanswered("timeout")
 			_end()
+		if phase == &"turn" and game.playing:
+			_remind(dt)
 	_draw()
 
 
