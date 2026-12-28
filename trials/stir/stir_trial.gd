@@ -204,7 +204,16 @@ func _place() -> void:
 		pad.scale = Vector3.ONE * (1.0 - lift * 5.0 + 0.25 * _near[i])
 
 
-func _show_wave() -> void:
+func _step_line() -> String:
+	return "Find the %s!" % _asked.kind
+
+
+func _show_action() -> void:
+	if _waves == 0 and _turn_time >= TURN_TIME and not (_lesson and _lesson.is_running()):
+		_show_wave(false)
+
+
+func _show_wave(restart_hint := true) -> void:
 	_end_lesson()
 	_across = 0.0
 	_lesson = create_tween()
@@ -215,7 +224,8 @@ func _show_wave() -> void:
 	_lesson.tween_interval(DemoHand.FADE_SECONDS)
 	_lesson.tween_property(self, ^"_across", 1.0, 1.3).set_trans(Tween.TRANS_SINE)
 	_lesson.tween_callback(_demo.stop)
-	_lesson.tween_callback(_arm_hint)
+	if restart_hint:
+		_lesson.tween_callback(_arm_hint)
 
 
 func _replay_tutorial(text: String) -> void:
@@ -259,6 +269,7 @@ func _on_sweeping(hand: StringName, from: Vector3, to: Vector3, duration: float)
 	_swept_from[hand] = from
 	_wave_at = started
 	_waves += 1
+	step_changed()
 	if _waves <= _things.size():
 		_arm_hint()
 	var direction := signf(across)

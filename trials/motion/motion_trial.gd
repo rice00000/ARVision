@@ -91,6 +91,8 @@ var _taken_at := 0.0
 var _remind_throw_at := INF
 var _show_until := 0.0
 var _remind_grab_at := 0.0
+var _reach := DemoHand.new()
+var _grab_prompts := 0
 ## This round's number in the run, and the share of dots following the flow as it began (before any help).
 var _serial := 0
 var _coherence_start := 0.0
@@ -104,6 +106,7 @@ var _wall: WallBreak
 
 
 func _ready() -> void:
+	add_child(_reach)
 	super()
 	_ball.taken.connect(_on_taken)
 	_ball.thrown.connect(_on_thrown)
@@ -172,6 +175,8 @@ func _ways() -> Array[Vector3]:
 
 
 func _offer_ball(remind_after: float) -> void:
+	step_changed()
+	_grab_prompts = 0
 	_stage = Stage.GRAB
 	if _wall:
 		_wall.fade()
@@ -190,6 +195,50 @@ func _wall_play() -> bool:
 	return break_wall and not condition.probe
 
 
+func _help_delay() -> float:
+	return REMIND_AFTER
+
+
+func _step_line() -> String:
+	match _stage:
+		Stage.GRAB:
+			return WALL_GRAB_LINE if _wall_play() else GRAB_LINE
+		Stage.LOOK:
+			return WALL_PUSH_LINE if _wall_play() else DROPPED_LINE
+	return ""
+
+
+## Keep the measured timing and the existing probe protocol. A hand can show how to
+## rest on the ball, never which way to move it.
+func _guide_step(_delta: float) -> void:
+	if condition.probe:
+		if _stage == Stage.GRAB and seconds() >= _remind_grab_at:
+			_remind_grab_at = seconds() + REMIND_GRAB_EVERY
+			say(GRAB_LINE)
+		elif _stage == Stage.LOOK and seconds() >= _remind_throw_at:
+			_remind_throw_at = INF
+			say(THROW_LINE)
+		return
+	if _stage == Stage.GRAB:
+		if not _demonstrated and seconds() - _could_answer_at >= SHOW_AFTER:
+			_demonstrated = true
+			_reach.hold(func() -> Vector3: return _home)
+		if _grab_prompts < 2 and seconds() >= _remind_grab_at and repeat_instruction(&"idle"):
+			_grab_prompts += 1
+	elif _stage == Stage.LOOK and seconds() >= _remind_throw_at and not _repeated:
+		if _wall_play():
+			repeat_instruction(&"idle")
+		elif _cue.offer(THROW_LINE):
+			_remind_throw_at = INF
+
+
+func repeat_instruction(source := &"staff") -> bool:
+	if not super(source):
+		return false
+	_remind_grab_at = seconds() + REMIND_GRAB_EVERY
+	return true
+
+
 func _process(delta: float) -> void:
 	super(delta)
 	if not is_running() or _tutorial_active:
@@ -197,15 +246,11 @@ func _process(delta: float) -> void:
 	if _stage == Stage.SHOW and seconds() >= _show_until:
 		_draw()
 		_offer_ball(REMIND_GRAB_AFTER)
-	elif _stage == Stage.GRAB and seconds() >= _remind_grab_at:
-		_remind_grab_at = seconds() + REMIND_GRAB_EVERY
-		say(WALL_GRAB_LINE if _wall_play() else GRAB_LINE)
-	elif _stage == Stage.LOOK and seconds() >= _remind_throw_at:
-		_remind_throw_at = INF
-		say(WALL_PUSH_LINE if _wall_play() else THROW_LINE)
 
 
 func _on_taken(hand: StringName) -> void:
+	step_changed()
+	_reach.stop()
 	_grabs += 1
 	_stage = Stage.LOOK
 	_taken_at = seconds()
@@ -235,6 +280,8 @@ func _on_dropped(hand: StringName, reason: StringName) -> void:
 
 ## The ball is on its way back; the same dots go on.
 func _wait_again() -> void:
+	step_changed()
+	_grab_prompts = 0
 	_stage = Stage.GRAB
 	_remind_grab_at = seconds() + REMIND_GRAB_AFTER
 
@@ -401,6 +448,7 @@ func _clear() -> void:
 
 
 func _teardown() -> void:
+	_reach.stop()
 	if _tutorial:
 		_tutorial.stop()
 	if _stage != Stage.WON:

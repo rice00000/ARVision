@@ -125,6 +125,7 @@ func _on_button(hand: StringName, action: StringName, pressed: bool) -> void:
 			best = gap
 			_held = key
 	if not _held.is_empty():
+		step_changed()
 		_hand = hand
 		var thing := _things[_held]
 		_hop.caught(thing, grip)
@@ -132,6 +133,12 @@ func _on_button(hand: StringName, action: StringName, pressed: bool) -> void:
 		_offset = thing.global_position - grip
 		Events.play(&"grab", thing.global_position)
 		Events.report(&"sandwich_taken", {ingredient = _held, hand = hand})
+
+
+func _step_line() -> String:
+	if _placed > 0:
+		return "Look at the other sandwich. Start at the bottom. What comes next?"
+	return _instruction
 
 
 func _physics_process(_delta: float) -> void:
@@ -218,6 +225,7 @@ func _refresh_hint() -> void:
 
 
 func _release() -> void:
+	step_changed()
 	_held = ""
 	_hand = &""
 	_release_at = -1.0

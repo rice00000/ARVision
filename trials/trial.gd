@@ -25,7 +25,10 @@ extends Node3D
 signal ended(success: bool, scored: bool)
 
 const GROUP := &"trial"
-## Seconds without any try before a child whose help comes only when asked is reminded, once a block, how to ask.
+const SpokenCue := preload("res://core/spoken_cue.gd")
+const REPEAT_AFTER := 6.0
+const SHOW_AFTER := 12.0
+## Earliest time to mention optional help. Give the action reminder priority.
 const REMIND_AFTER := 8.0
 ## Help that shows from the start waits for the things to land.
 const SHOW_HELP_AFTER := 1.0
@@ -70,6 +73,10 @@ var _hint_at := 0.0
 ## [member _elapsed] from which the child could have answered.
 var _could_answer_at := 0.0
 var _instruction := ""
+var _cue := SpokenCue.new()
+var _waiting := 0.0
+var _repeated := false
+var _demonstrated := false
 var _tutorial_button: EntryButton
 ## The teaching hand plays and the round's clock stands still.
 var _tutorial_active := false:
@@ -129,6 +136,7 @@ func begin(round_condition: TrialCondition) -> void:
 	_could_answer_at = 0.0
 	_running = true
 	_instruction = ""
+	step_changed()
 	_setup(condition)
 	if not condition.probe and (not tutorial_intro.is_empty() or not _instruction.is_empty()):
 		if _tutorial_button == null:
@@ -150,6 +158,7 @@ func finish(success: bool, extra: Dictionary = {}) -> void:
 	if not _running:
 		return
 	_running = false
+	_cue.cancel()
 	_hide_tutorial()
 	var data := condition.to_log()
 	data.merge(_measures(), true)
@@ -166,6 +175,7 @@ func abandon(why: StringName) -> void:
 	if not _running:
 		return
 	_running = false
+	_cue.cancel()
 	_hide_tutorial()
 	_teardown()
 	Events.report(&"round_abandoned", _measures().merged({trial = condition.trial, round = condition.round_index,
@@ -176,6 +186,7 @@ func abandon(why: StringName) -> void:
 ## Call on every wrong attempt. Restarts the hint clock: a child who tries is not stuck. On a ladder, one who keeps
 ## missing gets help soon.
 func count_try() -> void:
+	step_changed()
 	tries += 1
 	if condition.step > 0 and tries % WRONG_TRIES_FOR_HELP == 0 and _has_help():
 		_hint_at = _elapsed + HELP_AFTER_WRONG
@@ -238,11 +249,64 @@ func say(text: String) -> void:
 	Events.say(text)
 
 
-## Save an instruction for replay. A brief opening cue can also play as the first round starts.
+## Keep the task separate from feedback and story lines.
 func instruct(text: String, announce := true) -> void:
 	_instruction = text
 	if announce and (condition.probe or condition.round_index == 0):
 		say(text)
+
+
+## Only a change in the task resets these clocks. Never reset the hint or round clock here.
+func step_changed() -> void:
+	_cue.cancel()
+	_could_answer_at = _elapsed
+	_waiting = 0.0
+	_repeated = false
+	_demonstrated = false
+
+
+func _step_line() -> String:
+	return _instruction
+
+
+func can_repeat() -> bool:
+	return _live() and not condition.probe and not _celebrating and not _step_line().is_empty() and SpokenCue.available()
+
+
+## Staff use the same instruction as the automatic reminder. Neither reveals an answer.
+func repeat_instruction(source := &"staff") -> bool:
+	if not can_repeat() or not _cue.offer(_step_line()):
+		return false
+	_repeated = true
+	_waiting = REPEAT_AFTER
+	Events.report(&"instruction_repeated", {trial = condition.trial, round_id = condition.round_id,
+		round = condition.round_index, seconds = snappedf(_elapsed, 0.01), source = source})
+	return true
+
+
+## Optional gesture only. Answer-specific demonstrations belong in _hint.
+func _show_action() -> void:
+	pass
+
+
+func _guide_step(delta: float) -> void:
+	if _demonstrated or condition.probe or _celebrating:
+		return
+	if not SpokenCue.available():
+		# Let the opening, feedback and any spoken hint finish before counting silence.
+		_waiting = REPEAT_AFTER if _repeated else 0.0
+		return
+	_waiting += delta
+	if not _repeated and _waiting >= REPEAT_AFTER:
+		repeat_instruction(&"idle")
+	elif _repeated and _waiting >= SHOW_AFTER:
+		_demonstrated = true
+		if help_level == 0:
+			_show_action()
+
+
+func _help_delay() -> float:
+	return SHOW_AFTER + REPEAT_AFTER
 
 
 ## The child picked [param what] when [param target] was asked for. Call before
@@ -256,6 +320,7 @@ func pick(target: String, what: String) -> void:
 ## Feedback at [param at]: &"good", &"bad" or &"hint".
 func judge(kind: StringName, at: Vector3) -> void:
 	if kind != &"hint":
+		step_changed()
 		answers += 1
 		_note_first(kind == &"good")
 	Events.feedback.emit(kind, at)
@@ -367,16 +432,18 @@ func _process(delta: float) -> void:
 		return
 	_elapsed += delta
 	_eye_metre_seconds += _eye_distance() * delta
-	if not _reminded and not condition.probe and condition.help_after < 0.0 and def.max_hint > 0 \
-			and _elapsed - _could_answer_at >= REMIND_AFTER and tries == 0 and hint_level == 0 and before_help().is_empty():
-		_reminded = true # once a block: a reminder, not nagging
-		Events.report(&"help_reminded", {trial = condition.trial})
-		say(REMINDER)
 	if _hint_at > 0.0 and _elapsed >= _hint_at and before_help().is_empty():
 		_hint_at = 0.0
 		escalate()
 	if def.time_limit > 0.0 and _elapsed >= def.time_limit * Vision.time_scale:
 		finish(false, {timed_out = true})
+		return
+	_guide_step(delta)
+	if not _reminded and not _celebrating and not condition.probe and condition.help_after < 0.0 and def.max_hint > 0 \
+			and _elapsed - _could_answer_at >= _help_delay() and tries == 0 and hint_level == 0 and before_help().is_empty() \
+			and _cue.offer(REMINDER):
+		_reminded = true
+		Events.report(&"help_reminded", {trial = condition.trial})
 
 
 func _live() -> bool:

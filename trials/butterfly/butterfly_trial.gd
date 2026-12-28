@@ -188,8 +188,13 @@ func layout() -> Dictionary:
 	return {flying = flying, net_held = _net.held(), hoop_reach = ButterflyNet.HANDLE}
 
 
+func _step_line() -> String:
+	return _instruction if _net.held() else "Pick up the net in front of you."
+
+
 func _on_touched(hand: StringName, target: Target) -> void:
 	if target == _net.grip and not _net.held():
+		step_changed()
 		_net.hold(hand)
 		Events.play(&"grab", _net.grip.global_position)
 		Events.trajectory_marker.emit(&"net_taken", {object_id = &"net_hoop", hand = hand,
@@ -263,6 +268,8 @@ func _physics_process(delta: float) -> void:
 		return
 	var swing := _net.velocity.slide(Vector3.UP)
 	var fast := swing.length_squared() >= SWING * SWING
+	if fast and is_running() and _waiting > 0.0:
+		step_changed()
 	if swarm and is_running():
 		if not _track_swing(swing, fast, delta):
 			return

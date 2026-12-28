@@ -111,6 +111,7 @@ func _on_button(hand: StringName, action: StringName, pressed: bool) -> void:
 				taken_at = at
 				distance = gap
 	if nearest:
+		step_changed()
 		var shown := taken_at != nearest.global_transform   # taken out of the teaching hand
 		_hop.caught(nearest, grip.origin)
 		_unhint()
@@ -122,6 +123,14 @@ func _on_button(hand: StringName, action: StringName, pressed: bool) -> void:
 		Events.play(&"grab", nearest.global_position)
 		Events.report(&"taken", {thing = _keys[nearest], hand = hand})
 		_refresh_hint()
+
+
+func _show_action() -> void:
+	if _carried.is_empty():
+		for thing in _things:
+			if not _placed.has(thing):
+				_demo.pinch_lift(thing, true)
+				return
 
 
 func _physics_process(_delta: float) -> void:
@@ -257,6 +266,7 @@ func _teardown_grabs() -> void:
 
 
 func _let_go(hand: StringName) -> void:
+	step_changed()
 	_carried.erase(hand)
 	_offsets.erase(hand)
 	_release_at.erase(hand)

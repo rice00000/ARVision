@@ -61,7 +61,9 @@ func _choose(detections: Array) -> void:
 	_named = pick
 	condition.set_value(&"object", _label)
 	App.reality.focus_on(_named.position)
-	say("Point at the %s and pinch your fingers." % _label)
+	step_changed()
+	instruct("Point at the %s and pinch your fingers." % _label, false)
+	say(_instruction)
 
 
 func _on_selected(_hand: StringName, _target: Target, origin: Vector3, direction: Vector3) -> void:

@@ -361,6 +361,7 @@ func _try_junk(pinch: Vector3) -> void:
 
 ## Keep the contact point: a thing never jumps to the centre of the hand.
 func _take(hand: StringName, thing: Target) -> void:
+	step_changed()
 	if _match >= ODD_COLOUR:
 		if not _odd_found:
 			pick(ODD_KEY, _key[thing])
@@ -399,6 +400,20 @@ func _take(hand: StringName, thing: Target) -> void:
 	Events.play(&"grab", thing.global_position)
 	Events.report(&"taken", {thing = _key[thing], hand = hand})
 	_refresh_hint()
+
+
+func _step_line() -> String:
+	if _odd_found:
+		return ODD_HOME_LINE
+	if _match == COLOUR_PRACTICE:
+		return "Two are the same colour. Pinch the other one!"
+	return _instruction
+
+
+func _show_action() -> void:
+	# The first visit has its own hand. Never pick an example in an odd-one-out task.
+	if not onion_voice and _match < ODD_COLOUR and _carried.is_empty() and _focus():
+		_demo.pinch_lift(_focus(), true)
 
 
 func _physics_process(_delta: float) -> void:
@@ -458,6 +473,7 @@ func _return(hand: StringName) -> void:
 
 
 func _let_go(hand: StringName) -> void:
+	step_changed()
 	_carried.erase(hand)
 	_grip_offset.erase(hand)
 	_release_at.erase(hand)
