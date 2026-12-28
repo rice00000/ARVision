@@ -36,7 +36,18 @@ Before you start:
 - [ ] The room: bright / dim (circle one). Light behind you, in front, beside?
 - [ ] Volume on the headset: ______ of 15 (keep it the same for the whole test).
 
-On the [staff page](../docs/staff-page.md), **More → Developer** jumps to a chapter; **Zones** draws the layout on the table (red marks overlaps).
+On the [staff page](../docs/staff-page.md), **More → Developer** jumps to a chapter. **Zones** draws the layout on the table (red marks overlaps).
+
+## Missed instructions
+
+Use a practice save. Let the guide finish each line and allow time to respond without coaching.
+
+- [ ] Wait at the gear. Pick it up during the reminder. The pickup request stops. Keep holding it and listen for the placement action. Drop it away from the socket and check that the next request fits the loose gear.
+- [ ] Slowly carry a toy toward its sticker. Check that the guide stays quiet as you move. Pause during a reminder and resume. The old line should stay silent.
+- [ ] During practice, use **Now → Repeat instruction** once. Check the target, tries and hint count before and after. The target stays the same and neither count changes. In a check-in the control should be unavailable.
+- [ ] In a colour search, listen for the requested object without a pointer to the answer. In wall practice, wait 12 seconds for a pickup demonstration. Check that the hand stops on pickup and gives away no throw direction.
+- [ ] In the cup game, keep the cup out of view. Allow 2.5 s for the first request and 12 more seconds for one repeat. Show the cup and keep it still for 8 s during a turn. Expect one turn reminder. Rotating the cup should stop it. The shadow choice gets no extra cue.
+- [ ] With Hindi selected, listen for the same toy or real object in both requests. Record any word a local speaker finds unclear.
 
 ---
 

@@ -4,7 +4,9 @@
 
 1. **Folder** `trials/<kind>/` holding `<kind>_trial.gd`, `<kind>.tscn`, `<kind>.tres`.
 2. **Script** `extends Trial`:
-   - `_setup(condition)`: build the round from `condition.value(&"axis")`; `condition.set_value()` anything else you choose (target, seed) so the log can replay it; `say()` the instruction. Never `finish()` here.
+   - In `_setup(condition)`, build the round from `condition.value(&"axis")`. Record the target, seed and other choices with `condition.set_value()` so the log can replay the round. Never call `finish()` here.
+   - Use `instruct(text)` for the action. It speaks on the first round and in probes. For a target that changes every round, use `instruct(text, false)` and say the line each time, as in Find. Use `say()` alone for feedback or story lines.
+   - For a task with several steps, return the current action from `_step_line()` and call `step_changed()` on progress. Use `carrying(hand, at)` to recognise slow travel. If a gesture can be demonstrated without indicating the answer, implement `_show_action()` and stop the demonstration on progress and teardown. Keep answer cues in `_hint()`.
    - Judge input in `_on_selected(hand, target, origin, direction)`, `_on_touched(hand, target)`, `_on_sweeping(hand, from, to, seconds)` (every tick of a sweep), `_on_button(hand, action, pressed)` or `_on_tracking(hand, tracked)`. They only run during a live, unpaused round, so drop half-done gestures in `_notification(NOTIFICATION_PAUSED)`.
    - Right: `judge(&"good", at)` then `finish(true, extra)`. Wrong: `judge(&"bad", at)` and `count_try()`. Only rounds solved on the first try without help count as right. Override `too_hard()` when a miss may not mean the step was too hard (the child never began).
    - `_hint(level)`: help from gentlest (1) to `max_hint` (a thing that hops: `Hop`, which a hand can catch anywhere on its way). `_teardown()`: stop what the round started.

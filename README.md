@@ -17,7 +17,9 @@ Put the headset on and hold still: the opening starts by itself, with no setup a
 
 **Quest controls (hands, no controllers)**. Aim the hand ray at UI and pinch to confirm. UI rays appear for open panels and aimed side entries. In tidy up, reach and pinch a thing, carry it to its sticker, then release. For the dots, rest a hand briefly on the ball, watch the dots and push the ball their way. No pinch or wait for a signal is needed. The steps above the round dots show the current wall difficulty. For butterflies, pinch the net on the table, then swing it to meet them. Raise a hand above your eyes to ask for help. At the end, point at the yellow ball and pinch to play again.
 
-In standalone games, point and pinch **Menu**. **Close** (×) resumes the same round; **Stop this game** (any level) goes back to the levels. Dots at the upper right show a level's rounds (gold done, ringed now); the guide says "Last one!" before the last. In games where help only comes when asked, a child who has not tried for 8 s is told once to raise a hand. **Games** offers Find the object and Global motion.
+In standalone games, point and pinch **Menu**. **Close** (×) resumes the same round. **Stop this game** returns to the levels. Dots at the upper right show a level's rounds (gold done, ringed now). The guide says "Last one!" before the last. **Games** offers Find the object and Global motion.
+
+If the child misses a step, give them time. In most practice rounds the guide repeats the current action once after six quiet seconds without progress. Where a gesture can be shown without giving away the answer, a hand can demonstrate it after another six quiet seconds. Picking something up, carrying it or moving to the next step stops the old reminder. Staff can also use [Repeat instruction](docs/staff-page.md#if-the-child-missed-an-instruction) during practice. Repetition costs no points and needs no gesture from the child.
 
 In the workshop the child looks after **[a pet](docs/pet.md)**: each game is something it needs. An open palm calls it. The headset asks whose turn it is when it changes heads.
 

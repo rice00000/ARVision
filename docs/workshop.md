@@ -12,7 +12,7 @@ The children are learning to see, so the menu is few, big, solid and still.
 - **Pet:** on the table between games. It asks for the game straight ahead and a finished game brings a present to choose. Pinch the paw to [arrange presents](pet.md#arranging-presents). While arranging, the cauldron offers stored presents, the gear stays seated and the check mark restores the game choices.
 - **Pause:** ▶ and ✕ over the cauldron. They wait for the child.
 - **Help:** a hand that stays on a bubble without pinching is shown how, and told once. A raised hand, or a pinch on Onion while it is quiet. In the hub Onion shows what the hands can do; in a game it asks for the next hint.
-- **Opening:** a child who cannot tap the cauldron, pick the gear up or set it in is helped after 45 s: Onion does it, the log says `entry_helped`.
+- **Opening** waits for the tap, pickup or placement. A reminder follows the current action. Once the child holds the gear, the guide can ask them to put it in place. Dropping it brings back the pickup instruction. After 45 s Onion completes a stalled action and the log records `entry_helped`.
 - **Finish:** lift the gear out and let go. It is the only way out for the child. Staff can end the visit from their page.
 
 `tools/hub_shots.tscn` takes pictures.

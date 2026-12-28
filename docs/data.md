@@ -10,6 +10,8 @@
 
 "Saved" on the page means every byte arrived. Removed saves are still included.
 
+In the raw logs, `instruction_repeated` records a repeated practice instruction with `round_id`, elapsed `seconds` and `source` (`idle` or `staff`). It leaves the attempt count, hint level and first-try status unchanged.
+
 ## Before a study
 
 - **Name each save with the study code (P07), never the child's name.** The name is the `child` column in every export; `save` (s1, s2...) repeats across headsets.
