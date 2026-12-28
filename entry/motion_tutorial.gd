@@ -22,6 +22,7 @@ const SETTLE := 1.6
 const WALL_STAYS := 2.6
 ## A child who does nothing is told again after this long, seconds.
 const REMIND_AFTER := 7.0
+const SpokenCue := preload("res://core/spoken_cue.gd")
 const HAND_LINE := "I rest my hand on the ball."
 const WAY_LINE := "I've got it! I move my hand with the dots."
 const ANY_LINE := "Got it! Move your hand to either side."
@@ -42,6 +43,8 @@ var _demo := DemoHand.new()
 var _hand_at := Vector3.ZERO
 var _wall: WallBreak
 var _quiet_for := 0.0
+var _reminded := false
+var _cue := SpokenCue.new()
 
 
 ## The workshop and the standalone game share one lesson per save.
@@ -63,7 +66,7 @@ func _ready() -> void:
 	add_child(ball)
 	add_child(_demo)
 	ball.taken.connect(func(_hand: StringName) -> void:
-		_quiet_for = 0.0
+		_progress()
 		Motion.stop_prompt(Motion.WALL_GRAB_LINE)
 		if heading >= 0:
 			_show_dots()
@@ -72,7 +75,7 @@ func _ready() -> void:
 			if ball.held():
 				_say(ANY_LINE))
 	ball.slipped.connect(func(_hand: StringName) -> void:
-		_quiet_for = 0.0
+		_progress()
 		Motion.stop_prompt(ANY_LINE if heading < 0 else Motion.WALL_PUSH_LINE))
 
 
@@ -111,6 +114,7 @@ func _run(opening: String) -> void:
 
 
 func _end() -> void:
+	_cue.cancel()
 	hide()
 	settled.emit()
 	queue_free()
@@ -180,6 +184,8 @@ func _next_throw() -> Vector3:
 	_quiet_for = 0.0
 	while true:
 		var way: Vector3 = (await ball.thrown)[1]
+		_progress()
+		Motion.stop_prompt(ANY_LINE)
 		if heading < 0 or ThrowBall.side(_frame.basis.inverse() * way, Motion.FLOWS.slice(0, 2), _condition.value(&"tolerance")) >= 0:
 			return way
 		ball.spring_home()
@@ -187,14 +193,27 @@ func _next_throw() -> Vector3:
 	return Vector3.ZERO
 
 
+func _progress() -> void:
+	_quiet_for = 0.0
+	_reminded = false
+	_cue.cancel()
+	_demo.stop()
+
+
 func _process(delta: float) -> void:
+	if _reminded or ball.state not in [ThrowBall.State.WAITING, ThrowBall.State.ARMED]:
+		return
+	if not SpokenCue.available():
+		_quiet_for = 0.0
+		return
 	_quiet_for += delta
 	if _quiet_for < REMIND_AFTER:
 		return
 	if ball.state == ThrowBall.State.WAITING:
-		_say(Motion.WALL_GRAB_LINE)
-	elif ball.state == ThrowBall.State.ARMED:
-		_say(Motion.WALL_SIDE_LINE if heading < 0 else Motion.WALL_PUSH_LINE)
+		_reminded = _cue.offer(Motion.WALL_GRAB_LINE)
+		_demo.hold(func() -> Vector3: return _home)
+	else:
+		_reminded = _cue.offer(Motion.WALL_SIDE_LINE if heading < 0 else Motion.WALL_PUSH_LINE)
 
 
 func _way(side: int) -> Vector3:

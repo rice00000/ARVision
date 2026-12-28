@@ -20,7 +20,7 @@ STRING = r'"(?:\\.|[^"\\])*"'
 LITERAL = re.compile(r'#[^\n]*|' + STRING)
 # Everything that reaches the voice: say / instruct, Onion.line and the hub's spoken labels (Megan, Nov 18: every
 # written line baked).
-SAY = re.compile(r'(?<!func )\b(?:say|instruct|Onion\.line)\(')
+SAY = re.compile(r'(?<!func )\b(?:say|instruct|Onion\.line|_cue\.offer)\(')
 # A script's own helper that speaks its text (the hub's _label, Turn to fit's _say): its calls count too.
 HELPERS = ("_say", "_label")
 SPEAKS = r'(?m)^func {}\(.*:\n(?:(?:\t.*)?\n)*?\t.*\b(?:Onion\.line|Events\.say|say)\('

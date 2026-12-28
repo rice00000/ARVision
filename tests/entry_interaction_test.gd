@@ -1849,6 +1849,22 @@ func _way(heading: int) -> Vector3:
 	return Vector3.LEFT if heading == 1 else Vector3.RIGHT
 
 
+func test_a_missed_ball_instruction_brings_a_still_hand_without_looping_speech() -> void:
+	await boot(null, &"intro")
+	var tutorial: MotionTutorial = _tutorial().tutorial
+	var said := record(Events.said)
+	var grab := MotionTutorial.Motion.WALL_GRAB_LINE
+	expect(await until(func() -> bool: return said.count([grab]) == 2, 20.0), "one more chance to hear it")
+	expect_eq(tutorial._demo._mode, DemoHand.Mode.HOLD, "no direction shown")
+	await wait(MotionTutorial.REMIND_AFTER * 2.0)
+	expect_eq(said.count([grab]), 2, "no pressure to act now")
+	await light_ball(&"right", tutorial.ball)
+	expect_eq(tutorial._demo._mode, DemoHand.Mode.NONE, "pickup stops the example")
+	expect(await until(func() -> bool: return said.has([MotionTutorial.Motion.WALL_SIDE_LINE]), 15.0), "now explain the push")
+	tutorial.stop()
+	expect_eq(App.module(&"Voice").speaking(), "", "leaving cancels the cue")
+
+
 func test_two_wrong_practice_throws_bring_the_teaching_hand_back() -> void:
 	await boot(null, &"intro")
 	var said := record(Events.said)
