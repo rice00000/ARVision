@@ -10,7 +10,7 @@ extends Node3D
 ## nothing moves on its own beside a task.
 ## The node's origin is the hang point (top of the chain); the lantern hangs below it.
 
-const MODEL := "res://content/props/lantern/hanging_lantern.glb"
+const MODEL := preload("res://content/props/lantern/hanging_lantern.glb")
 const GLASS_GLOW := preload("res://content/props/lantern/lantern_glass_emission.png")
 ## The model is 1.41 m tall with its chain; at 0.3 the lantern body is ~19 cm wide, 42 cm with the chain.
 const SCALE := 0.3
@@ -111,6 +111,7 @@ var _speck_material: StandardMaterial3D
 var light: OmniLight3D
 var _glass: StandardMaterial3D
 var _halo: ShaderMaterial
+static var _halo_shaders: Dictionary[bool, Shader] = {}
 var _noise := FastNoiseLite.new()
 var _time := 0.0
 var _calm := 0.0                             # 0 = breathing, 1 = steady (eases with [member quiet])
@@ -326,7 +327,7 @@ func appear(seconds := 1.5) -> void:
 
 
 func _build(with_light: bool) -> void:
-	var model: Node3D = load(MODEL).instantiate()
+	var model: Node3D = MODEL.instantiate()
 	model.scale = Vector3.ONE * size
 	model.position = Vector3(0.0, -0.10 * size, 0.0)
 	add_child(model)
@@ -493,6 +494,8 @@ func _ember() -> void:
 ## The fuller glow sits behind the iron. The faint additive glow sits just in front.
 ## Both reach zero alpha before the corners, including on a transparent passthrough viewport.
 static func _halo_shader(solid := false) -> Shader:
+	if _halo_shaders.has(solid):
+		return _halo_shaders[solid]
 	var shader := Shader.new()
 	shader.code = """
 shader_type spatial;
@@ -517,4 +520,5 @@ void fragment() {
 	ALPHA = tint.a * glow;
 }
 """ % (["blend_mix", "-0.10", "1.35"] if solid else ["blend_add", "0.12", "1.0"])
+	_halo_shaders[solid] = shader
 	return shader

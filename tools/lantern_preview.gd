@@ -27,7 +27,7 @@ func _ready() -> void:
 	cam.fov = 40.0
 	add_child(cam)
 	if bare:
-		var model: Node3D = load(Lantern.MODEL).instantiate()
+		var model: Node3D = Lantern.MODEL.instantiate()
 		add_child(model)
 		var box := Lantern.bounds(model)
 		print("LANTERN bounds ", box)
