@@ -40,6 +40,7 @@ const UNCLAIMED_USEC := 600_000_000
 
 var server := StaffServer.new()
 var card := StaffCard.new()
+var research := preload("res://modules/research/research_run.gd").new()
 
 var _results := ResultsView.new()
 var _games: Array[Dictionary] = []
@@ -73,6 +74,7 @@ var _actions: Dictionary[StringName, Callable] = {
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(card)
+	add_child(research)
 	add_child(_results)
 	add_child(server)
 	server.answer = _answer
@@ -83,6 +85,7 @@ func _ready() -> void:
 		game.free()
 	Events.button.connect(func(hand: StringName, action: StringName, pressed: bool) -> void:
 		if hand == &"left" and action == &"menu_pressed" and pressed:
+			research.pause("staff_card")
 			card.toggle(server.address(), server.code))
 	Events.staff_tools_requested.connect(func() -> void: card.open(server.address(), server.code))
 	Events.block_started.connect(func(index: int, _info: Dictionary) -> void:
@@ -117,6 +120,8 @@ func _process(delta: float) -> void:
 		_reached = not _reached
 		if _reached:
 			card.shut_address()   # opened by hand later, it stays: another phone may need the code
+		else:
+			research.pause("disconnected")
 	if _hands:
 		_align_left -= delta
 		if _hands.watch(delta, true):
@@ -216,7 +221,7 @@ func state() -> Dictionary:
 		off = App.pause_reasons().has(&"off_head"),
 		plane = {seated = App.reality.fixed_plane, cm = roundi(App.reality.plane_below_eye() * 100.0),
 			set = App.reality.height_set, aligning = _hands != null},
-		game = _game()}
+		game = _game(), research = research.state()}
 
 
 ## Where the child is, in words.
@@ -271,7 +276,8 @@ func more() -> Dictionary:
 	var trajectory := App.module(&"Trajectory")
 	var check_ins := App.module(&"CheckIns") as CheckIns
 	var companion := App.module(&"Companion") as Companion
-	return {games = _games.map(_game_card), look = _look_card(), children = _children(), removed = _cards(Profile.removed()), shared = Profile.shared(),
+	return {games = _games.map(_game_card), research_games = research.games,
+		look = _look_card(), children = _children(), removed = _cards(Profile.removed()), shared = Profile.shared(),
 		pet = {on = companion.on} if companion else null,
 		ladders = Ladders.all.map(_ladder_card), skills = _skills(check_ins),
 		check_in = {asked = check_ins.asked()} if check_ins else null,
@@ -347,6 +353,16 @@ func _skills(check_ins: CheckIns) -> Array:
 ## the page cannot do.
 func act(asked: Dictionary) -> Variant:
 	var what := StringName(str(asked.get("do", "")))
+	if what == &"research":
+		if not App.main.switching and not Profile.switching:
+			research.act(asked)
+			if research.active():
+				_hands = null
+				_pause(false)
+				card.shut_address()
+		return state()
+	if research.active():
+		return state()   # A stale ordinary tab cannot switch saves or move the child's ladder.
 	if not _actions.has(what):
 		return null
 	if not App.main.switching and not Profile.switching and (App.session.block or what not in IN_A_BLOCK):

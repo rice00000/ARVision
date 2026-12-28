@@ -8,6 +8,7 @@ extends Node3D
 ## One activity scene at a time; the room, rig and modules stay across switches.
 
 const SCENES := {
+	&"research": {title = "Research", path = "res://scenes/research.tscn"},
 	&"intro": {title = "Intro", path = "res://scenes/intro.tscn"},
 	&"find_object": {title = "Find the object", path = "res://scenes/find_object.tscn"},
 	# On its own it has no cauldron (Megan, Nov 18): it is reached through the Intro.
@@ -148,7 +149,7 @@ func _start_scene(scene_id: int) -> void:
 		_scene.get_node(^"Visit").run()
 	elif current_scene == &"turn_to_fit":
 		_scene.get_node(^"Fit").run()
-	else:
+	elif App.world:   # A staff-led scene has a Session but waits for a command.
 		App.world.run()
 
 

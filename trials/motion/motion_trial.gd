@@ -388,7 +388,7 @@ func log_stamp() -> Dictionary:
 			source = "pinned"
 		elif session.on_ladder():
 			source = "ladder"
-		elif session.block.difficulty >= 0.0:
+		elif session.block.fixed_step > 0 or session.block.difficulty >= 0.0:
 			source = "fixed"
 		else:
 			source = "staircase"

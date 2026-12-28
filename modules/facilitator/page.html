@@ -112,6 +112,15 @@ img { display: block; width: 100%; height: auto; background: #2b303d; aspect-rat
 .save > div { grid-column: 1 / -1; border: 1px solid var(--line); border-top: 0; padding: 8px; display: grid; gap: 8px; }
 .name { display: grid; grid-template-columns: 1fr 88px; gap: 8px; }
 progress { width: 100%; height: 6px; accent-color: var(--go); }
+
+#research { border: 0; padding: 0; min-width: 0; }
+#research label { display: grid; gap: 4px; min-width: 0; }
+#research select { min-width: 0; }
+#studyRun, #studyName { overflow-wrap: anywhere; }
+#studyRun { font-size: .875rem; }
+#studyNotice { color: var(--wrong); }
+#studyForm { display: grid; grid-template-columns: minmax(0, 1fr) 96px; gap: 8px; }
+#studyForm > button, #studyForm .step { grid-column: 1 / -1; }
 </style>
 </head>
 <body>
@@ -128,13 +137,14 @@ progress { width: 100%; height: 6px; accent-color: var(--go); }
     <h2 id="child"></h2>
     <button id="pause" class="main" data-do="pause">Pause</button>
   </header>
-  <nav>
+  <nav id="tabs">
     <button data-tab="now">Now</button><button data-tab="games">Games</button><button data-tab="saves">Saves</button><button data-tab="data">Data</button><button data-tab="setup">Setup</button>
   </nav>
 </div>
 
 <p id="save_failed" role="alert" hidden></p>
 <p id="call" role="alert" hidden>Asked for help</p>
+<div id="ordinary">
 <div id="who" hidden>
   <h2 id="who_text"></h2>
   <div class="row"><button data-do="same_child">Yes</button><button data-do="new_child">New</button><button data-open="saves">Other</button></div>
@@ -233,6 +243,12 @@ progress { width: 100%; height: 6px; accent-color: var(--go); }
     <button data-do="hub" data-sure="Leave?">Go to the workshop</button>
     <button data-do="end" data-sure="Close?">Close the app</button>
   </div></details>
+  <details><summary>Research mode</summary><div>
+    <h2 id="studyName"></h2>
+    <p class="quiet">Check the participant in Saves. You send each group of rounds. Game progress stays separate.</p>
+    <button id="studyEnter" disabled>Start experiment</button>
+    <p id="studyEntryError" role="alert" hidden></p>
+  </div></details>
   <details><summary>Developer<span id="mode"></span></summary><div>
     <div class="wrap" id="jumps"></div>
     <div class="wrap">
@@ -243,6 +259,45 @@ progress { width: 100%; height: 6px; accent-color: var(--go); }
     <p id="credits" class="quiet"></p>
   </div></details>
 </div>
+</div>
+
+<fieldset id="research" hidden aria-label="Research mode">
+  <section>
+    <h2>Research mode</h2>
+    <h1 id="studyStatus" role="status"></h1>
+    <p id="studyRun" class="quiet"></p>
+    <p id="studyNotice" role="alert" hidden></p>
+  </section>
+  <section id="studySetup">
+    <form id="studyForm">
+      <label>Task<select required id="studyGame"></select></label>
+      <label>Rounds<input id="studyRounds" type="number" min="1" max="100" required inputmode="numeric" value="6"></label>
+      <div class="step">
+        <button type="button" id="studyLess">Easier</button>
+        <div><b id="studyStep"></b><span>Fixed difficulty</span></div>
+        <button type="button" id="studyMore">Harder</button>
+      </div>
+      <button id="studySend" class="main go">Send group</button>
+    </form>
+  </section>
+  <section id="studyLive">
+    <button class="main" id="studyPause"></button>
+    <div class="step" id="studyAdjust">
+      <button id="studyDown">Easier</button>
+      <div><b id="studyNext"></b><span>Next round</span></div>
+      <button id="studyUp">Harder</button>
+    </div>
+    <button id="studyStop">Stop group</button>
+  </section>
+  <section>
+    <button id="studyExit" class="main">Return to normal play</button>
+    <div class="row">
+      <button id="studyRestart">New experiment</button>
+      <button id="studyFinish">End experiment</button>
+    </div>
+    <p class="quiet" id="studyHelp"></p>
+  </section>
+</fieldset>
 </div>
 
 <script>
@@ -293,6 +348,7 @@ document.onvisibilitychange = () => { if (!document.hidden && code) ask("/state"
 
 function offline(e) {
   if (e instanceof Refused) return;
+  research.offline();
   $("link").className = "off";
   $("pause").hidden = true;
   $("repeat").disabled = true;
@@ -323,6 +379,8 @@ function show(s) {
     ? "Save error. This save is unreadable. New progress will be lost. Choose another player before playing."
     : "Save error. Check headset storage and the active player before continuing.");
   const g = s.game;
+  $("call").hidden = !(g && g.asked);
+  if (research.show(s)) return;
   text("place", g ? g.title : s.place);
   const now = s.off ? ["Headset off"] : s.away ? ["Headset menu open"] : [];
   if (g) {
@@ -332,9 +390,8 @@ function show(s) {
     if (g.tries) now.push(`${g.tries} wrong`);
     if (g.hints) now.push(g.hints === 1 ? "1 hint" : `${g.hints} hints`);
   }
-  text("line", now.join("  ·  "));
+  text("line", now.join(", "));
   marks(g ? g.rounds : []);
-  $("call").hidden = !(g && g.asked);
   $("who").hidden = !s.asking;
   text("who_text", `Still ${s.child}?`);
   $("goodbye").hidden = !s.can_end || !!g;
@@ -433,7 +490,7 @@ document.addEventListener("click", async e => {
 async function act(what) {
   try {
     show(await (await ask("/do", what)).json());
-    if (!["pause", "resume", "up", "down", "face", "align", "hint", "repeat"].includes(what.do)) readMore();
+    if (!["pause", "resume", "up", "down", "face", "align", "hint", "repeat", "research"].includes(what.do)) readMore();
   } catch (e) { offline(e); }
 }
 
@@ -462,11 +519,137 @@ function stepper(value, name, what, args, lowest = false, highest = false) {
 function fill(id, nodes) { $(id).replaceChildren(...nodes); }
 function side(b, words) { const s = document.createElement("span"); s.textContent = words; b.append(s); return b; }
 
+// Research owns its controls and draft. A poll can update live progress, but only a new group or
+// experiment replaces the next assignment. Every action names the participant and group on screen.
+const research = (() => {
+  const panel = $("research"), game = $("studyGame"), rounds = $("studyRounds");
+  let state, games = [], draft = "", step = 1, busy = false, connected = false;
+  const task = id => games.find(g => g.id === id);
+  const limit = id => task(id)?.steps || 1;
+
+  function edit(by = 0) {
+    const r = state.research, max = limit(game.value);
+    step = Math.min(max, Math.max(1, step + by));
+    text("studyStep", `Step ${step} of ${max}`);
+    $("studyLess").disabled = step <= 1;
+    $("studyMore").disabled = step >= max;
+    $("studySend").disabled = !task(game.value) || state.off || state.away;
+    const repeat = r.group && game.value === r.game && step === r.next && rounds.valueAsNumber === r.rounds;
+    text("studySend", repeat ? "Repeat group" : "Send group " + (r.group + 1));
+  }
+
+  function render() {
+    const r = state.research, waiting = r.phase === "wait", paused = r.phase === "paused", ended = r.phase === "ended";
+    const live = paused || r.phase === "running", away = state.off || state.away;
+    const note = r.error || (state.off ? "Headset off" : state.away ? "Headset menu open" : "");
+    text("studyNotice", note);
+    $("studyNotice").hidden = !note;
+    text("studyStatus", ended ? "Experiment ended" : waiting ? "Waiting for a task" : paused ? "Paused" : "In progress");
+    const summary = ["Experiment " + r.run];
+    if (r.group) {
+      summary.push(`Group ${r.group}, ${task(r.game)?.title || r.game}`, `${r.completed} of ${r.rounds} rounds completed`);
+      if (live) summary.push("Current step " + r.step);
+    }
+    text("studyRun", summary.join(". "));
+    $("studySetup").hidden = !waiting;
+    $("studySend").disabled = !games.length;
+    $("studyLive").hidden = !live;
+    $("studyExit").hidden = !ended;
+    $("studyFinish").hidden = ended;
+    text("studyHelp", ended ? "Return to normal play to switch participants or download data."
+      : "A new experiment keeps the same participant and saves this experiment separately.");
+    if (waiting && games.length) {
+      const key = JSON.stringify([state.profile, r.run, r.group]);
+      if (draft !== key) {
+        draft = key;
+        game.value = task(r.game)?.id || games[0].id;
+        rounds.value = r.group ? r.rounds : 6;
+        step = r.group ? r.next : 1;
+      }
+      edit();
+    }
+    if (live) {
+      text("studyPause", paused ? "Confirm participant and resume" : "Pause");
+      $("studyPause").className = paused ? "main go" : "main";
+      $("studyPause").disabled = paused && away;
+      $("studyAdjust").hidden = r.completed + 1 >= r.rounds || !task(r.game);
+      text("studyNext", `Step ${r.next} of ${limit(r.game)}`);
+      $("studyDown").disabled = r.next <= 1;
+      $("studyUp").disabled = r.next >= limit(r.game);
+    }
+  }
+
+  function lock() {
+    panel.disabled = busy || !connected;
+    $("studyEnter").disabled = panel.disabled || !state?.research || state.save_failed || state.read_only;
+  }
+  async function send(action, fields = {}, question = "") {
+    if (busy || !connected || (question && !confirm(question))) return;
+    const {profile, research: {run, group}} = state;
+    busy = true;
+    lock();
+    try { await act({do: "research", action, profile, run, group, ...fields}); }
+    finally { busy = false; lock(); }
+  }
+  $("studyEnter").onclick = () => send("enter", {}, `Start research for ${state.child}? The current game will close.`);
+  game.onchange = () => { step = 1; edit(); };
+  rounds.oninput = () => edit();
+  $("studyLess").onclick = () => edit(-1);
+  $("studyMore").onclick = () => edit(1);
+  $("studyForm").onsubmit = e => {
+    e.preventDefault();
+    send("send", {game: game.value, step, rounds: rounds.valueAsNumber});
+  };
+  $("studyDown").onclick = () => send("step", {step: state.research.next - 1});
+  $("studyUp").onclick = () => send("step", {step: state.research.next + 1});
+  $("studyPause").onclick = () => state.research.phase === "paused"
+    ? send("resume", {}, `Is ${state.child} wearing the headset and ready to resume?`) : send("pause");
+  $("studyStop").onclick = () => send("stop", {}, "Stop this group and wait for the next task?");
+  $("studyRestart").onclick = () => send("restart", {}, `Start a new experiment for ${state.child}? Previous results will be kept.`);
+  $("studyFinish").onclick = () => send("finish", {}, `End this experiment for ${state.child}?`);
+  $("studyExit").onclick = () => send("exit");
+
+  return {
+    offline() { connected = false; lock(); },
+    catalog(items) {
+      if (!items?.length || games.length) return;
+      games = items;
+      game.replaceChildren(...games.map(g => new Option(g.title, g.id)));
+      if (!panel.hidden) render();
+    },
+    show(s) {
+      state = s;
+      const reconnect = !connected;
+      connected = true;
+      lock();
+      const active = !!s.research && s.research.phase !== "off";
+      $("tabs").hidden = $("pause").hidden = $("ordinary").hidden = active;
+      const changed = active === panel.hidden;
+      if (changed) {
+        panel.hidden = !active;
+        scrollTo(0, 0);
+        draft = "";
+        if (!active) open("now");
+      }
+      if (active && !games.length && (changed || reconnect)) readMore();
+      if (active) render();
+      else {
+        text("studyName", "Participant: " + s.child);
+        text("studyEntryError", s.research?.error || "");
+        $("studyEntryError").hidden = !s.research?.error;
+      }
+      return active;
+    }
+  };
+})();
+
 // --- games and what is folded away ---
 
 async function readMore() {
   let m;
   try { m = await (await ask("/more")).json(); } catch (e) { return offline(e); }
+  research.catalog(m.research_games);
+  if (!$("research").hidden) return;
   const open = new Set([...document.querySelectorAll("#games details[open]")].map(d => d.dataset.id));
   fill("games", m.games.map(game => {
     const d = document.createElement("details"), top = document.createElement("summary"), list = document.createElement("div");
