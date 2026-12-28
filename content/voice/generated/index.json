@@ -1,5 +1,5 @@
 {
-  "fingerprint": "8fc3e00c14586eb1b71931781561ae7db4b3abfea96a001eee8a224a67f96650",
+  "fingerprint": "da58969e21b8e922cc12315bd818bee03e497a407a5e073461b7626c26b6e001",
   "clips": {
     "0": "res://content/voice/generated/89e11fe5c6b05d702fe71160.ogg",
     "1": "res://content/voice/generated/e03341765602c2c5374a4524.ogg",
@@ -59,6 +59,7 @@
     "butterfly circle": "res://content/voice/generated/b889cd573865759169827faf.ogg",
     "butterfly swarm": "res://content/voice/generated/fb9afddbe0f6474aa2321b47.ogg",
     "cake": "res://content/voice/generated/39d4a16696d2c84111f62f4e.ogg",
+    "can you get the desk ready": "res://content/voice/generated/6a8af5cc2a870e10e310bda6.ogg",
     "cancel": "res://content/voice/generated/c4e3055d19dea1cfc88dc8ae.ogg",
     "car": "res://content/voice/generated/ae0a56b65d6655528b511fe9.ogg",
     "carrot": "res://content/voice/generated/39b35ff2043cffb50a7d3771.ogg",
@@ -393,7 +394,6 @@
     "your pet can't find its toys can you find them": "res://content/voice/generated/d98367b5017b564697e776b4.ogg",
     "your pet could not find it but you did": "res://content/voice/generated/ec885c2a0ff20d6e92186b96.ogg",
     "your pet has a big shelf can you help to fill it": "res://content/voice/generated/a1692ae95b1a2b4babcf5865.ogg",
-    "your pet has a friend who wants to study can you get the desk ready": "res://content/voice/generated/54044799457fd72f6a92b256.ogg",
     "your pet has its shapes back": "res://content/voice/generated/158312b08422a69ab226469f.ogg",
     "your pet has never seen so many butterflies": "res://content/voice/generated/e68883cf6a391608700653e0.ogg",
     "your pet is hungry can you make a sandwich": "res://content/voice/generated/58271dfd1c720c01bc4f9b7b.ogg",
@@ -408,7 +408,6 @@
     "your pet loves these colours": "res://content/voice/generated/2f0cee7908b9fc030ee37d1a.ogg",
     "your pet wants to see your cup can you turn it to look the same": "res://content/voice/generated/a63567f3632364bd7abf3143.ogg",
     "your pet's blocks match now": "res://content/voice/generated/de6e1c2ed88808196991788e.ogg",
-    "your pet's friend can study now": "res://content/voice/generated/edc5f8917f0a99c824dbaeae.ogg",
     "your pet's shapes are all mixed up can you find the right ones": "res://content/voice/generated/27d84d6289373430a3b9504c.ogg",
     "your pet's toys are home again": "res://content/voice/generated/0d13f3e64095f1af3e8e84c5.ogg",
     "your pet's toys are on the table can you put them away": "res://content/voice/generated/186c31c71a111e2f66b98cff.ogg",
@@ -769,9 +768,9 @@
           "यह मुश्किल था! तुम्हारी मदद से नन्हा दोस्त बहुत खुश है।",
           "res://content/voice/generated/1468454204e4b784d32a834e.ogg"
         ],
-        "your pet has a friend who wants to study can you get the desk ready": [
-          "नन्हे दोस्त का एक साथी पढ़ना चाहता है। उसकी मेज़ तैयार कर दो!",
-          "res://content/voice/generated/e2711e38ea9b8fda8de1c332.ogg"
+        "can you get the desk ready": [
+          "उसकी मेज़ तैयार कर दो!",
+          "res://content/voice/generated/d97f0c787cc48947e4fa8f5e.ogg"
         ],
         "put each thing on its picture pinch it move it open your fingers": [
           "हर चीज़ को उसकी तस्वीर पर रखो। अँगूठे और उँगली से पकड़ो, ले जाओ, फिर उँगलियाँ खोल दो।",
@@ -788,10 +787,6 @@
         "the desk is ready time to learn": [
           "मेज़ तैयार है। चलो, पढ़ाई शुरू!",
           "res://content/voice/generated/dc8776ab9361709a25a1ae4b.ogg"
-        ],
-        "your pet's friend can study now": [
-          "अब नन्हे दोस्त का साथी पढ़ सकता है।",
-          "res://content/voice/generated/2f636c8fd037882ca19ad1e7.ogg"
         ],
         "your pet is hungry can you make a sandwich": [
           "नन्हे दोस्त को भूख लगी है। उसके लिए सैंडविच बनाओ!",

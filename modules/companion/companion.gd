@@ -24,6 +24,8 @@ const VOICE := 0.8
 
 ## Staff turned the pet on or off for this child.
 signal turned
+## Drop any preview before a different child's collection replaces this one.
+signal leaving
 
 ## Off for a child who plays without a pet (a study arm). Saved with the child.
 var on := true
@@ -31,6 +33,9 @@ var on := true
 var pet: StringName = &""
 ## Every present given, oldest first.
 var presents: Array[StringName] = []
+## The collection never shrinks. The four places are saved relative to the mat, not the room.
+var layout := preload("res://modules/companion/present_layout.gd").new()
+var stands: Array[Node3D] = []
 ## A present was earned and none was chosen yet.
 var owed := false
 
@@ -38,6 +43,8 @@ var _nook := Node3D.new()
 var _body: CompanionPet
 var _offer := PalmOffer.new()
 var _out := false
+var _arranging := false
+var _mouth := Vector3.INF
 
 
 func _ready() -> void:
@@ -51,7 +58,7 @@ func _ready() -> void:
 
 
 func save_state() -> Dictionary:
-	return {on = on, pet = pet, presents = presents, owed = owed}
+	return {on = on, pet = pet, presents = presents, slots = layout.slots, owed = owed}
 
 
 func load_state(data: Dictionary) -> void:
@@ -59,6 +66,7 @@ func load_state(data: Dictionary) -> void:
 	on = data.get("on", true)
 	pet = data.get("pet", &"")
 	presents.assign(data.get("presents", []))
+	layout.restore(presents, data.get("slots"))
 	owed = data.get("owed", false)
 	_build()
 
@@ -81,8 +89,9 @@ func turn(to: bool) -> void:
 
 
 ## Where the pet lives: [param frame]'s origin on the table, its +Z to the child.
-func settle_at(frame: Transform3D) -> void:
+func settle_at(frame: Transform3D, mouth := Vector3.INF) -> void:
 	_nook.global_transform = frame
+	_mouth = mouth
 
 
 ## The child finished a game, so the pet gets a present: at once, or on the next visit if they had to go.
@@ -116,22 +125,54 @@ func adopt(id: StringName, from: Vector3) -> void:
 ## The child gave the pet [param id]: it flies from [param from] to the pet, which is glad.
 func give(id: StringName, from: Vector3) -> void:
 	presents.append(id)
+	var spot := layout.receive(id)
 	owed = false
 	Events.report(&"pet_present", {present = id, count = presents.size()})
 	Save.request()
-	_build()
 	come()
-	var newest := _nook.get_node(^"Newest") as Node3D
-	var to := newest.global_position
+	_display()
+	var newest := stands[spot] if spot >= 0 else _present(id)
+	var to := newest.global_position if spot >= 0 else _mouth if _mouth.is_finite() else from
+	newest.global_position = from
 	var flight := newest.create_tween()   # goes with it, if another child's things take their place
 	flight.tween_method(func(t: float) -> void:
 		newest.global_position = from.lerp(to, t) + Vector3.UP * sin(t * PI) * 0.08
+		if spot < 0:
+			newest.scale = Vector3.ONE * lerpf(1.0, 0.05, t)
 		_body.attention = newest.global_position, 0.0, 1.0, FLIGHT).set_trans(Tween.TRANS_SINE)
 	await flight.finished
+	if spot < 0:
+		newest.free()
+	PlaceSignal.play(_nook, to, Vector3.UP, 0.06, false)
 	Events.play(StringName("present_%s" % id), to)
 	await _pass(LOOK)   # it looks at what it got, then up at the child
 	done_asking()
 	glad()
+
+
+## In the paw menu both hands are for presents. The pet stays on the mat.
+func arrange(active: bool) -> void:
+	_arranging = active
+	if active:
+		_offer.stop()
+		_body.settle()
+
+
+## A valid drop alone changes the mat. -1 is the cauldron at either end.
+func put(id: StringName, source: int, dest: int) -> bool:
+	var changed := layout.place(presents, id, dest) if source == -1 else layout.move(source, dest)
+	if changed:
+		_display()
+		Save.request()
+		Events.report(&"pet_arranged", {present = id, source = source, dest = dest})
+	return changed
+
+
+func use_present(spot: int) -> void:
+	if _out and stands[spot] != null:
+		done_asking()
+		_body.use_item(layout.slots[spot], stands[spot])
+		Events.play(StringName("present_%s" % layout.slots[spot]), stands[spot].global_position)
 
 
 ## The pet and its presents are on the table.
@@ -145,7 +186,12 @@ func come() -> void:
 
 ## Nothing of the pet is in sight.
 func leave() -> void:
+	if _arranging:
+		leaving.emit()
 	_offer.stop()
+	_arranging = false
+	if _body != null:
+		_body.cancel_use()
 	_out = false
 	_nook.visible = false
 
@@ -159,9 +205,16 @@ func glad() -> void:
 
 ## The pet turns to [param what] it would like and calls; [method done_asking] turns it back to the child.
 func ask(what: Vector3) -> void:
-	_body.attention = what
+	watch(what)
 	speak(&"ask", _body.global_position)
 	await _pass(VOICE)
+
+
+func watch(what: Vector3, excited := false) -> void:
+	_body.cancel_use()
+	_body.attention = what
+	if excited:
+		_body.glad(1.0)
 
 
 func done_asking() -> void:
@@ -183,22 +236,32 @@ func speak(how: StringName, at: Vector3) -> void:
 ## It lies down: the visit is over.
 func sleep() -> void:
 	_offer.stop()
-	_body.sleep()
+	var bed := layout.slots.find(&"bed")
+	_body.sleep(stands[bed] if bed >= 0 else null)
 
 
 func _process(delta: float) -> void:
 	if not _out:
 		return
-	if _body.act != CompanionPet.Act.ASLEEP:
+	if not _arranging and _body.act != CompanionPet.Act.ASLEEP:
 		var called := _offer.side
 		_offer.update(delta)
 		if _offer.side != &"" and called == &"":
 			Events.report(&"pet_called", {hand = _offer.side})
-	_body.live(_offer, delta)
+	# Even with the menu already open the pet notices a hand going to the brew.
+	_body.curious = Vector3.INF
+	if _mouth.is_finite() and not _arranging and _body.act == CompanionPet.Act.HOME:
+		for side in PalmOffer.SIDES:
+			var pointer := App.rig.pointer(side)
+			if pointer.tracked() and pointer.tip().distance_to(_mouth) < 0.16:
+				_body.curious = _mouth
+				break
+	_body.live(_offer, delta, not _arranging)
 
 
-## The pet and its last presents, from what is saved.
+## The pet and its mat, from what is saved.
 func _build() -> void:
+	stands.clear()
 	for node in _nook.get_children():
 		node.free()
 	_body = null
@@ -213,14 +276,29 @@ func _build() -> void:
 	_body.stroked.connect(func() -> void:
 		speak(&"glad", _body.global_position)
 		Events.report(&"pet_stroked"))
-	for i in range(maxi(0, presents.size() - SPOTS.size()), presents.size()):   # a present keeps its place until a newer one takes it
-		var stand := Node3D.new()
-		stand.position = SPOTS[i % SPOTS.size()]
-		_nook.add_child(stand)
-		stand_model(ItemDef.find(presents[i]), PRESENT_SIZE, stand)
-		ContactShadow.under(stand, PRESENT_SIZE, ON_MAT)
-		if i == presents.size() - 1:
-			stand.name = "Newest"
+	_display()
+
+
+func _present(id: StringName) -> Node3D:
+	var stand := Node3D.new()
+	_nook.add_child(stand)
+	stand_model(ItemDef.find(id), PRESENT_SIZE, stand)
+	return stand
+
+
+func _display() -> void:
+	_body.cancel_use()
+	for stand in stands:
+		if stand != null:
+			stand.free()
+	stands.clear()
+	for i in SPOTS.size():
+		var id := layout.slots[i]
+		var stand := _present(id) if id != &"" else null
+		if stand != null:
+			stand.position = SPOTS[i]
+			ContactShadow.under(stand, PRESENT_SIZE, ON_MAT)
+		stands.append(stand)
 
 
 func _notification(what: int) -> void:

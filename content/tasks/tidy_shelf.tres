@@ -102,8 +102,8 @@ script = ExtResource("5_level")
 id = &"outline"
 project = &"outline"
 title = "Ready to Study"
-wish = "Your pet has a friend who wants to study. Can you get the desk ready?"
-thanks = "Your pet's friend can study now."
+wish = "Can you get the desk ready?"
+thanks = "Now your pet can find everything."
 picture = ExtResource("pic_outline")
 plan = SubResource("level_3")
 

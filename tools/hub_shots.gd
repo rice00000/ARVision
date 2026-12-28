@@ -3,7 +3,7 @@ extends Node
 ##   xvfb-run -a -s "-screen 0 1280x800x24" godot --rendering-driver opengl3 --xr-mode off --path . \
 ##       res://tools/hub_shots.tscn -- --profile=test_capture --mode=play [--later]
 ## A first visit, from choosing the pet to the goodbye. With --later: a child with many presents, a paused game, the
-## dots and the handover question.
+## dots and the handover question. --mat: the paw, stored presents and trying out the bed.
 
 var _out := ProjectSettings.globalize_path("res://build/hub_flow")
 var _n := 0
@@ -23,8 +23,14 @@ func _ready() -> void:
 	(App.rig.head as Camera3D).fov = 80.0
 	Events.said.connect(func(text: String) -> void: _line = text)
 	app.autostart = true
-	var later := OS.get_cmdline_user_args().has("--later")
-	if later:
+	var mat := OS.get_cmdline_user_args().has("--mat")
+	var later := mat or OS.get_cmdline_user_args().has("--later")
+	if mat:
+		_out = _out.path_join("mat")
+		DirAccess.make_dir_recursive_absolute(_out)
+		_companion().load_state({pet = &"pet_dog", presents = Companion.PRESENTS, slots = [&"bowl", &"bed", &"plant", &"lamp"]})
+		HubMemory.get_or_make().played.assign([&"real_life", &"shelf", &"dots"])
+	elif later:
 		_companion().load_state({pet = &"pet_cat", presents = [&"toy_ball", &"plant", &"bowl", &"toy_chest", &"lamp"]})
 		HubMemory.get_or_make().played.append_array([&"real_life", &"shelf", &"butterflies"])
 	var entry: Entry = app.get_node(^"Intro/Entry")
@@ -35,11 +41,35 @@ func _ready() -> void:
 	entry.call(&"_to_workshop", later)
 	await _until(func() -> bool: return App.hub != null and App.main.current_scene == &"first_visit" and not App.main.switching)
 	_hub = App.hub
-	if later:
+	if mat:
+		await _mat()
+	elif later:
 		await _later()
 	else:
 		await _first_visit()
 	get_tree().quit()
+
+
+func _mat() -> void:
+	await _menu()
+	await _pause(5.5)
+	var centre := _hub._mouth().lerp(_hub.mat.global_position, 0.42) + Vector3.UP * 0.14
+	App.rig.head.look_at(centre)
+	await _shot("games", "Game bubbles and the paw")
+	_look_at_pet()
+	await _shot("paw", "Four places")
+	var mat := _hub.mat
+	Events.selected.emit(&"right", mat.paw, Vector3.ZERO, Vector3.FORWARD)
+	App.rig.head.look_at(centre)
+	await _pause(1.0)
+	await _shot("stock", "Three presents at a time")
+	_look_at_pet()
+	await _shot("places", "Places on the mat")
+	Events.selected.emit(&"right", mat.paw, Vector3.ZERO, Vector3.FORWARD)
+	await _pause(1.0)
+	Events.selected.emit(&"right", mat.spots[1], Vector3.ZERO, Vector3.FORWARD)
+	await _pause(0.85)
+	await _shot("sleep", "Trying the bed")
 
 
 func _first_visit() -> void:

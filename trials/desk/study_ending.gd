@@ -3,7 +3,7 @@ extends Node3D
 ## pencil writes, the friend reads along and is glad.
 
 const Props := preload("res://trials/study_props.gd")
-const FRIENDS: Array[StringName] = [&"pet_panda", &"pet_cat"]   # the second when the first is the child's own pet
+const GUEST := &"pet_panda"
 const TALL := 0.17
 const SEAT := Vector3(-0.015, -0.01, -0.53)   # x from the notebook's middle
 const COMES_FROM := Vector3(0.62, -0.01, -0.60)
@@ -42,16 +42,14 @@ func start(keys: Dictionary[Target, String]) -> void:
 	_notebook.add_child(_cover)
 	_cover.position = Vector3(-Props.size_of("notebook").x * 0.5, 0, 0)
 	top.reparent(_cover)
-	var companion := App.module(&"Companion")
-	var friend := FRIENDS[1] if companion != null and companion.pet == FRIENDS[0] else FRIENDS[0]
+	var companion := App.module(&"Companion") as Companion
+	var friend := companion.pet if companion != null and companion.is_here() else GUEST
 	_voice = StringName("%s_glad" % friend)
 	_actor = ItemDef.find(friend).scene.instantiate()
 	_actor.name = "Friend"
 	_actor.hide()
 	add_child(_actor)
-	_anim = _actor.get_node(^"AnimationPlayer")
-	for clip in _anim.get_animation_list():
-		_anim.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
+	_anim = CompanionPet.clips(_actor)
 	ContactShadow.under(_actor, TALL * 0.8)
 
 

@@ -188,6 +188,26 @@ func test_brief_pinch_dropout_is_ignored_and_release_position_is_frozen() -> voi
 	expect(trial.get("_placed").has(thing), "judges the pose at release, even if the hand withdraws")
 
 
+func test_the_childs_pet_studies_and_a_panda_visits_if_there_is_no_active_pet() -> void:
+	var saves := [{pet = &"pet_cat"}, {pet = &"pet_dog"}, {pet = &"pet_panda"}, {pet = &"pet_cat", on = false}, {}]
+	var trial := await _start(saves.size())
+	var companion := App.module(&"Companion") as Companion
+	var cues := record(Events.sound)
+	for save: Dictionary in saves:
+		await until(func() -> bool: return trial.is_running())
+		companion.load_state(save)
+		var ending: Node3D = trial.get("_ending")
+		expect(ending.get("_actor") == null, "no pet while matching")
+		for thing: Target in trial.get("_things"):
+			await _take(thing)
+			await _drop(_cell(trial, trial.get("_keys")[thing]))
+		var expected: StringName = save.get("pet", &"pet_panda") if save.get("on", true) else &"pet_panda"
+		expect_eq(ending.get("_actor").scene_file_path, ItemDef.find(expected).scene.resource_path, "study companion for %s" % save)
+		cues.clear()
+		await wait(5.8)
+		expect(cues.any(func(args: Array) -> bool: return args[0] == StringName("%s_glad" % expected)), "happy sound for %s" % expected)
+
+
 func test_all_five_finish_with_a_pausable_study_animation_once() -> void:
 	var trial := await _start()
 	var ended := record(Events.trial_ended)

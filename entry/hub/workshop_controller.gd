@@ -120,6 +120,8 @@ var played: Array[StringName] = []
 var memory: HubMemory
 ## The child's pet, or null when the module is unplugged.
 var companion: Companion
+const MatMenu := preload("res://modules/companion/mat_menu.gd")
+var mat: MatMenu
 ## The menu has been opened by the child at least once.
 var ever_opened := false
 var _picked: StringName = &""
@@ -148,6 +150,7 @@ var _given := false                      # the child gave a present this visit
 var _offered: Array[Impression] = []    # the games last offered
 var _woke: Impression                   # the game offered now for the first time, or null
 var _pinch_frame := -1              # the frame a lit bubble last took a pinch (the ray's select of it is the same pinch)
+var _popping := false               # until the chosen bubble finishes popping, the paw must not open
 var _pieces: Dictionary[StringName, Impression] = {}   # every game's bubble, shown or not
 
 
@@ -220,9 +223,15 @@ func run(on: Workshop, list: Array, first := &"", welcome := false, closing := C
 		ring.add_child(_pieces[game.id()])
 	companion = App.module(&"Companion") as Companion
 	if companion != null:
-		companion.settle_at(_nook())
+		var frame := _nook()
+		companion.settle_at(frame, _mouth())
 		companion.come()
 		companion.turned.connect(_on_pet_turned)
+		mat = MatMenu.new()
+		add_child(mat)
+		mat.build(companion, frame, _mouth())
+		mat.toggled.connect(_arrange)
+		mat.named.connect(_label)
 	Events.report(&"hub_opened", {pet_on = companion != null and companion.on, pet = companion.pet if companion != null else &""})
 	if _has_pet() and companion.owed:
 		_presents = companion.offered()
@@ -367,6 +376,10 @@ func _hub() -> StringName:
 		await get_tree().process_frame
 		if get_tree().paused or _opening:
 			continue
+		if _arranging():
+			cued = &""
+			waited = 0.0
+			continue
 		waited += get_process_delta_time()
 		if not ring.opened:
 			if _welcoming:
@@ -387,6 +400,8 @@ func _hub() -> StringName:
 			_demo.aim_pinch((ring.leader() if lit == null else lit).target)
 			if lit != null:   # it found one, and waits for something to happen
 				Onion.line(TOUR_LINES[&"game"], self)
+	if mat != null:
+		mat.set_available(false)
 	_stop_tour()
 	_demo.stop()
 	_subtitles_at(NAN)
@@ -434,6 +449,7 @@ func _make_piece(activity: Summonable) -> Impression:
 
 ## Puts in the menu what the child chooses next: a pet the first time, a present after a game, else a game.
 func _offer() -> void:
+	_popping = false
 	var items: Array[StringName] = Companion.PETS if _to_choose_pet() else _presents
 	if items.is_empty():
 		_offer_games()
@@ -484,12 +500,32 @@ func _has_pet() -> bool:
 	return companion != null and companion.is_here()
 
 
+func _arranging() -> bool:
+	return mat != null and mat.editing
+
+
+## The paw borrows the cauldron. Keep the exact game choices and the next wish when coming back.
+func _arrange(open: bool) -> void:
+	_stop_tour()
+	_demo.stop()
+	ring.visible = not open
+	if open:
+		carry.stop()
+		companion.watch(_mouth())
+	else:
+		if _has_pet():
+			companion.done_asking()
+		ring.wake()
+		_begin_carry()
+
+
 func _to_choose_pet() -> bool:
 	return companion != null and companion.to_choose()
 
 
 ## Staff turned the pet on or off while the child is here.
 func _on_pet_turned() -> void:
+	mat.set_available(false)
 	_presents = []
 	if current != null or state not in [&"hub", &"game"]:
 		return   # the hub looks again when it comes back
@@ -596,8 +632,15 @@ func _after_game(finished: bool, activity: Summonable) -> void:
 ## The pet is happy about [param level], Onion says why, and there is a present to choose.
 func _thank(level: TaskLevel) -> void:
 	_subtitles_at(SUBTITLE_OVER)
+	_brew_presents()
 	_say_thanks(level)   # not awaited: the child may choose at once
 	await ring.rise(_mouth())
+
+
+func _brew_presents() -> void:
+	cauldron_menu.glow = 1.0
+	CauldronPuff.play(self, _mouth())
+	companion.watch(_mouth())
 
 
 func _say_thanks(level: TaskLevel) -> void:
@@ -636,7 +679,7 @@ func _refresh_check_in_offer() -> void:
 
 func _can_pick_check_in() -> bool:
 	return state == &"hub" and _picked == &"" and ring.opened and not ring.turning \
-			and not _touring and not carry.held and not get_tree().paused
+			and not _touring and not carry.held and not get_tree().paused and not _arranging()
 
 
 func _run_check_in(place: Place) -> void:
@@ -723,14 +766,17 @@ func _build_ring() -> void:
 	ring.visible = false   # closed: the child's tap on the cauldron opens it
 	ring.opened = false
 	ring.chosen.connect(func(impression: Impression) -> void:
+		_popping = false
 		_pick(impression.kind))
 	ring.hovered.connect(func(impression: Impression) -> void:
+		if _has_pet() and _choosing_present():
+			companion.watch(impression.bubble.global_position)
 		# A soft glass tink, a note higher up the scale for each bubble along the arc, then its name.
 		var step := ring.impressions.find(impression)
 		_play(&"hover_tink", impression.global_position, Sounds.step(step if step >= 0 else -2))
 		_label(impression.label()))
 	Events.help_requested.connect(_tour)
-	Events.selected.connect(func(_hand: StringName, target: Target, _o: Vector3, _d: Vector3) -> void: _on_press(target, true))
+	Events.selected.connect(func(hand: StringName, target: Target, _o: Vector3, _d: Vector3) -> void: _on_press(target, true, hand))
 	Events.side_menu_pinch.connect(_on_side_menu_pinch)
 	Events.trial_started.connect(func(_trial: StringName, _condition: Dictionary) -> void:
 		if cauldron_menu.in_game:
@@ -743,9 +789,13 @@ func _build_ring() -> void:
 
 
 ## A bubble already lit by proximity also takes a pinch when the ray misses it.
-func _on_lit_pinch(_side: StringName, action: StringName, pressed: bool) -> void:
-	if not pressed or action != &"trigger_click" or App.menu_layer() == Pointer.MENU_LAYER \
-			or _pinch_frame == Engine.get_process_frames():
+func _on_lit_pinch(side: StringName, action: StringName, pressed: bool) -> void:
+	if action != &"trigger_click" or App.menu_layer() == Pointer.MENU_LAYER:
+		return
+	if mat != null and not get_tree().paused and mat.pinch(side, pressed):
+		_pinch_frame = Engine.get_process_frames()
+		return
+	if not pressed or _pinch_frame == Engine.get_process_frames():
 		return
 	var lit := _lit()
 	if lit != null:
@@ -759,9 +809,14 @@ func _on_side_menu_pinch(hand: StringName, target: Target, pressed: bool) -> voi
 		_on_press(target, true)
 
 
-func _on_press(target: Target, pinched: bool) -> void:
+func _on_press(target: Target, pinched: bool, hand := &"right") -> void:
 	if target == null or (pinched and _pinch_frame == Engine.get_process_frames()):
 		return   # this pinch already went to the lit bubble
+	if mat != null and pinched and not get_tree().paused and mat.pinch(hand, true, target):
+		_pinch_frame = Engine.get_process_frames()
+		return
+	if _arranging():
+		return
 	if check_in_board != null and target == check_in_board.offer.target:
 		if pinched and _offered_check_in != null and _can_pick_check_in() and check_in_board.offer.visible:
 			_pinch_frame = Engine.get_process_frames()
@@ -802,8 +857,10 @@ func _on_press(target: Target, pinched: bool) -> void:
 	if not pinched:
 		return   # a bubble is chosen by a pinch (a click on the desktop) only: never by a touch or a hand passing by (Megan, Nov 18)
 	var impression := ring.impression_for(target)
-	if impression != null:
-		ring.press(impression)
+	if impression != null and ring.press(impression):
+		_popping = true
+		if mat != null:
+			mat.set_available(false)
 
 
 ## The bubble a pinch takes now: the pause's lit one, else (in the hub) the menu's.
@@ -895,6 +952,10 @@ func _process(delta: float) -> void:
 	_clock_real += delta
 	if not get_tree().paused:
 		_clock += delta
+	if mat != null:
+		mat.set_available(state == &"hub" and _has_pet() and not companion.presents.is_empty() \
+				and _presents.is_empty() and _picked == &"" and not _opening and ring.opened and not ring.turning \
+				and not _popping and not carry.held and not get_tree().paused)
 	_cauldron_step(delta)
 	if check_in_board != null:
 		check_in_board.visible = not get_tree().paused
@@ -941,6 +1002,8 @@ func _cauldron_step(delta: float) -> void:
 			_label(GAMES)
 	elif want < 0.45:
 		_cauldron_hover = false
+	if _arranging():
+		want = mat.glow()
 	cauldron_menu.update_glow(want, delta)
 
 
@@ -1055,6 +1118,8 @@ func _speak_of_next() -> void:
 		if ring.opened:
 			next.touched()
 		var at := next.global_position if ring.opened else _mouth()
+		if _has_pet():
+			companion.watch(at, true)
 		_play(&"unlock", at)
 		if workshop != null:
 			workshop.attend(at)
@@ -1066,13 +1131,14 @@ func _speak_of_next() -> void:
 		if workshop != null:
 			workshop.attend(null)
 	var by_itself := played.size() < COME_BY_THEMSELVES
-	if state == &"hub" and _picked == &"":
+	if state == &"hub" and _picked == &"" and not _arranging():
 		if _has_pet():
 			await companion.ask(App.head().global_position if by_itself else next.bubble.global_position)
-			if state == &"hub":
+			if state == &"hub" and not _arranging():
 				await Onion.line(_activity(next.kind).next_level().wish, self)
-			companion.done_asking()
-			if not by_itself and state == &"hub" and _picked == &"" and memory.first_time(&"game_bubbles"):
+			if not _arranging():
+				companion.done_asking()
+			if not by_itself and state == &"hub" and _picked == &"" and not _arranging() and memory.first_time(&"game_bubbles"):
 				await Onion.line(TOUR_LINES[&"game"], self)   # the first games came by themselves: this one is in a bubble
 		elif by_itself and not woke:
 			await Onion.line(READY, self)
@@ -1157,6 +1223,9 @@ func _ask_pause() -> StringName:
 ## while the rest dims a little, the teaching hand shows the action, Onion says the line; ~5 s each, on by itself.
 ## Any real action stops it.
 func _tour() -> void:
+	if _arranging():
+		mat.demonstrate()
+		return
 	if _touring or _welcoming or state != &"hub" or _picked != &"" or _opening or get_tree().paused:
 		return
 	_touring = true

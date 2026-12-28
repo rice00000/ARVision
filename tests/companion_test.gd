@@ -201,20 +201,165 @@ func test_every_level_the_workshop_plays_has_a_wish_and_thanks() -> void:
 			expect(not level.wish.is_empty() and not level.thanks.is_empty(), "%s / %s" % [activity.id(), level.id])
 
 
-func test_presents_are_offered_by_turns_and_the_last_four_stand_round_the_pet() -> void:
+func test_presents_are_offered_by_turns_and_a_full_mat_is_left_alone() -> void:
 	await boot()
 	companion = App.module(&"Companion")
 	expect(Companion.PRESENTS.all(func(id: StringName) -> bool: return ItemDef.find(id) != null), "every present exists")
 	companion.load_state({pet = &"pet_dog"})
-	companion.settle_at(Transform3D(Basis.IDENTITY, Vector3(0.0, 0.8, -0.6)))
+	companion.settle_at(Transform3D(Basis.IDENTITY, Vector3(0.0, 0.8, -0.6)), Vector3(-0.2, 0.9, -0.5))
 	for i in Companion.PRESENTS.size():
 		var pair := companion.offered()
 		expect(pair.size() == 2 and pair[0] != pair[1], "two different ones")
 		expect(pair.any(func(id: StringName) -> bool: return not id in companion.presents), "with something new, present %d" % i)
 		await companion.give(pair[0], Vector3(0.0, 1.0, -0.5))
-	var nook := companion.find_child("Nook", true, false)
-	expect_eq(nook.get_child_count(), 2 + Companion.SPOTS.size(), "the mat, the pet and four presents, never a heap")
-	expect((nook.get_node(^"Newest") as Node3D).global_position.y < 0.81, "the newest landed on the table")
+	expect_eq(companion.layout.slots, companion.presents.slice(0, 4), "keeps all four places")
+	expect_eq(companion.layout.stored(companion.presents).size(), 5, "five more in the pot")
+	for i in Companion.SPOTS.size():
+		expect_eq(companion.stands[i].position, Companion.SPOTS[i], "on the mat")
+
+
+# -- the paw on the mat -------------------------------------------------------
+
+func _mat_with(presents: Array[StringName]) -> void:
+	await _to_hub(func() -> void:
+		companion.load_state({pet = &"pet_dog", presents = presents})
+		HubMemory.get_or_make().played.assign([&"real_life", &"shelf", &"dots"]), true)
+	expect(await until(func() -> bool: return hub.mat.visible, 40.0), "paw available with games")
+	await _point_at(hub.mat.paw.global_position)
+	input.click(&"right", &"trigger_click")
+	await wait(0.6)
+	expect(hub.mat.editing and not hub.ring.visible and not hub.carry.enabled, "arranging alone")
+
+
+func _point_at(at: Vector3, distant := false) -> void:
+	var eye := App.head().global_position
+	var from := eye.lerp(at, 0.2) if distant else at + Vector3.BACK * 0.05
+	input.point(&"right", from, at)
+	await frames(3)
+
+
+func _drag(from: Vector3, to: Vector3, distant := false) -> void:
+	await _point_at(from, distant)
+	input.press(&"right", &"trigger_click", true)
+	await frames(3)
+	await _point_at(to, distant)
+	input.press(&"right", &"trigger_click", false)
+	await wait(0.7)
+
+
+func test_the_paw_takes_a_present_to_the_brew_and_back_without_awarding_another() -> void:
+	await _mat_with([&"bowl", &"bed"])
+	var mat := hub.mat
+	var before := _shown()
+	var events := record(Events.reported)
+	await wait(4.0)
+	expect(mat._example != null, "the hand shows how to put the first present away")
+	await _drag(mat.spots[0].global_position, hub._mouth())
+	expect(mat._example == null, "the hand gets out of the way at once")
+	expect_eq(companion.layout.slots, [&"", &"bed", &"", &""], "put away")
+	expect_eq(mat.stock.leader().kind, &"bowl", "a bubble over the pot")
+	Events.help_requested.emit()
+	await frames(3)
+	expect(mat._example != null, "help shows how to bring it back")
+	await _drag(mat.stock.leader().target.global_position, mat.spots[3].global_position)
+	expect_eq(companion.layout.slots, [&"", &"bed", &"", &"bowl"], "out again")
+	expect(mat.stock.impressions.is_empty(), "nothing left in the pot")
+	await _drag(mat.spots[1].global_position, mat.spots[3].global_position)
+	expect_eq(companion.layout.slots, [&"", &"bowl", &"", &"bed"], "swap")
+	await _point_at(mat.paw.global_position)
+	input.click(&"right", &"trigger_click")
+	await frames(3)
+	expect(not mat.editing and hub.ring.visible and hub.carry.enabled, "games and goodbye again")
+	expect_eq(_shown(), before, "same choices")
+	expect(not events.any(func(r: Array) -> bool: return r[0] == &"pet_present"), "no award")
+	await _point_at(hub._mouth())
+	expect(_pet().curious.is_equal_approx(hub._mouth()), "a hand at the cauldron catches its eye")
+	await _point_at(mat.spots[3].global_position)
+	input.click(&"right", &"trigger_click")
+	await wait(0.6)
+	expect(_pet().position.distance_to(Companion.SPOTS[3]) < 0.03, "pinch the bed for a nap")
+	companion.load_state({})
+	Save.reload()
+	expect_eq(companion.layout.slots, [&"", &"bowl", &"", &"bed"], "saved including empty places")
+	expect_eq(companion.presents, [&"bowl", &"bed"], "no copies made")
+
+
+func test_browsing_and_replacing_from_a_distance() -> void:
+	await _mat_with(Companion.PRESENTS)
+	var mat := hub.mat
+	expect(mat.more.visible and mat.stock.impressions.size() == 3, "first three kinds")
+	await _point_at(mat.more.global_position, true)
+	input.click(&"right", &"trigger_click")
+	await wait(0.6)
+	expect_eq(mat.stock.impressions.size(), 2, "another page")
+	var before := companion.layout.slots[0]
+	var bubble := mat.stock.leader()
+	var id := bubble.kind
+	await _drag(bubble.target.global_position, mat.spots[0].global_position, true)
+	expect_eq(companion.layout.slots[0], id, "ray places it")
+	expect(before in companion.layout.stored(companion.presents), "previous item in the pot")
+	await _turn_pet(false)
+	expect(not mat.editing and not mat.visible and hub.ring.visible, "staff can turn it off")
+
+
+func test_invalid_or_interrupted_mat_moves_never_change_the_layout() -> void:
+	await _mat_with([&"toy_ball"])
+	var mat := hub.mat
+	var ball := mat.spots[0].global_position
+	await _drag(ball, App.head().global_position - Vector3.UP * 0.1)
+	expect(companion.stands[0].visible, "outside returns home")
+	await _point_at(ball)
+	input.press(&"right", &"trigger_click", true)
+	await frames(3)
+	expect(not companion.stands[0].visible, "picked up")
+	input.track(&"right", false)
+	await wait(0.3)
+	expect(companion.stands[0].visible, "lost hand returns home")
+	input.track(&"right", true)
+	input.press(&"right", &"trigger_click", false)
+	await _point_at(ball)
+	input.press(&"right", &"trigger_click", true)
+	await _point_at(hub._mouth())
+	App.hold_pause(&"facilitator", true)
+	await frames(3)
+	input.press(&"right", &"trigger_click", false)
+	App.hold_pause(&"facilitator", false)
+	await wait(0.4)
+	expect(not mat.editing and companion.stands[0].visible, "pause cancels a drag")
+	expect_eq(companion.layout.slots, [&"toy_ball", &"", &"", &""], "unchanged")
+
+
+func test_a_mat_drop_waits_out_a_brief_gap_and_staff_can_start_a_game_while_arranging() -> void:
+	await _mat_with([&"bed"])
+	var mat := hub.mat
+	await _point_at(mat.spots[0].global_position)
+	input.press(&"right", &"trigger_click", true)
+	await _point_at(hub._mouth())
+	input.press(&"right", &"trigger_click", false)
+	await wait(0.06)
+	input.press(&"right", &"trigger_click", true)
+	await _point_at(mat.spots[2].global_position)
+	input.press(&"right", &"trigger_click", false)
+	await _point_at(hub._mouth())
+	await wait(0.2)
+	expect_eq(companion.layout.slots[2], &"bed", "only the final release counted, at the moment of letting go")
+	await staff("play", {game = "shelf"})
+	expect(await until(func() -> bool: return App.session.running, 40.0), "staff started the game")
+	expect(not mat.visible and not mat.editing and not _out(), "no mat or pet over the game")
+
+
+func test_the_paw_cannot_interrupt_a_game_already_chosen() -> void:
+	await _mat_with([&"bed"])
+	var mat := hub.mat
+	input.click(&"right", &"trigger_click")
+	await frames(3)
+	expect(mat.visible and not mat.editing, "back to games")
+	Events.selected.emit(&"right", hub.ring.leader().target, Vector3.ZERO, Vector3.FORWARD)
+	await frames(3)
+	input.click(&"right", &"trigger_click")
+	await frames(3)
+	expect(not mat.visible and not mat.editing, "no paw during the pop")
+	expect(await until(func() -> bool: return hub.state == &"game", 5.0), "the chosen game starts")
 
 
 # -- an open palm -------------------------------------------------------------

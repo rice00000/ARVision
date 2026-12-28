@@ -9,7 +9,7 @@ The children are learning to see, so the menu is few, big, solid and still.
 - **The first three games start by themselves,** with or without a pet. Blind tests with AI playing the child: "put each toy in its place" next to bubbles, with no toy or shelf in sight, was the moment they were lost. A tap on the cauldron, or leaving a game early, still brings the menu.
 - **One pinch plays.** The level is the child's next one (`Summonable.recommended`). Staff start any other game or level from their page.
 - **Bubbles:** white behind games, dark behind pets and presents. Opaque, dark rim, never overlapping, never moving by themselves; the thing inside stirs while a hand is near.
-- **Pet:** on the table between games. It asks for the game straight ahead; a finished game brings a present to choose. [The pet](pet.md).
+- **Pet:** on the table between games. It asks for the game straight ahead and a finished game brings a present to choose. Pinch the paw to [arrange presents](pet.md#arranging-presents). While arranging, the cauldron offers stored presents, the gear stays seated and the check mark restores the game choices.
 - **Pause:** ▶ and ✕ over the cauldron. They wait for the child.
 - **Help:** a hand that stays on a bubble without pinching is shown how, and told once. A raised hand, or a pinch on Onion while it is quiet. In the hub Onion shows what the hands can do; in a game it asks for the next hint.
 - **Opening:** a child who cannot tap the cauldron, pick the gear up or set it in is helped after 45 s: Onion does it, the log says `entry_helped`.

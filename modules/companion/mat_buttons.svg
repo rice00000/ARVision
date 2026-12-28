@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="768" height="256" viewBox="0 0 768 256">
+  <!-- Paw, done, more. Each medallion is one 256px frame. -->
+  <g fill="#183842" stroke="#15252a" stroke-width="10">
+    <circle cx="128" cy="128" r="120"/>
+    <circle cx="384" cy="128" r="120"/>
+    <circle cx="640" cy="128" r="120"/>
+  </g>
+  <g fill="none" stroke="#ffce78" stroke-width="12">
+    <circle cx="128" cy="128" r="109"/>
+    <circle cx="384" cy="128" r="109"/>
+    <circle cx="640" cy="128" r="109"/>
+  </g>
+  <g fill="#fff5da">
+    <ellipse cx="65" cy="107" rx="17" ry="24" transform="rotate(-25 65 107)"/>
+    <ellipse cx="104" cy="77" rx="18" ry="26" transform="rotate(-11 104 77)"/>
+    <ellipse cx="152" cy="77" rx="18" ry="26" transform="rotate(11 152 77)"/>
+    <ellipse cx="191" cy="107" rx="17" ry="24" transform="rotate(25 191 107)"/>
+    <path d="M128 111 C102 111 94 134 76 156 C60 180 77 207 102 199 Q128 190 154 199 C179 207 196 180 180 156 C162 134 154 111 128 111Z"/>
+  </g>
+  <g fill="none" stroke="#fff5da" stroke-width="29" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M322 128 L367 173 L447 87"/>
+    <path d="M578 128 H702 M652 77 L703 128 L652 179"/>
+  </g>
+</svg>
