@@ -1,6 +1,6 @@
 class_name EntryMotionDev
 extends Node3D
-## Dev controls for the coherence of the next round.
+## The current dot settings and the staff's controls for the next round.
 
 const STEP := 5.0
 
@@ -49,7 +49,16 @@ func pin(percent: float) -> void:
 
 func _refresh() -> void:
 	var on := not is_nan(App.session.pinned)
-	_readout.text = "DEV · coherence %d %% %s" % [roundi(coherence()), "(pinned, next round)" if on else "(auto)"]
+	var next := "Next %.1f%% (%s)" % [coherence(), "pinned" if on else "auto"]
+	var trial := App.session.trial
+	if not trial or not trial.is_running() or App.session.block != _block:
+		_readout.text = "DEV · Coherence · " + next
+		return
+	var condition := trial.condition
+	var shown := float(condition.value(&"coherence_shown")) * 100.0
+	var radius_mm := float(condition.value(&"dot_radius")) * 1000.0
+	_readout.text = "DEV · Coherence %.1f%% · r %.1f mm%s\n%s" % [
+		shown, radius_mm, " (help)" if trial.help_level > 0 else "", next]
 
 
 func _button(text: String, at: Vector3, id: StringName, wide: float) -> void:

@@ -177,7 +177,8 @@ func _run_block(announce_plan: bool, show_round_dots: bool) -> void:
 	trial.tutorial_intro = block.intro
 	App.stage.add_child(trial)
 	if show_round_dots and block.rounds > 1:
-		_dots = RoundDots.new(block.rounds)
+		var show_steps := def.id == &"motion_demo" and block.ladder != null and not block.probe
+		_dots = RoundDots.new(block.rounds, block.ladder.steps.size() if show_steps else 0)
 		App.stage.add_child(_dots)
 		_dots.place(App.reality.in_front(0.85, -0.36))
 	if announce_plan and block.probe:
@@ -190,7 +191,7 @@ func _run_block(announce_plan: bool, show_round_dots: bool) -> void:
 		condition.view = App.reality.view.to_log()
 		trial.begin(condition)
 		if _dots:
-			_dots.show_round(round_index)
+			_dots.show_round(round_index, condition.step, condition.size_scale)
 		var result: Array = await trial.ended
 		if _again:
 			_again = false
