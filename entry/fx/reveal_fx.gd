@@ -2,8 +2,8 @@ class_name RevealFx
 extends Node3D
 ## The reveal's light (Effects chat, Nov 16; Megan picked direction A and asked for walls and floor).
 ##
-## A soft front of warm light leaves the socket and travels ON the table (cut off by its edges,
-## which light up as it touches them). Where the Quest's room scan gave the floor and walls, the
+## A soft front of warm light leaves the socket and fades out before it reaches the edges of the
+## work plane, which may be an invisible patch in passthrough. Where a scan gave the floor and walls, the
 ## same front spills on over them: wider, fainter, slower-looking, never above [constant WALL_CAP]
 ## over the floor, and the floor under the table stays dark (the scan's flat planes cannot know a
 ## real table stands over the floor). Without a scan it is the table only.
@@ -35,7 +35,7 @@ const TINT := Color(1.0, 0.86, 0.55)
 static var specks := true
 const SPECKS_PER_SECOND := 90.0
 const SPECK_LIFE := 1.8
-const SPECK_SIZE := 0.022
+const SPECK_SIZE := 0.014
 const SPECK_COLOUR := Color(1.0, 0.93, 0.72)   # paler than the band, so they read on warm wood
 
 ## The front on the table, and on the room (metres from the socket), as last stepped.
@@ -129,20 +129,26 @@ func _speckle(t: float) -> void:
 	if t <= _seconds and table_radius > 0.02:
 		_owed += dt * SPECKS_PER_SECOND * (0.4 + 0.6 * table_radius / maxf(_reach, 0.01))
 		var inverse := frame.affine_inverse()
-		var tries := 0
-		while _owed >= 1.0 and tries < 40:
-			tries += 1
+		# Keep only the fractional remainder. Once the wave leaves the table, missed
+		# sparks must not queue up or bunch together on the last sliver of light.
+		var count := int(_owed)
+		_owed -= count
+		for attempt in mini(count * 4, 40):
+			if count == 0:
+				break
 			var angle := randf() * TAU
 			var r := table_radius * randf_range(0.82, 1.0)
 			var at := _origin + (frame.basis.x.normalized() * cos(angle) + frame.basis.z.normalized() * sin(angle)) * r
 			var local := inverse * at
-			if absf(local.x) > _table.size.x * 0.5 or absf(local.z) > _table.size.y * 0.5:
-				continue   # past the table's edge: no motes in mid-air
-			_owed -= 1.0
+			# Follow the wave's elliptical falloff. Thin the sparks out before they trace the plane.
+			var radius_sq := (Vector2(local.x, local.z) * 2.0 / _table.size).length_squared()
+			if radius_sq >= 1.0 or randf() < smoothstep(0.3, 1.0, radius_sq):
+				continue
+			count -= 1
 			_mote_at.append(frame * Vector3(local.x, 0.004, local.z))
 			_mote_vel.append(up * randf_range(0.035, 0.08) + Vector3(randf_range(-0.01, 0.01), 0.0, randf_range(-0.01, 0.01)))
 			_mote_age.append(0.0)
-			_mote_size.append(randf_range(0.6, 1.3))
+			_mote_size.append(randf_range(0.45, 1.25))
 	var mesh := _motes.multimesh
 	var shown := 0
 	var k := 0
@@ -156,8 +162,9 @@ func _speckle(t: float) -> void:
 		if shown < mesh.instance_count:
 			var u := _mote_age[k] / SPECK_LIFE   # in, a soft glow, out: a twinkle, never a flash
 			var alpha := smoothstep(0.0, 0.2, u) * (1.0 - smoothstep(0.55, 1.0, u)) * 0.95
-			mesh.set_instance_transform(shown, Transform3D(Basis().scaled(Vector3.ONE * _mote_size[k]), _mote_at[k]))
-			mesh.set_instance_color(shown, Color(SPECK_COLOUR, alpha))
+			var size := _mote_size[k] * (1.0 - 0.5 * u)
+			mesh.set_instance_transform(shown, Transform3D(Basis().scaled(Vector3.ONE * size), _mote_at[k]))
+			mesh.set_instance_color(shown, Color(SPECK_COLOUR.lerp(TINT, u), alpha))
 			shown += 1
 		k += 1
 	mesh.visible_instance_count = shown
@@ -200,9 +207,11 @@ func _plane(surface: Surface, kind: StringName, table: Surface) -> ShaderMateria
 	material.set_shader_parameter(&"band", 0.09 if is_table else 0.2)
 	material.set_shader_parameter(&"strength", 0.35 if is_table else 0.3 * room)
 	material.set_shader_parameter(&"afterglow", 0.10 if is_table else 0.05 * room)
-	material.set_shader_parameter(&"edge_strength", 0.30 if is_table else 0.15 * room)
-	material.set_shader_parameter(&"edge_width", 0.03 if is_table else 0.06)
-	if not is_table:
+	if is_table:
+		material.set_shader_parameter(&"table_wave", true)
+	else:
+		material.set_shader_parameter(&"edge_strength", 0.15 * room)
+		material.set_shader_parameter(&"edge_width", 0.06)
 		material.set_shader_parameter(&"far_from", _reach)
 		material.set_shader_parameter(&"far_to", _reach + 2.0)
 		material.set_shader_parameter(&"far_alpha", 0.45)
