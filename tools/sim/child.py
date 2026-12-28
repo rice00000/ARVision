@@ -339,6 +339,8 @@ class Child:
             ahead = add(body.neck, body.direction((math.sin(math.radians(yaw)), -0.3, -math.cos(math.radians(yaw)))))
             self.actor.face(ahead)
             self.actor.wait(1.0)  # the detector looks twice a second
+            if self.result(started) is not None:
+                return
             named = self.real_object(started, self.actor.observe())
             if named:
                 return named
