@@ -18,7 +18,8 @@ var _rest := Vector3.ONE
 var _inside: Dictionary[StringName, bool] = {}
 var _last_tip: Dictionary[StringName, Vector3] = {}
 var _tween: Tween
-var _sound := AudioStreamPlayer3D.new()
+# Staff can switch scenes before the opening guide ever joins the tree.
+@onready var _sound := AudioStreamPlayer3D.new()
 
 
 func setup(model: Node3D) -> void:
