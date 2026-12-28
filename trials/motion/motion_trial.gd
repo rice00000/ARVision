@@ -134,7 +134,7 @@ func _setup(round_condition: TrialCondition) -> void:
 	instruct("Put your hand on the ball. Watch the dots. Throw it the way most dots go.", false)
 	Events.trajectory_dynamic.emit(&"throw_ball", _ball.pose, {kind = "throw_ball", radius_m = _ball.radius(), compact = true})
 	if break_wall and condition.step > 0 and not condition.probe and MotionTutorial.needed():
-		_replay_tutorial(tutorial_intro)
+		_teach()
 	else:
 		_offer_ball(REMIND_GRAB_FIRST if condition.round_index == 0 and not break_wall and not condition.probe else REMIND_GRAB_AFTER)
 
@@ -423,15 +423,12 @@ func layout() -> Dictionary:
 		heading = HEADINGS[maxi(_tutorial.heading, 0)] if _tutorial else condition.value(&"heading")}
 
 
-func _replay_tutorial(text: String) -> void:
-	if not break_wall:
-		say(text)
-		return
+func _teach() -> void:
 	_tutorial_active = true
 	_clear()
 	_tutorial = MotionTutorial.new()
 	add_child(_tutorial)
-	_tutorial.play(condition, _frame, null, text)
+	_tutorial.play(condition, _frame, null, tutorial_intro)
 	await _tutorial.settled
 	_tutorial = null
 	if not is_running():

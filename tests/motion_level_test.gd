@@ -6,10 +6,12 @@ const STEADY := preload("res://content/ladders/global_motion.steady_flow.tres")
 const MIXED := preload("res://content/ladders/global_motion.mixed_flow.tres")
 
 
-func _play(ladder: Ladder, probe := false) -> RoundDots:
+func _play(ladder: Ladder, probe := false, first_visit := false) -> RoundDots:
 	var plan := plan_of(WALL, 9, probe)
 	plan.blocks[0].ladder = ladder
 	await boot(plan)
+	if first_visit:
+		MotionTutorial.forget()
 	App.session.run()
 	await until(func() -> bool: return App.session.trial != null and App.session.trial.is_running())
 	return App.stage.get_node(^"RoundDots")
@@ -42,9 +44,8 @@ func test_the_meter_shows_the_step_even_when_coherence_does_not_change() -> void
 
 
 func test_teaching_and_check_ins_do_not_show_a_difficulty() -> void:
-	var row := await _play(MIXED)
+	var row := await _play(MIXED, false, true)
 	expect_eq((row.get_node(^"Difficulty/Step") as Label3D).text, "1/8", "uses this ladder's length")
-	App.session.trial._replay_tutorial("")
 	expect(not row.visible, "practice has no round or difficulty")
 	(App.session.trial.get_node(^"MotionTutorial") as MotionTutorial).stop()
 	expect(row.visible, "the round resumes")

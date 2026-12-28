@@ -126,10 +126,7 @@ static func stimuli() -> Dictionary:
 		return {targets = [], markers = [], cloud = null, named = "", layout = null}
 	var targets := []
 	var markers := []
-	var tutorial := trial.get_node_or_null(^"ReplayTutorial")
 	for node: Node3D in trial.find_children("*", "Node3D", true, false):
-		if tutorial and tutorial.is_ancestor_of(node):
-			continue
 		if node is Target:
 			targets.append(target(node))
 		elif node is MeshInstance3D and not node.get_parent() is Target:

@@ -1,5 +1,5 @@
 {
-  "fingerprint": "14a6a1d1a9d5e4364b44563280ed834a42bdb4f101801ac373d8f43d2fc90258",
+  "fingerprint": "6c1e5ff7eff6fca3076081ca9d5d2fce6ca2d6086747d5f3bc93178c510aa2fc",
   "clips": {
     "0": "res://content/voice/generated/89e11fe5c6b05d702fe71160.ogg",
     "1": "res://content/voice/generated/e03341765602c2c5374a4524.ogg",
@@ -266,7 +266,6 @@
     "ready to study": "res://content/voice/generated/8ec273359463ead5818a2c2c.ogg",
     "refrigerator": "res://content/voice/generated/91e224617202cdfe294f82f7.ogg",
     "remote": "res://content/voice/generated/34aa41d5ae5e79d9f6d8997f.ogg",
-    "replay tutorial": "res://content/voice/generated/146fb0d803a1cb0101b55ead.ogg",
     "return to your game": "res://content/voice/generated/2bca7ac92251bf558050739c.ogg",
     "reveal": "res://content/voice/generated/bbe013719299375388d23994.ogg",
     "right": "res://content/voice/generated/4828213827d60d63d863327a.ogg",
@@ -1232,10 +1231,6 @@
         "keep playing": [
           "आगे खेलो",
           "res://content/voice/generated/321ab87113720f563b02ad21.ogg"
-        ],
-        "replay tutorial": [
-          "फिर से सीखो",
-          "res://content/voice/generated/154d33c1a78198548b6cdcda.ogg"
         ],
         "choose a game": [
           "एक खेल चुनो।",

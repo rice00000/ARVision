@@ -892,7 +892,7 @@ func test_the_first_visit_does_not_claim_success_after_a_time_out() -> void:
 	expect(_said_line(said, "We can come back to these."), "the not-all-won line (Scene 8)")
 
 
-func test_the_motion_route_starts_play_and_replays_the_tutorial_on_request() -> void:
+func test_the_motion_route_reminds_a_returning_child_without_restarting_the_lesson() -> void:
 	await _boot_entry()
 	await _to_setup_panel()
 	var said := record(Events.said)
@@ -904,21 +904,12 @@ func test_the_motion_route_starts_play_and_replays_the_tutorial_on_request() -> 
 	var plan := task.level_by_id(&"steady_flow").plan
 	expect_eq(App.session.plan, plan, "Onion plays the same Steady Flow level as the menu")
 	expect(not _said_line(said, "So many little dots. It all looks a bit jumbled, doesn't it?"), "no automatic introduction on return")
-	expect(not _said_line(said, plan.blocks[0].intro), "the tutorial waits for a press")
+	expect(not _said_line(said, plan.blocks[0].intro), "no second lesson")
 	var trial := App.session.trial
-	var replay := trial.find_child("replay_tutorial", true, false) as UITarget
-	expect(replay != null, "there is a replay tutorial button")
-	if replay:
-		var ended := record(Events.trial_ended)
-		await select(replay.global_position)
-		expect(_said_line(said, plan.blocks[0].intro), "pinching the replay button plays the lesson")
-		expect(not trial.find_children("*", "MotionTutorial", true, false).is_empty(), "a demonstration runs on demand")
-		var elapsed := trial.seconds()
-		await wait(0.5)
-		expect_eq(trial.seconds(), elapsed, "watching the example does not spend round time")
-		expect(ended.is_empty(), "the example does not answer the round")
-		(trial.find_child("MotionTutorial", true, false) as MotionTutorial).stop()
-		expect(await until(func() -> bool: return trial.seconds() > elapsed, 10.0), "the same round resumes")
+	var id := trial.condition.round_id
+	expect(await until(func() -> bool: return _said_line(said, Motion.WALL_GRAB_LINE), 15.0), "a reminder without a press")
+	expect_eq(trial.condition.round_id, id, "same round")
+	expect(trial.answers == 0 and not trial._tutorial_active, "no answer and no lesson")
 
 
 func test_the_closing_and_the_first_success_line_once() -> void:

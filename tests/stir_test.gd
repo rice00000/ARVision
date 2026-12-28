@@ -249,7 +249,9 @@ func test_a_pinch_at_a_shape_never_presses_the_button_behind_it() -> void:
 			spot = toy.global_position
 			break
 	var along := (spot - (App.head().global_position + Vector3.DOWN * 0.2)).normalized()
-	var button: Node3D = trial.get("_tutorial_button")
+	var button := EntryButton.new()
+	app.add_child(button)
+	button.setup("Menu", &"menu", Color.WHITE, Vector2(0.2, 0.06), 0.01)
 	button.global_transform = Transform3D(Basis.looking_at(along), spot + along * 0.3)
 	await wait(0.1)
 	var pressed := record(Events.selected)

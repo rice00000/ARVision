@@ -77,7 +77,6 @@ var _cue := SpokenCue.new()
 var _waiting := 0.0
 var _repeated := false
 var _demonstrated := false
-var _tutorial_button: EntryButton
 ## The teaching hand plays and the round's clock stands still.
 var _tutorial_active := false:
 	set(on):
@@ -91,11 +90,7 @@ func _ready() -> void:
 	add_to_group(GROUP)
 	Events.selected.connect(func(hand: StringName, target: Target, origin: Vector3, direction: Vector3) -> void:
 		if _live():
-			if _tutorial_button and target == _tutorial_button.target:
-				_tutorial_button.flash()
-				_replay_tutorial(tutorial_intro if not tutorial_intro.is_empty() else _instruction)
-			else:
-				_on_selected(hand, target, origin, direction))
+			_on_selected(hand, target, origin, direction))
 	Events.touched.connect(func(hand: StringName, target: Target) -> void:
 		if _live():
 			_on_touched(hand, target))
@@ -138,16 +133,6 @@ func begin(round_condition: TrialCondition) -> void:
 	_instruction = ""
 	step_changed()
 	_setup(condition)
-	if not condition.probe and (not tutorial_intro.is_empty() or not _instruction.is_empty()):
-		if _tutorial_button == null:
-			_tutorial_button = EntryButton.new()
-			_tutorial_button.name = "ReplayTutorial"
-			add_child(_tutorial_button)
-			_tutorial_button.setup("Replay tutorial", &"replay_tutorial", Color(0.24, 0.31, 0.40), Vector2(0.20, 0.052), 0.01, 34)
-			_tutorial_button.target.show_ray = false
-		_tutorial_button.global_transform = App.reality.in_front(0.85, -0.36).translated_local(Vector3(-0.42, 0.0, 0.0))
-		_tutorial_button.show()
-		_tutorial_button.target.collision_layer = Pointer.UI_LAYER
 	App.reality.focus_on(focus_point())
 	_arm_hint()
 	Events.trial_started.emit(condition.trial, condition.to_log())
@@ -159,7 +144,6 @@ func finish(success: bool, extra: Dictionary = {}) -> void:
 		return
 	_running = false
 	_cue.cancel()
-	_hide_tutorial()
 	var data := condition.to_log()
 	data.merge(_measures(), true)
 	data.first_try = success and unaided()
@@ -176,7 +160,6 @@ func abandon(why: StringName) -> void:
 		return
 	_running = false
 	_cue.cancel()
-	_hide_tutorial()
 	_teardown()
 	Events.report(&"round_abandoned", _measures().merged({trial = condition.trial, round = condition.round_index,
 		round_id = condition.round_id, why = why}))
@@ -370,10 +353,6 @@ func _teardown() -> void:
 	pass
 
 
-func _replay_tutorial(text: String) -> void:
-	say(text)
-
-
 ## Show help at [param level], 1 = gentlest, up to [member TrialDef.max_hint].
 func _hint(_level: int) -> void:
 	pass
@@ -448,12 +427,6 @@ func _process(delta: float) -> void:
 
 func _live() -> bool:
 	return _running and not _tutorial_active and not get_tree().paused
-
-
-func _hide_tutorial() -> void:
-	if _tutorial_button:
-		_tutorial_button.hide()
-		_tutorial_button.target.collision_layer = 0
 
 
 func _has_help() -> bool:

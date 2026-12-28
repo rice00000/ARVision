@@ -110,6 +110,5 @@ func test_every_level_card_name_is_baked() -> void:
 	_baked("Scroll down")
 
 
-func test_entry_and_play_buttons_are_baked() -> void:
-	for text in ["Replay tutorial", "Play again"]:
-		_baked(text)
+func test_play_again_is_baked() -> void:
+	_baked("Play again")

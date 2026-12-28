@@ -228,12 +228,6 @@ func _show_wave(restart_hint := true) -> void:
 		_lesson.tween_callback(_arm_hint)
 
 
-func _replay_tutorial(text: String) -> void:
-	say(text)
-	if _turn_time >= TURN_TIME and help_level == 0:
-		_show_wave()
-
-
 func _shown_hand() -> Vector3:
 	return _carousel.to_global(Vector3(lerpf(-0.12, 0.12, _across), -0.058, 0.155))
 
