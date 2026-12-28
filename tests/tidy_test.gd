@@ -42,6 +42,26 @@ func _cell(trial: Trial, key: String) -> int:
 	return (trial.get("_cell_key") as Array).find(key)
 
 
+func test_the_shelf_grain_keeps_its_scale_on_each_face_without_triplanar_shading() -> void:
+	var trial := await _start()
+	var boards := 0
+	for part in trial.get("_shelf").get_children():
+		if not part is MeshInstance3D or part.material_override.albedo_texture != TRIAL.WOOD_TEXTURE:
+			continue
+		boards += 1
+		expect(not part.material_override.uv1_triplanar, "the wood uses ordinary UVs on Quest")
+		var arrays: Array = part.mesh.surface_get_arrays(0)
+		var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+		var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		for i in range(0, indices.size(), 3):
+			for edge in 3:
+				var a := indices[i + edge]
+				var b := indices[i + (edge + 1) % 3]
+				expect(is_equal_approx(uv[a].distance_to(uv[b]), vertices[a].distance_to(vertices[b])), "no stretched grain")
+	expect(boards > 0, "the shelf still has its wood texture")
+
+
 func test_every_thing_has_its_sticker_and_all_are_in_reach() -> void:
 	var trial := await _start(1, 1.0)
 	var keys: Array = trial.get("_cell_key")

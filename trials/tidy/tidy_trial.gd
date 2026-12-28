@@ -712,7 +712,6 @@ func _build_shelf() -> void:
 	var wood := StandardMaterial3D.new()
 	wood.albedo_texture = WOOD_TEXTURE
 	wood.roughness = 0.95
-	wood.uv1_triplanar = true
 	wood.uv1_scale = Vector3.ONE * 2.0
 	_box(Vector3(wide, high, 0.01), Vector3(0.0, -_below + high * 0.5, back - 0.005), wood)
 	for row in ROWS + 1:
@@ -842,11 +841,30 @@ func _box(size: Vector3, at: Vector3, material: StandardMaterial3D, angle := 0.0
 	var box := BoxMesh.new()
 	box.size = size
 	var part := MeshInstance3D.new()
-	part.mesh = box
+	part.mesh = _wood_mesh(box) if material.albedo_texture else box
 	part.material_override = material
 	part.position = at
 	part.rotation.z = angle
 	_shelf.add_child(part)
+
+
+## Each board face lies on one axis. Project the grain once in local metres so the first
+## shelf frame on Quest can use the ordinary textured material without a triplanar shader.
+static func _wood_mesh(box: BoxMesh) -> ArrayMesh:
+	var arrays := box.get_mesh_arrays()
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	for i in vertices.size():
+		var p := vertices[i]
+		match normals[i].abs().max_axis_index():
+			Vector3.AXIS_X: uv[i] = Vector2(-p.z, -p.y)
+			Vector3.AXIS_Y: uv[i] = Vector2(p.x, p.z)
+			Vector3.AXIS_Z: uv[i] = Vector2(p.x, -p.y)
+	arrays[Mesh.ARRAY_TEX_UV] = uv
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
 
 
 static func _flat(colour: Color) -> StandardMaterial3D:
