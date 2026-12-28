@@ -126,15 +126,6 @@ func _show(next: StringName) -> void:
 	_build()
 
 
-## Polish V2: the subtitle shows just above the panel's top edge ([param top], panel units), not on its title.
-func _subtitle_slot(top: float) -> void:
-	var slot := Marker3D.new()
-	slot.name = "SubtitleSlot"
-	slot.position = Vector3(0, top + 0.07, 0)
-	slot.add_to_group(App.SUBTITLE_SLOT)
-	_panel.add_child(slot)
-
-
 func _clear_panel() -> void:
 	for child in _panel.get_children(): child.free()
 
@@ -143,7 +134,6 @@ func _build() -> void:
 	if not is_open: return
 	_clear_panel()
 	HomeUI.box(_panel, Vector3(0.68, 0.53, 0.025), Vector3(0, 0, -0.05), HomeUI.INK)
-	_subtitle_slot(0.265)
 	if page == &"menu":
 		HomeUI.label(_panel, "MENU", Vector3(0, 0.10, 0), 44)
 		HomeUI.button(_panel, &"menu_resume", "Close", "Return to your game.", Vector3(0.265, 0.17, 0), "cross")

@@ -19,7 +19,6 @@ var _status := Node3D.new()
 var _title: Label3D
 var _instruction: Label3D
 var _progress: Label3D
-var _subtitle := Marker3D.new()
 var _motion := false
 var _marks: Array[MeshInstance3D] = []
 var _fill := StandardMaterial3D.new()
@@ -43,8 +42,6 @@ func _ready() -> void:
 	_instruction = _label(_status, "", Vector3(-0.21, -0.005, 0.008), 27, MUTED)
 	_progress = _label(_status, "", Vector3(-0.21, -0.035, 0.008), 24, GOLD)
 	_progress.name = "Progress"
-	_status.add_child(_subtitle)
-	_subtitle.add_to_group(App.SUBTITLE_SLOT)
 	_status.add_child(back)
 	back.position = Vector3(0.145, 0.005, 0.009)
 	back.setup("Back to games", &"hub_check_in_back", TEAL, Vector2(0.142, 0.048), 0.008, 28)
@@ -77,7 +74,6 @@ func place_offer(menu_at: Vector3) -> void:
 
 func begin(place: Place) -> void:
 	_motion = _is_motion(place)
-	_subtitle.position = Vector3(0.0, -0.133 if _motion else 0.121, 0.0)
 	var focus := App.reality.in_front(1.0).origin if _motion \
 			else App.reality.work_surface().transform.origin + Vector3.UP * 0.1
 	place_status(focus)
@@ -93,7 +89,7 @@ func begin(place: Place) -> void:
 	show_round(0, place.check_in.blocks[0].trial.skill)
 
 
-## Settle the board in the direction of the real work, with room for the work and the guide's captions.
+## Face the board towards the task, clear of the work area.
 func place_status(focus: Vector3) -> void:
 	var eye := App.reality.placement_frame().origin
 	var towards := focus - eye

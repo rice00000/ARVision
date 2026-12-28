@@ -1,7 +1,5 @@
 extends Node
-## Layout chat, round 3: the teaching hand at three sizes over its targets (how much of each it
-## covers from a seated child's eyes), and the subtitle in the first visit at Wei's setting and the
-## proposed one. Pictures to build/round3/. Not part of the game.
+## Seated views of the teaching hand, opening, first visit and wall. Pictures to build/round4/.
 ##   xvfb-run -a -s "-screen 0 1280x800x24" godot --rendering-driver opengl3 --xr-mode off --path . res://tools/round4_shots.tscn -- --profile=test_capture
 
 
@@ -90,14 +88,12 @@ func _hands(zones: bool) -> void:
 			_entry.toggle_zones()
 
 
-## The first visit seated: Onion at rest beside the shelf, the cauldron hidden, the subtitle at today's
-## setting and the proposed one, looking at the things, the shelf's first row and Onion.
+## The first visit from a seat, looking at the things, the shelf and Onion.
 func _visit() -> void:
 	await _pause(3.0)   # the opening has been up a while: the first visit's scene has been loading in the background
 	_entry.jump_to(&"shelf")
 	await _until(func() -> bool: return App.main.current_scene == &"first_visit" and not App.main.switching, 900)
 	await _pause(3.5)
-	var voice := App.module(&"Voice")
 	var trial := App.session.trial as Node3D
 	var things: Array = trial.get("_things") if trial != null else []
 	var middle := Vector3.ZERO
@@ -106,17 +102,11 @@ func _visit() -> void:
 	middle /= maxf(things.size(), 1)
 	var shelf := trial.get("_shelf") as Node3D
 	var onion: Node3D = (App.main.get_node(^"Workshop") as Workshop).onion
-	var layout: EntryLayout = _entry.get("_layout") if is_instance_valid(_entry) else null
-	for setting: Array in [[25.0, 20.0, "now"], [36.0, 12.0, "proposed"]]:
-		voice.above_gaze = setting[0]
-		voice.above_horizon = setting[1]
-		var spots := {things = middle, row1 = shelf.global_position + Vector3.UP * 0.1, onion = onion.global_position}
-		for look: String in spots:
-			_look_at(spots[look])
-			Events.say("Can you find a place for one of these?")
-			await _pause(0.5)
-			await _save("visit_%s_%s" % [setting[2], look])
-	get_tree().quit()
+	var spots := {things = middle, row1 = shelf.global_position + Vector3.UP * 0.1, onion = onion.global_position}
+	for look: String in spots:
+		_look_at(spots[look])
+		await _pause(0.5)
+		await _save("visit_%s" % look)
 
 
 func _look_at(at: Vector3) -> void:

@@ -44,7 +44,7 @@ signal profile_closing
 
 # -- what the child sees and hears --------------------------------------------
 
-## The guide speaks. Voice shows it as a subtitle and reads it aloud.
+## Voice reads the guide's line aloud.
 signal said(text: String)
 ## A response was judged: &"good", &"bad" or &"hint". Feedback answers with a
 ## sound and a mark at [param at]: never colour alone.

@@ -40,7 +40,7 @@ set by the child's measured reach); the child's reach is measured in setup step 
   code in `entry.gd` (constants `CAULDRON_*`, `SHELF_*`, `PANEL*`, `SOCKET_*`, `GEAR_*SCALE`, and `_cauldron_on_table`,
   `_cauldron_spot`, `_shelf_to_the_side`, `_clearance`, `_mechanism_spot`, `_slot_clearance`, `_aside_spot`, `_beside_shelf`,
   `_gear_rest`), the setup panel and dev buttons (`setup_panel.gd`, `entry_button.gd`, `_step_*`, `_debug_buttons`, `_dev_jumps`),
-  `tests/entry_layout_test.gd`. For Wei's World UI (the task menu, level announcements, guide, subtitles in `world/` and
+  `tests/entry_layout_test.gd`. For Wei's World UI (the task menu, level announcements, guide in `world/` and
   `modules/`) C produces PROPOSALS with pictures first and edits only what Megan approves, on its own branch: Wei's files move.
 * Everyone: do not rewrite `tests/entry_test.gd`; fix it only where your change breaks it. Each chat works on its own branch from the
   same base (`entry-interaction`, `entry-story`, `entry-layout`) and **never touches Megan's working tree**: deliver by fetching a
@@ -127,7 +127,7 @@ API changes: Carry gained (nothing removed): `configure(floor_y, eyes, reach, ya
   `create_tween()` in a part keeps running after a jump button cuts in. Things a part leaves lying around should join the
   group `entry_transient`.
 * A line spoken with `say()` waits for the Voice module's `line_finished`. A line with no baked clip warns and ends after
-  its subtitle time. New lines are baked when Megan opens the project in Godot (`Speech: ready` in the editor) and the new
+  a short delay. New lines are baked when Megan opens the project in Godot (`Speech: ready` in the editor) and the new
   `content/voice/generated/*.ogg` + `index.json` changes must be committed.
 * Input without a headset: mouse = right hand, left-click = pinch, wheel = hand distance, W/A/S/D/Q/E move the head, arrow keys
   look, R resets; `Entry.poke_in_sim` (tests set it) lets a fingertip press things in the sim.
@@ -216,9 +216,7 @@ bigger); every check line says its state without colour: a tick and dimmed when 
 line still waiting stays bright with its dot breathing (what to do now); a line at the foot: "To press: aim the hand ray at a button, then pinch." The panel stands 12 cm above the eyes so its buttons stay above the shelf
 in view.
 
-**Not done** (next): the UI audit and proposals for Wei's World (task menu, level announcements, subtitles: when
-the child looks at the things, the subtitle (25 degrees over the gaze) lies on the shelf's top row by 4.5 degrees; 36 degrees (`Voice.above_gaze`)
-would clear it).
+**Not done** (next): the UI audit and proposals for Wei's World (task menu and level announcements).
 
 ## Interaction chat, round 4: the real teaching hand (branch `entry-interaction-4`)
 * `DemoHand` now shows the MRTK right hand (`entry/assets/hand/`, MIT notice kept; `USE_GLB_HAND := true`). If the file is missing or is not a hand, the primitive stand-in is built instead (same calls, same behaviour). API unchanged: `tap`, `pinch_lift`, `lower_release`, `stop`.
@@ -238,15 +236,6 @@ the panel and stays short (23-30 cm on the usual tables); the panel search keeps
 cauldron's side. Only when very little table is in reach (reach 45-50 cm, table starting 30 cm out) does it still hop
 over the panel, as a last resort; the layout line in Output then says "(it hops over the panel: little table in reach)"
 (`EntryLayout.hops_over_panel()`). The plan takes about 0.3 s once, after setup.
-
-**Subtitles: proposal for Wei's `Voice` (not edited).** Today `above_gaze = 25`, `above_horizon = 20`. Looking at the
-things on the bench, the line lies across the shelf's TOP row of cubbies (about 4.5 degrees; the bottom row and the
-things stay clear). Proposed: **`above_gaze = 36`, `above_horizon = 12`.** Then, looking at the things, the line is above
-the whole shelf (usual and long reach); looking at Onion beside the shelf it sits above Onion, about 10 degrees over the
-horizon instead of up to 19 (no looking up). At a short reach (shelf 10 cm back, so near and tall in view) it can
-still touch the top row; never the first row. Pictures: `tools/round3_shots.gd -- --part=sub` (build/round3/sub_*).
-Also worth Wei's look: the line is 48 px x 0.0006 = about 2.9 cm tall at 75 cm (2.2 degrees): small for a child who
-sees poorly; 64 px would be about 3 degrees.
 
 **Teaching hand size.** right_hand_demo.glb is not in the repo or on the Mac yet, so this was measured with the
 stand-in hand scaled to the real one's length (23 cm x scale), from a seated child's eyes, over 3 s of each loop; the
@@ -304,10 +293,8 @@ Tests: 73 of the opening's (entry*) pass on this branch.
 
 **First visit, seated** (`build/round4/visit_*`, Onion at rest beside the shelf, cauldron hidden): Onion stays clear of the
 shelf and of its first row (it floats just left of the shelf's top corner, never in front of a cubby), and the cauldron is
-gone, so the bench has the table's middle. The subtitle at Wei's `above_gaze` 25 / `above_horizon` 20 still lies across the
-shelf's top row while the child looks at the things; at 36 / 12 it is above the whole shelf, and above Onion when the child
-looks at it. Still only a PROPOSAL for Wei's `Voice`. One thing seen: the moved-aside panel (turning, still there) is
-partly hidden behind the shelf and a thing from a seat; it is only looked at, not used.
+gone, so the bench has the table's middle. From a seat, the moved-aside panel (turning, still there) is
+partly hidden behind the shelf and a thing. It is only looked at.
 
 ### PROPOSAL (not built): a ripple that travels ALONG the room and its things
 
@@ -436,7 +423,7 @@ the plan takes a second. `trials/tidy/tidy_trial.gd`: the two single-use flags o
 ## Interaction chat, round 6 (branch `entry-interaction-6`)
 **1. The first-visit reminder is built** (`entry/shelf_reminder.gd`, from the proposal; Wei's files and resources are untouched: no flag was needed in `tidy_trial.gd`). `first_visit.gd` (story chat's file; four small edits): it makes a `ShelfReminder`, plays `_reminder.prepare(plan)` instead of `plan`, and calls `_reminder.start()` when Onion's last line is done. `ShelfReminder.DELAY` (6 s after that line; 0 = never) and `HELP_AFTER` (40 s: Wei's first hint, which wiggles the right sticker, is held back by a COPY of the plan's trial definition; his `tidy.tres` stays 10 s). The hand (`DemoHand.pinch_lift(thing, true)`, new optional `straight_down`) pinches the thing nearest the child's eyes (from Wei's public `layout()`, not his hint order), lifts it 5 cm at most and never leans toward anything. It is skipped or stops when anything is carried, after any `taken` / `put` report (then the copy goes back to Wei's own 10 s timing, so a child who is stuck AFTER starting gets his normal help), or once his hint has begun.
 **2. VR readiness** (checklist: section 9 of `entry/HEADSET_TEST.md`). Tests now run the headset code paths with a dummy OpenXR interface and fake hand joints (`App.xr`, `XRHandTracker`): the pinch point (middle of thumb and index tip) takes the gear, not the hand's aim; the gear follows the pinch point and the wrist's turn about the vertical, and never tips more than 0.6 rad from upright however the wrist rolls (new `Carry.MAX_TILT`; a mouse ray cannot roll, a real wrist can); a 0.1 s joint dropout is ignored and a lost hand lets go; the fingertip poke taps the cauldron once and only in the Tap beat; Wei's carry takes a thing near the pinch point and sends it home on tracking loss; the desktop click rule and the head keys do nothing in a headset. Found nothing else that only works with the mouse. Left to the headset (HEADSET_TEST section 9): how reliably real pinches register, and whether a LEFT-hand pinch with the palm to the face opens the grown-up panel (Meta's menu gesture).
-**4. Skipping Onion's lines** (`entry/line_skip.gd`, a node under Main). A deliberate press on Onion (a click on desktop; a pinch aimed at it or a fingertip going in, in a headset) cuts the line it is speaking; `Voice` gets `speaking()` and `skip()` (modules/voice/voice.gd, two small additions: the audio stops, the subtitle goes, `line_finished(text, false)`), and `Entry.say()` / `FirstVisit._say()` return at once for a cut line (no breath). It cuts the CURRENT line only. Never skipped: the instruction the child still needs (guards: the tap while asked and not done; the pick-up while the gear glows and is not taken; the set-in while the hand shows it and the gear is not in; the first visit's invitation until a shape is taken). A press on a Target, or one that just took the gear or a shape, is never a skip; where Onion and the cauldron or gear are both in reach the press goes to whichever it is aimed at more closely, and a press on Onion is no longer a tap on the cauldron either (Onion stands inside the cauldron's tap sphere during the Tap beat). Hooks in `entry.gd`: `_configure_skip()` in my region, `_onion_closer()` in `_on_desktop_click`, the same check in `_poke_cauldron`, and the cut-line test in `say()`. Onion stops "talking" in the opening on a cut; the workshop's own talking animation (first visit) runs out its time (a small thing for the story chat).
+**4. Skipping Onion's lines** (`entry/line_skip.gd`, a node under Main). A deliberate press on Onion (a click on desktop; a pinch aimed at it or a fingertip going in, in a headset) cuts the line it is speaking; `Voice` gets `speaking()` and `skip()` (modules/voice/voice.gd, two small additions: the audio stops, `line_finished(text, false)`), and `Entry.say()` / `FirstVisit._say()` return at once for a cut line (no breath). It cuts the CURRENT line only. Never skipped: the instruction the child still needs (guards: the tap while asked and not done; the pick-up while the gear glows and is not taken; the set-in while the hand shows it and the gear is not in; the first visit's invitation until a shape is taken). A press on a Target, or one that just took the gear or a shape, is never a skip; where Onion and the cauldron or gear are both in reach the press goes to whichever it is aimed at more closely, and a press on Onion is no longer a tap on the cauldron either (Onion stands inside the cauldron's tap sphere during the Tap beat). Hooks in `entry.gd`: `_configure_skip()` in my region, `_onion_closer()` in `_on_desktop_click`, the same check in `_poke_cauldron`, and the cut-line test in `say()`. Onion stops "talking" in the opening on a cut; the workshop's own talking animation (first visit) runs out its time (a small thing for the story chat).
 ## Round 6 (chat C): no plate, the socket track, the invitation, VR readiness, the handover freeze
 
 **1. No plate.** The socket is a flat recessed ring at table height (rim disc, deeper step, brass lip) with the cog on the

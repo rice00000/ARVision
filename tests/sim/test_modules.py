@@ -23,7 +23,6 @@ class Unplugged(SimCase):
 
     def test_without_voice_sessions_still_run(self):
         sim = self.launch(SHORT, unplug=["Voice"])
-        self.assertIsNone(sim.observe()["subtitle"])
         child = Child(sim, seed=2)
         self.assertFalse(child.hears)
         child.play()

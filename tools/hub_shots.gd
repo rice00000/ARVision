@@ -136,7 +136,7 @@ func _later() -> void:
 	await _playing()
 	_look(-0.25)
 	await _pause(3.0)
-	await _shot("dots", "The dots, the room dimmed, subtitles under the cloud")
+	await _shot("dots", "The dots, the room dimmed")
 	_hub.stop_game()
 	await _menu()
 	_look(-0.35)

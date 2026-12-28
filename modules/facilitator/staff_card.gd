@@ -28,10 +28,6 @@ func _ready() -> void:
 		label.pixel_size = 0.0005
 		label.outline_size = 0
 		add_child(label)
-	var slot := Marker3D.new()   # subtitles go above the card, not over it
-	slot.position.y = SIZE.y * 0.5 + 0.07
-	slot.add_to_group(App.SUBTITLE_SLOT)
-	add_child(slot)
 	_continue = HomeUI.button(self, &"staff_continue", "Continue", "Continue", Vector3(0.0, -0.025, 0.02))
 	remove_child(_continue)
 	Events.selected.connect(func(_hand: StringName, target: Target, _origin: Vector3, _direction: Vector3) -> void:

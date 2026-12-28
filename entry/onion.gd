@@ -116,7 +116,7 @@ func talking() -> bool:
 	return _clock < _said_until
 
 
-## Speaks [param text] (baked audio and subtitle) once the voice is quiet, waits for it to end, then a
+## Speaks [param text] once the voice is quiet, waits for it to end, then a
 ## breath. A line cut short (the child pressed Onion, or a newer line) returns at once, with no breath.
 ## Time only counts while [param by] runs (a menu that pauses the game holds the line).
 static func line(text: String, by: Node) -> void:

@@ -44,7 +44,7 @@ func test_switching_mid_round_clears_targets_voice_effects_and_view_without_scor
 	expect_eq(App.module(&"Magic").get_child_count(), 0, "sparkles removed")
 	expect_eq(App.module(&"Feedback").get_child_count(), 0, "feedback removed")
 	expect(not (App.module(&"Voice").get("_player") as AudioStreamPlayer).playing, "old voice stopped")
-	expect(not (App.module(&"Voice").get("_label") as Label3D).visible, "old subtitle removed")
+	expect_eq(App.module(&"Voice").speaking(), "", "no old line is pending")
 	expect_eq(App.reality.view.title, "Normal", "the next scene starts in normal colour")
 	await wait(4.0)
 	expect(ended.is_empty() and App.stage.get_child_count() == 0, "the old coroutine never starts another round")

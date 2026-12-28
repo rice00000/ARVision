@@ -82,7 +82,7 @@ about two and a half seconds (cream with a dark outline, 6 degrees tall), no fla
 and does not turn by itself.
 **Hear:** quiet piano; a soft rattle from the cauldron, the pop (A), then:
 "Oh! Hello there." / "I was getting things ready." / *(knock)* / "Nearly ready." / "I'm Onion, by the way." /
-"Could you help me with something?" Subtitles show the same words.
+"Could you help me with something?"
 ⚠ The knock borrows the seat click, played lower: a placeholder sound.
 
 Judge:
@@ -94,7 +94,6 @@ Judge:
 - [ ] The rattle is noticeable (not lost under the piano), but not loud.
 - [ ] Pop A (final): loud enough to notice, not startling; finished before "Oh! Hello there."? yes / no
 - [ ] The searching lean over the opening reads as searching, not as sinking into the cauldron.
-- [ ] Subtitles: easy to read, not covering the cauldron or Onion.
 
 Notes:
 
@@ -252,8 +251,6 @@ Judge:
 - [ ] The things on the bench are the SAME ones (same shapes, colours, places) as at the reveal; no flicker at the switch.
 - [ ] Every thing on the bench is reachable seated. The farthest: ______ cm.
 - [ ] Every cubby is reachable seated (the top row too).
-- [ ] **Subtitles:** while you look at the things, does the line cover the shelf? none / top row / more. While you look
-      at Onion? (A proposal is in DEV_NOTES: Wei's `Voice.above_gaze` 25 -> 36 and `above_horizon` 20 -> 12.)
 - [ ] Onion never sits in front of a cubby or over a thing.
 - [ ] Nothing from the opening (the panel behind the shelf; the cauldron is hidden) is in the way of the things or your hands.
       The panel is partly hidden behind the shelf from a seat: noticed / fine.
@@ -348,7 +345,7 @@ Notes:
 - [ ] The three bubbles are in easy reach and read clearly against a real wall.
 - [ ] One pinch on the big one starts the game. Nothing else has to be chosen.
 - [ ] Pause: ▶ and ✕ rise over the cauldron in view, and wait.
-- [ ] The turntable rests on the table, with the pale sample visible in the ring above the toys. Subtitles clear the ring.
+- [ ] The turntable rests on the table, with the pale sample visible in the ring above the toys.
 - [ ] Lean slightly to either side. The toys stay at the table and reveal different parts of the ones behind them.
 - [ ] A sideways sweep turns one slot in either direction. Reaching for a toy does not turn the carousel.
 - [ ] Every toy comes within easy seated reach at the front. Pinch in front of a toy, then inside it. Only the second counts.

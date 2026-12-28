@@ -17,8 +17,6 @@ const HAND_SECONDS := 0.9
 const THROW_SECONDS := 0.4
 ## Leave the pickup sound clear before speaking. The hand can move immediately.
 const CHIME_SECONDS := 0.3
-## The lesson has no round counter. Use the space above the dots so subtitles leave the ball clear.
-const SUBTITLE_ABOVE := 30.0
 ## Seconds from a hit until the next thing.
 const SETTLE := 1.6
 const WALL_STAYS := 2.6
@@ -85,10 +83,6 @@ func play(condition: TrialCondition, frame: Transform3D, arrived: MotionCloud = 
 	_condition = condition
 	_frame = frame
 	_home = ThrowBall.home(App.reality.placement_frame())
-	var slot := Marker3D.new()
-	slot.add_to_group(App.SUBTITLE_SLOT)
-	add_child(slot)
-	slot.global_position = frame * (Vector3.UP * MotionCloud.distance(condition) * tan(deg_to_rad(SUBTITLE_ABOVE)))
 	if arrived:
 		_cloud = arrived
 		_cloud.reparent(self)

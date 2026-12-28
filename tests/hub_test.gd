@@ -247,7 +247,7 @@ func test_after_the_goodbye_a_cauldron_tap_restarts_with_the_gear_to_set_back() 
 	expect(not _said_line(said.slice(lines), WorkshopController.ALL_DONE), "picking the gear up was not \"All done for today?\"")
 
 
-func test_the_dots_dim_the_room_put_subtitles_under_the_cloud_and_onion_answers_a_wrong_throw() -> void:
+func test_the_dots_dim_the_room_and_onion_answers_a_wrong_throw() -> void:
 	var said := record(Events.said)
 	Engine.time_scale = 1.0
 	await boot(null, &"intro")
@@ -273,8 +273,6 @@ func test_the_dots_dim_the_room_put_subtitles_under_the_cloud_and_onion_answers_
 	var visit := App.main.get_node_or_null(^"FirstVisit/Visit/Motion") as MotionVisit
 	expect(is_equal_approx(App.reality.view.dim, MotionVisit.DIM.dim), "the room is dimmed to 60 %% for the rounds (%.2f)" % App.reality.view.dim)
 	expect(is_equal_approx(Lantern.dimmed, MotionVisit.DIM.dim), "the lanterns dim with the room (Megan, Nov 18 4:43)")
-	var voice := App.module(&"Voice")
-	expect(voice != null and is_equal_approx(voice.fixed_elevation, MotionVisit.SUBTITLE_BELOW), "subtitles sit under the dot cloud")
 	Events.report(&"motion_wrong", {})
 	expect(await until(func() -> bool: return _said_line(said, MotionVisit.WRONG_LINE), 10.0), "a wrong throw gets Onion's calm line")
 	expect(not _said_line(said, "Not that way. They went this way. Try again."), "not Wei's")
@@ -287,7 +285,6 @@ func test_the_dots_dim_the_room_put_subtitles_under_the_cloud_and_onion_answers_
 	await _finish_rounds()
 	expect(await until(func() -> bool: return not visit.in_motion() and App.reality.view.dim < 0.01, 30.0), "the haze clears once after the last round")
 	expect(Lantern.dimmed < 0.01, "the lanterns are back to full as the haze clears")
-	expect(await until(func() -> bool: return voice.fixed_elevation != MotionVisit.SUBTITLE_BELOW, 5.0), "subtitles are no longer down there")
 	Engine.time_scale = 1.0
 	FirstVisit.start_with = &""
 

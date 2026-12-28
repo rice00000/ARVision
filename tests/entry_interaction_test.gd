@@ -1802,8 +1802,6 @@ func test_the_motion_tutorial_shows_the_throw_then_the_child_practises_with_noth
 	var run := _tutorial()
 	var tutorial: MotionTutorial = run.tutorial
 	var ball := tutorial.ball
-	var slot := App.subtitle_slot()
-	expect(slot != null and slot.global_position.y > tutorial._cloud.global_position.y, "teaching text stays above the ball and dots")
 	expect(await until(func() -> bool: return tutorial._cloud.visible, 10.0), "the dots start once the hand has the ball")
 	var material := tutorial._cloud.process_material as ShaderMaterial
 	expect_eq(material.get_shader_parameter(&"signal_count"), material.get_shader_parameter(&"dot_count"), "every dot goes one way")
@@ -1838,7 +1836,6 @@ func test_the_motion_tutorial_shows_the_throw_then_the_child_practises_with_noth
 	await wait(MotionCloud.FLIGHT_SECONDS)
 	expect(wall.broken, "one to each side breaks the wall")
 	expect(await until(func() -> bool: return run.settled.size() == 1, 15.0), "and it is over")
-	expect(App.subtitle_slot() == null, "the lesson gives back the subtitle space")
 	expect(not MotionTutorial.needed(), "learned")
 	MotionTutorial.forget()
 	Save.reload()

@@ -40,7 +40,6 @@ func test_a_staff_pause_puts_the_players_menu_away_until_someone_continues() -> 
 	var card: StaffCard = (App.module(&"Facilitator") as Facilitator).card
 	await staff("pause")
 	expect(get_tree().paused and card.visible, "paused, and the card says so")
-	expect(App.subtitle_slot() != null and card.is_ancestor_of(App.subtitle_slot()), "subtitles keep clear of it")
 	expect(not entry.visible and entry.collision_layer == 0, "the player's Menu button is away")
 	Events.selected.emit(&"right", entry, Vector3.ZERO, Vector3.FORWARD)
 	await frames(2)

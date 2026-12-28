@@ -29,7 +29,6 @@ static func everything(clock: float, seq: int) -> Dictionary:
 		staff = facilitator.state() if facilitator else null,
 		player_menu_buttons = player_menu_buttons(),
 		world = world(),
-		subtitle = subtitle(),
 	})
 
 
@@ -202,14 +201,6 @@ static func player_menu_buttons() -> Dictionary:
 			for button: Target in menu.find_children("*", "Target", false, false):
 				buttons[button.id] = button.global_position
 	return buttons
-
-
-static func subtitle() -> Variant:
-	var voice := App.module(&"Voice")
-	if voice == null:
-		return null
-	var label: Label3D = voice.get("_label")
-	return {text = label.text, visible = label.visible, position = label.global_position}
 
 
 ## Sweeps a sphere of [param radius] along [param points] against the real room.

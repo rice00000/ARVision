@@ -46,7 +46,7 @@ Without a plan the [World](world.md) chooses: it plays one `Task` level (a plan)
 
 Children of `Main/Modules`; delete a node to unplug it. A trial that needs one lists it in `TrialDef.requires` and the session skips its blocks.
 
-- **Voice:** subtitles + [baked speech](baked-speech.md) (audio files made ahead of time).
+- **Voice:** [baked speech](baked-speech.md) (audio files made ahead of time).
 - **Feedback:** positional chimes, a cross for mistakes, a dot for hints, and the level-win flourish.
 - **Sound:** named effects (`Events.play(&"place", at)`), from where things happen; menus and scene changes. [Mix and sources](../modules/sound/README.md).
 - **Music:** the piano loop under everything; it dips under the voice.

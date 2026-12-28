@@ -27,7 +27,7 @@ func _celebrate(_task: StringName, _level: int) -> void:
 	clip.pixel_size = 0.0026
 	clip.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	clip.no_depth_test = true
-	clip.render_priority = 5 # Keep the guide's subtitles in front.
+	clip.render_priority = 5
 	add_child(clip)
 	var eye := App.head().global_transform
 	clip.global_position = eye.origin - eye.basis.z * 0.8 + Vector3.DOWN * 0.035

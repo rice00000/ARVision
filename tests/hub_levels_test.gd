@@ -105,7 +105,7 @@ func test_an_unavailable_cup_setup_never_marks_a_level_done() -> void:
 	expect(hub._activity(&"turn_to_fit").done_levels().is_empty(), "the game ended before any card was played")
 
 
-func test_switching_away_from_the_dots_clears_their_view_and_subtitles() -> void:
+func test_switching_away_from_the_dots_clears_their_view() -> void:
 	var block := MotionVisit.WALL_TASK.level_by_id(&"steady_flow").plan.blocks[0]
 	var original := block.view
 	await _to_hub(Callable(), &"dots")
@@ -113,7 +113,6 @@ func test_switching_away_from_the_dots_clears_their_view_and_subtitles() -> void
 	expect_eq(block.view, MotionVisit.DIM, "the dots are dimmed")
 	await staff("new_child")
 	expect_eq(block.view, original, "the shared plan no longer holds the dimmed view")
-	expect(is_nan(App.module(&"Voice").fixed_elevation), "the next player has normal subtitles")
 
 
 func test_returning_after_the_desk_offers_shadow_match_in_one_press() -> void:

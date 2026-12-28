@@ -1,8 +1,7 @@
 class_name RoundDots
 extends Node3D
-## A row of dots, one per round of a level, up and to the right of the view
-## (mirroring Replay tutorial on the left): gold for a round solved, grey for
-## one not, a ring round the one being played, dim for those to come. Children
+## One dot per round at the upper right. Gold marks a round solved, grey
+## a round missed. A ring marks the current round, dim dots the rest. Children
 ## who cannot count rounds yet still see how much is left. The Session makes
 ## one per block of more than one round. In Break the wall, a separate row of
 ## steps above the dots shows the difficulty of this round.
@@ -13,7 +12,7 @@ const DONE := Color("#f3d28a")
 const MISSED := Color("#8a96a3")
 const TO_COME := Color(0.55, 0.6, 0.66)
 const RING := Color("#ffffff")
-## The dark plate behind the row, as behind subtitles: clear on any wall.
+## The dark plate keeps the row visible against any wall.
 const PLATE := Color(0.05, 0.06, 0.08, 0.72)
 const STEP_SIZE := Vector2(0.36, 0.074)
 const STEP_GOLD := Color("#ffdb71")

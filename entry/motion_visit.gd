@@ -19,8 +19,6 @@ const HAZE_OUT := 1.5
 const WRONG_LINE := "They were going this way. Let's try again."
 const NUDGE_LINE := "Take your time. Watch them for a moment."
 const NUDGE_AFTER := 20.0
-## Subtitles sit under the dot cloud while the dots are up (degrees below the horizon, straight ahead).
-const SUBTITLE_BELOW := -24.0
 var _plan: SessionPlan = WALL_TASK.level_by_id(&"steady_flow").plan
 var _onion: Workshop
 var _rounds_ended := 0
@@ -51,8 +49,6 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
-	if _visiting:
-		_subtitles_under_cloud(false)
 	if _in_motion:
 		_plan.blocks[0].view = _block_view
 	Motion.onion_voice = false
@@ -73,7 +69,6 @@ func run_motion() -> StringName:
 		_onion.attend(null)
 	_left = false
 	await _haze(true)   # Scene 9: the bad energy creeps in before the dots rise
-	_subtitles_under_cloud(true)
 	if not _left and MotionTutorial.needed():
 		SceneMarker.show_text("Tutorial")
 		# Story chat, Nov 18 (revision): thoughtful curiosity, a shared discovery; Onion studies the dots. Megan, Nov 18:
@@ -123,7 +118,6 @@ func run_motion() -> StringName:
 			_onion.attend(null)
 	Motion.onion_voice = false
 	await _haze(false)   # the dots push the bad energy back, once, whatever the score
-	_subtitles_under_cloud(false)
 	Events.report(&"motion_visit_done", {rounds = _rounds_ended, successes = _rounds_won, left = _left})
 	if _left:
 		await _narrator.say(WorkshopController.LEFT_EARLY)
@@ -161,12 +155,6 @@ func _haze(on: bool) -> void:
 		await get_tree().process_frame
 	Lantern.dimmed = to
 	reality.apply_view(DIM if on else App.session.base_view)
-
-
-func _subtitles_under_cloud(on: bool) -> void:
-	var voice := App.module(&"Voice")
-	if voice != null and &"fixed_elevation" in voice:
-		voice.fixed_elevation = SUBTITLE_BELOW if on else NAN
 
 
 ## The closing (Scene 10, Megan Nov 17), started only by Finish visit on the gear: the ring has sunk into the

@@ -232,6 +232,6 @@ func _breath() -> void:
 	await get_tree().create_timer(0.7, false).timeout
 
 
-## Speaks [param text] as Onion (baked audio and subtitle) and waits for it; see [method Onion.line].
+## Speaks [param text] as Onion and waits for it; see [method Onion.line].
 func say(text: String) -> void:
 	await Onion.line(text, self)

@@ -1,7 +1,6 @@
 extends Node
 ## Layout chat, round 3: the teaching hand at three sizes over its targets (how much of each it
-## covers from a seated child's eyes), and the subtitle in the first visit at Wei's setting and the
-## proposed one. Pictures to build/round3/. Not part of the game.
+## covers from a seated child's eyes). Pictures to build/round3/. Not part of the game.
 ##   xvfb-run -a -s "-screen 0 1280x800x24" godot --rendering-driver opengl3 --xr-mode off --path . res://tools/round3_shots.tscn -- --profile=test_capture
 
 ## The real teaching hand is 23 cm long; the stand-in, pinch point to the back of the palm, about 12.5 cm.
@@ -26,10 +25,6 @@ func _ready() -> void:
 	app.autostart = true
 	await _until(func() -> bool: return _entry.zones_available())
 	await _pause(0.5)
-	if "--part=sub" in OS.get_cmdline_user_args():
-		await _subtitles()
-		get_tree().quit()
-		return
 	var demo: Node3D = _entry.get("_demo").get("_figure")   # the hand sets its own node's basis each frame
 	# The tap, over the cauldron's rim.
 	_entry.jump_to(&"touch")
@@ -45,32 +40,6 @@ func _ready() -> void:
 		await _pause(1.5)
 		await _hand(demo, "place", func() -> Vector3: return _entry.get("_socket_at"), 0.06, [k])
 	get_tree().quit()
-
-
-## The first visit: the subtitle at Wei's setting and the proposed one, looking at the things and at Onion.
-func _subtitles() -> void:
-	_entry.jump_to(&"shelf")
-	await _until(func() -> bool: return App.main.current_scene == &"first_visit" and not App.main.switching, 900)
-	await _pause(3.0)
-	var voice := App.module(&"Voice")
-	var trial := App.session.trial as Node3D
-	var things: Array = trial.get("_things") if trial != null else []
-	var middle := Vector3.ZERO
-	for thing: Node3D in things:
-		middle += thing.global_position
-	middle /= maxf(things.size(), 1)
-	var onion: Node3D = (App.main.get_node(^"Workshop") as Workshop).onion
-	for setting: Array in [[25.0, 20.0, "now_25_20"], [36.0, 12.0, "proposed_36_12"]]:
-		voice.above_gaze = setting[0]
-		voice.above_horizon = setting[1]
-		_look_at(middle)
-		Events.say("The shapes on the shelf show where things go.")
-		await _pause(0.4)
-		await _save("sub_%s_looking_at_things" % setting[2])
-		_look_at(onion.global_position)
-		Events.say("The shapes on the shelf show where things go.")
-		await _pause(0.4)
-		await _save("sub_%s_looking_at_onion" % setting[2])
 
 
 ## Scales the hand to the real one at 0.4, 0.5, 0.6; over 3 s of its loop, the most and the mean it

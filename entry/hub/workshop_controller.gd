@@ -68,7 +68,6 @@ const GLOW_NEAR_FROM := 0.35            # a hand this close to the cauldron star
 const GLOW_NEAR_FULL := 0.12            # ...fully at this distance
 const GEAR_SEAT := 0.008
 const ONION_OVER := 0.14
-const SUBTITLE_OVER := 14.0       # degrees: the subtitles clear the bubbles
 ## Sound labels (Megan, Nov 18): a bubble says its name ([method Impression.title_for]) when a hand comes to it.
 const GAMES := "Games"          # the cauldron's label, the first few times a hand comes to it
 const GAMES_TIMES := 3
@@ -361,7 +360,6 @@ func _hub() -> StringName:
 	Lantern.quiet = false   # the lanterns breathe again (and the odd ember rises)
 	ambience.hub()
 	SceneMarker.show_text("Hub")
-	_subtitles_at(SUBTITLE_OVER)
 	_refresh_check_in_offer()
 	if ring.opened:
 		ring.wake()
@@ -404,7 +402,6 @@ func _hub() -> StringName:
 		mat.set_available(false)
 	_stop_tour()
 	_demo.stop()
-	_subtitles_at(NAN)
 	if _goodbye_asked:
 		_picked = &"gear_finish"
 		_goodbye_asked = false
@@ -413,13 +410,6 @@ func _hub() -> StringName:
 		_asked_for = null
 	print("HUB choice: ", _picked)
 	return _picked
-
-
-## [param elevation] degrees over the horizon, or NAN: where the child looks.
-func _subtitles_at(elevation: float) -> void:
-	var voice := App.module(&"Voice")
-	if voice != null:
-		voice.fixed_elevation = elevation
 
 
 ## The child tapped the cauldron: the fog rises with the pieces (the menu is open until a choice).
@@ -540,7 +530,6 @@ func _back_to_games() -> void:
 	var with_pet := companion != null and companion.on
 	if _to_choose_pet() or played.size() >= COME_BY_THEMSELVES:
 		await ring.rise(_mouth())
-	_subtitles_at(SUBTITLE_OVER)
 	_picked = &""
 	state = &"hub"
 	if companion != null and companion.on != with_pet:   # staff turned it while the menu rose
@@ -628,12 +617,10 @@ func _after_game(finished: bool, activity: Summonable) -> void:
 		await _back_to_games()
 	elif _asked_for == null and not _goodbye_asked:   # not for staff's next game or goodbye
 		await ring.rise(_mouth())   # left early: the menu is back, and nobody makes anything of it
-		_subtitles_at(SUBTITLE_OVER)
 
 
 ## The pet is happy about [param level], Onion says why, and there is a present to choose.
 func _thank(level: TaskLevel) -> void:
-	_subtitles_at(SUBTITLE_OVER)
 	_brew_presents()
 	_say_thanks(level)   # not awaited: the child may choose at once
 	await ring.rise(_mouth())

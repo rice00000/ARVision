@@ -72,11 +72,6 @@ func build(height: float) -> void:
 	locket = _mesh("StarGate")
 	locket.position = LOCKET
 	locket.rotation.x = PI / 2
-	var slot := Marker3D.new()
-	slot.name = "SubtitleSlot"
-	slot.position = LOCKET + Vector3.UP * 0.151
-	slot.add_to_group(App.SUBTITLE_SLOT)
-	add_child(slot)
 
 
 ## A little pool of shadow and a bright rim under each floating toy.

@@ -515,7 +515,7 @@ func _reveal() -> void:
 	await _wait(0.35)
 	_attend(_box.global_position + Vector3.UP * (EntryLayout.CAULDRON_RIM + 0.1))
 	_orb.actions.lean_to(_runner, 0.2, 0.5)
-	await say(REVEAL_LINE)   # SCRIPT.md, approved Nov 17 (subtitle only until the voice is baked)
+	await say(REVEAL_LINE)
 	_orb.actions.lean_to(_runner, 0.0, 0.5)
 	# The games appear in the hub's ring after the reveal.
 	while rippling.on:
@@ -955,7 +955,7 @@ func _hand_over() -> void:
 	_handed_over = true   # this opening's cauldron code stops; the workshop looks after it
 
 
-## Speaks [param text] (baked audio + subtitle) and waits for the voice to finish it, then a
+## Speaks [param text] and waits for the voice to finish it, then a
 ## short breath. Without a voice module, or if it never says so, it waits about as long as
 ## the line should take.
 func say(text: String) -> void:

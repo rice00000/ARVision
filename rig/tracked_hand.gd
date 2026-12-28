@@ -5,8 +5,7 @@ extends Node
 ## virtual things it is in front of.
 
 const Reveal := preload("res://rig/hand_reveal.gdshader")
-## The reveal's second pass comes after every menu and subtitle (those are drawn
-## over everything at lower priorities), and before the scene fade (127).
+## The reveal's second pass comes after every menu and before the scene fade (127).
 const OVER_MENUS := 126
 const INDEX := XRHandTracker.HAND_JOINT_INDEX_FINGER_TIP
 const THUMB := XRHandTracker.HAND_JOINT_THUMB_TIP

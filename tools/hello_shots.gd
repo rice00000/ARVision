@@ -1,6 +1,5 @@
 extends Node
-## Scene 1 (Hello) pictures for the scene review, to build/hello/: Onion's pop (bubbles), the first
-## line's subtitle, and the same a moment later with the head turned 20 degrees to the right.
+## Scene 1 (Hello) pictures for the scene review, to build/hello/: Onion's pop and greeting.
 ##   xvfb-run -a -s "-screen 0 1280x800x24" godot --rendering-driver opengl3 --xr-mode off --path . \
 ##       res://tools/hello_shots.tscn -- --profile=test_capture [--prefix=after]
 
@@ -38,12 +37,6 @@ func _ready() -> void:
 	await _until(func() -> bool: return said.has("Oh! Hello there."))
 	await get_tree().create_timer(0.05).timeout
 	await _shot("1b_first_line")
-	var eye := App.head().global_position
-	var ahead := (pot - eye)
-	var turned := ahead.rotated(Vector3.UP, deg_to_rad(-20.0))
-	App.sim_input.look_at(eye + turned)
-	await get_tree().create_timer(0.1).timeout
-	await _shot("2_head_turned_20deg")
 	Profile.wipe()
 	get_tree().quit()
 

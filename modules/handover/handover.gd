@@ -112,10 +112,6 @@ func _show_card(settle: float) -> void:
 	_card.global_transform = Transform3D(Basis.looking_at(ahead), eye.origin + ahead * 0.5 + Vector3.DOWN * 0.05)
 	HomeUI.box(_card, Vector3(0.54, 0.54, 0.02), Vector3(0.0, -0.015, -0.09), HomeUI.INK)
 	HomeUI.label(_card, Profile.label(), Vector3(0.0, 0.175, 0.0), 40)   # for staff; the child looks at the pet
-	var slot := Marker3D.new()   # subtitles go above the card
-	slot.position.y = 0.28
-	slot.add_to_group(App.SUBTITLE_SLOT)
-	_card.add_child(slot)
 	var companion := App.module(&"Companion") as Companion
 	var known := companion != null and companion.is_here()
 	if known:
