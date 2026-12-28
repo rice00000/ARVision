@@ -82,6 +82,12 @@ func test_pause_reconfirm_and_block_stale_staff_actions() -> void:
 	expect_eq(Profile.id, initial, "cannot change child")
 	expect_eq(Ladders.step(TEMPLATE.blocks[0].ladder), 1, "cannot edit ordinary difficulty")
 	var id := App.session.trial.condition.round_id
+	await frames(3)
+	var rest := page.research.find_child("research_pause", true, false) as UITarget
+	await select(rest.global_position)
+	expect_eq(page.state().research.phase, "paused", "child can pause with a pinch")
+	expect(not App.module(&"Home").is_open, "no game selection")
+	_do("resume")
 	Events.headset_off.emit()
 	expect_eq(_do("resume").phase, "paused", "cannot restart off-head")
 	Events.headset_worn.emit()
