@@ -184,11 +184,12 @@ func _build() -> void:
 		if _place.tasks.size() > 1:
 			_rows.append([_label(task.title, 38)])
 		var next := _world.current(task)
-		for first in range(0, task.levels.size(), COLUMNS):
+		var choices := task.play_levels()
+		for first in range(0, choices.size(), COLUMNS):
 			var row: Array[Node3D] = []
-			var count := mini(COLUMNS, task.levels.size() - first)
+			var count := mini(COLUMNS, choices.size() - first)
 			for column in count:
-				var level := task.levels[first + column]
+				var level := choices[first + column]
 				var button := _button(task, level, level == next)
 				button.position.x = COLUMN_PITCH * (column - (count - 1) * 0.5)
 				row.append(button)

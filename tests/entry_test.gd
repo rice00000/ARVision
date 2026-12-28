@@ -4,7 +4,8 @@ extends TestCase
 ## Start or a part to jump to), then Onion's hello, the cauldron touch, the things
 ## coming out, the ripple, and the workshop with Onion as the guide.
 
-const TIDY := preload("res://trials/tidy/tidy.tres")
+const DESK := preload("res://trials/desk/desk.tres")
+const Lesson := preload("res://entry/desk_lesson.gd")
 const Tidy := preload("res://trials/tidy/tidy_trial.gd")
 const Motion := preload("res://trials/motion/motion_trial.gd")
 
@@ -115,7 +116,7 @@ func test_a_launch_plays_the_opening_before_the_world_and_a_plan_skips_it() -> v
 	expect_eq(App.main.current_scene, &"intro", "the opening is its own scene")
 	await shutdown()
 	app = load("res://main.tscn").instantiate()
-	app.plan = plan_of(TIDY, 1)
+	app.plan = plan_of(DESK, 1)
 	add_child(app)
 	input = App.sim_input
 	await wait(3.0)
@@ -134,7 +135,7 @@ func test_setup_is_quiet_and_waits_for_start() -> void:
 	expect(App.module(&"Music").playing(), "the piano is already playing (it plays from the start)")
 
 
-func test_start_leads_to_the_desk_then_the_shelf_tutorial() -> void:
+func test_start_leads_to_the_guided_desk_then_the_dots() -> void:
 	await _boot_entry()
 	var said := record(Events.said)
 	var rounds := record(Events.trial_ended)
@@ -149,35 +150,55 @@ func test_start_leads_to_the_desk_then_the_shelf_tutorial() -> void:
 	expect_eq(App.main.current_scene, &"first_visit", "the hub is in the first visit's scene")
 	expect(App.session.trial == null, "the menu waits for the child's pinch")
 	expect(await _choose_game(&"real_life"), "the child pinches Everyday Objects")
-	if not await _until_said(said, "Put each thing on its picture. Pinch it, move it, open your fingers.", 20.0):
-		expect(false, "Ready to Study gives its instruction")
+	if not await _until_said(said, Lesson.WATCH, 20.0):
+		expect(false, "Onion introduces the notebook")
 		return
+	var demo: DemoHand = App.session.trial.get(&"_demo")
+	expect(await until(func() -> bool: return demo.visible), "Onion shows how to carry the notebook")
+	expect(await _until_said(said, Lesson.TURN, 10.0), "the child is invited after the demonstration")
+	expect(rounds.is_empty(), "the hand leaves the lesson for the child")
+	await _tidy_desk()
+	expect(await until(func() -> bool: return rounds.size() == 2, 15.0), "both desk rounds finish")
+	expect(rounds.all(func(args: Array) -> bool:
+		return args[0] == &"desk_outline_matching" and args[1]), "both rounds are the child's work")
+	expect_eq(rounds.map(func(args: Array) -> String: return args[2].ending), ["notebook", "studying"],
+		"the solo notebook comes first, then the study animation")
+	expect(await _until_said(said, WorkshopController.AWAKE[&"dots"], 15.0), "Onion introduces the dots after the desk")
+	expect(await until(func() -> bool: return App.hub.current != null and App.hub.current.id() == &"dots", 20.0),
+		"the next game starts without a shelf detour")
+
+
+func _desk_round(round_index := 0) -> bool:
+	return await until(func() -> bool:
+		var trial := App.session.trial
+		return trial != null and trial.is_running() and trial.def == DESK and trial.condition.round_index == round_index, 20.0)
+
+
+func _take_notebook() -> void:
+	await _point_desk_hand(App.session.trial.layout().things[0].centre)
+	input.press(&"right", &"trigger_click", true)
+	await frames(3)
+
+
+func _place_on_desk(thing: Dictionary, cells: Array) -> void:
+	var slot: Dictionary = cells.filter(func(cell: Dictionary) -> bool: return cell.key == thing.key)[0]
+	await _point_desk_hand(thing.centre)
+	input.press(&"right", &"trigger_click", true)
+	await frames(3)
+	await _point_desk_hand(slot.position)
+	input.press(&"right", &"trigger_click", false)
+	await wait(0.7)
+
+
+func _tidy_desk() -> void:
 	for round_index in 2:
-		if not await until(func() -> bool:
-			var trial := App.session.trial
-			return trial != null and trial.is_running() and trial.condition.round_index == round_index, 15.0):
+		if not await _desk_round(round_index):
 			expect(false, "desk round %d starts" % (round_index + 1))
 			return
 		var layout: Dictionary = App.session.trial.layout()
+		expect_eq(layout.things.size(), round_index + 1, "the second desk adds a pencil")
 		for thing: Dictionary in layout.things:
-			var slot: Dictionary = layout.cells.filter(func(cell: Dictionary) -> bool: return cell.key == thing.key)[0]
-			await _point_desk_hand(thing.centre)
-			input.press(&"right", &"trigger_click", true)
-			await frames(3)
-			await _point_desk_hand(slot.position)
-			input.press(&"right", &"trigger_click", false)
-			await wait(0.7)
-	expect(await until(func() -> bool: return rounds.size() == 2, 15.0), "both desk rounds finish")
-	expect(rounds.all(func(args: Array) -> bool:
-		return args[0] == &"desk_outline_matching" and args[1] and args[2].ending == "studying"),
-		"both sets of placements lead to the study animation")
-	expect(await _choose_game(&"shelf"), "the child chooses the newly opened Find Objects")
-	expect(await _until_said(said, "The shapes on the shelf show where things go.", 20.0), "Onion leads Shadow Match")
-	expect(await _until_said(said, "Pick whichever one you'd like to start with.", 10.0), "Onion invites the child to start")
-	var visit := App.main.get_node(^"FirstVisit/Visit") as FirstVisit
-	var reminder := visit.get("_reminder") as ShelfReminder
-	expect(reminder != null and await until(func() -> bool: return reminder.find_children("*", "DemoHand", true, false).any(
-		func(hand: DemoHand) -> bool: return hand.visible), 25.0), "the shelf teaches pickup even after the desk")
+			await _place_on_desk(thing, layout.cells)
 
 
 func _point_desk_hand(at: Vector3) -> void:
@@ -228,7 +249,7 @@ func test_jumping_to_each_part_sets_it_up_and_plays_on() -> void:
 	expect(orb.global_position.distance_to(entry.call("_lifted_spot")) < 0.15, "reveal: Onion is already up beside the socket")
 	expect(await _until_said(said, Entry.REVEAL_LINE, 60.0), "reveal: plays (the puff, then Onion's line)")
 	expect(not _said_line(said, "Oh! Hello there."), "reveal: no hello")
-	expect(entry.find_child("Shelf", true, false) == null, "reveal: no shelf (the hub offers it)")
+	expect(entry.find_child("Shelf", true, false) == null, "reveal: no shelf")
 	expect(await until(func() -> bool: return App.main.current_scene == &"first_visit" and not App.main.switching, 60.0), "then the hub")
 
 
@@ -286,8 +307,8 @@ func test_a_pinch_after_a_real_move_to_another_button_goes_to_that_button() -> v
 	entry.add_child(column)
 	column.global_position = App.head().global_position + Vector3(0.0, 0.0, -0.5)
 	var ripple := EntryButton.new()
-	var shelf := EntryButton.new()
-	for row: Array in [[ripple, "Reveal", &"entry_part_reveal", 0.03], [shelf, "Shelf", &"entry_part_shelf", -0.03]]:
+	var desk := EntryButton.new()
+	for row: Array in [[ripple, "Reveal", &"entry_part_reveal", 0.03], [desk, "Desk", &"entry_part_real_life", -0.03]]:
 		column.add_child(row[0])
 		(row[0] as EntryButton).setup(row[1], row[2], Color.WHITE, Vector2(0.16, 0.05), 0.0)
 		(row[0] as EntryButton).position.y = row[3]
@@ -295,12 +316,12 @@ func test_a_pinch_after_a_real_move_to_another_button_goes_to_that_button() -> v
 	var eye := App.head().global_position
 	input.point(&"right", eye + Vector3.DOWN * 0.05, ripple.global_position)
 	await wait(0.5)
-	input.point(&"right", eye + Vector3.DOWN * 0.05, shelf.global_position)   # one step down the column: a move, not a slip
+	input.point(&"right", eye + Vector3.DOWN * 0.05, desk.global_position)   # one step down the column: a move, not a slip
 	await wait(0.02)
 	input.click(&"right", &"trigger_click")
 	await frames(3)
 	expect_eq(pressed.size(), 1, "one press")
-	expect(not pressed.is_empty() and (pressed[0][1] as Target).id == &"entry_part_shelf", "and on the button the hand moved to")
+	expect(not pressed.is_empty() and (pressed[0][1] as Target).id == &"entry_part_real_life", "and on the button the hand moved to")
 
 
 func test_buttons_light_up_under_a_ray() -> void:
@@ -470,8 +491,8 @@ func test_a_jump_button_during_setup_skips_the_rest() -> void:
 func test_the_workshop_survives_the_handoff_and_leaves_with_the_next_scene() -> void:
 	await _boot_entry()
 	await _to_setup_panel()
-	await jump_to_intro_part(&"shelf")
-	expect(await until(func() -> bool: return App.main.current_scene == &"first_visit" and not App.main.switching, 30.0), "the shelf scene loads")
+	await jump_to_intro_part(&"real_life")
+	expect(await until(func() -> bool: return App.main.current_scene == &"first_visit" and not App.main.switching, 30.0), "the desk scene loads")
 	await wait(1.5)
 	var workshop := App.main.get_node_or_null(^"Workshop") as Workshop
 	expect(workshop != null, "the workshop is still there")
@@ -514,11 +535,11 @@ func test_a_jump_button_cuts_in_on_a_part_that_is_still_playing() -> void:
 	expect(await _until_said(said, Entry.REVEAL_LINE, 30.0), "the ripple plays at once")
 	expect(not (entry.get("_orb") as Onion).cue, "and the touch part is gone")
 	expect(not _said_line(said, "Oh! Hello there."), "without the earlier parts")
-	# Cut in again, and straight into the shelf.
+	# Cut in again, and straight into the desk.
 	await jump_to_intro_part(&"touch")
 	await wait(0.5)
-	await jump_to_intro_part(&"shelf")
-	expect(await until(func() -> bool: return App.main.current_scene == &"first_visit" and not App.main.switching, 30.0), "a jump to the shelf works mid-part too")
+	await jump_to_intro_part(&"real_life")
+	expect(await until(func() -> bool: return App.main.current_scene == &"first_visit" and not App.main.switching, 30.0), "a jump to the desk works mid-part too")
 
 
 func test_onion_does_a_step_the_child_cannot_do() -> void:
@@ -570,10 +591,10 @@ func test_a_jump_back_from_the_reveal_puts_the_lanterns_out() -> void:
 func test_a_game_jump_plays_a_game_the_child_has_not_opened() -> void:
 	await _boot_entry()
 	await _to_setup_panel()
-	await jump_to_intro_part(&"shelf")
+	await jump_to_intro_part(&"dots")
 	expect(await until(func() -> bool:
 		var found := app.find_child("WorkshopController", true, false) as WorkshopController
-		return found != null and found.state == &"game", 30.0), "the shelf starts")
+		return found != null and found.current != null and found.current.id() == &"dots", 30.0), "staff can start the locked dots game")
 	var hub := app.find_child("WorkshopController", true, false) as WorkshopController
 	var kinds := hub.ring.impressions.map(func(i: Impression) -> StringName: return i.kind)
 	expect_eq(kinds, [&"real_life"], "the menu is still a new child's")
@@ -604,7 +625,7 @@ func test_the_staff_page_starts_the_workshops_games() -> void:
 	await _to_setup_panel()
 	var games: Array = App.module(&"Facilitator").more().games
 	expect_eq(games.map(func(game: Dictionary) -> StringName: return game.id),
-		[&"real_life", &"shelf", &"dots", &"stir", &"butterflies", &"odd_color", &"turn_to_fit"], "every game")
+		[&"real_life", &"dots", &"stir", &"butterflies", &"turn_to_fit"], "every game")
 	for game: Dictionary in games:
 		expect(game.id in Entry.HUB_JUMPS, "%s can be gone to" % game.title)
 	await staff("play", {game = "butterflies"})
@@ -621,72 +642,62 @@ func test_turn_to_fit_without_cards_opens_cup_setup() -> void:
 		return app.find_child("SetupBoard", true, false) != null, 10.0), "Turn to fit opens cup setup on a fresh save")
 
 
-func test_the_first_visit_ends_with_onions_closing_and_nothing_of_weis() -> void:
+func test_first_desk_closes_once_and_saves_progress_toward_bookshelf_match() -> void:
 	await _boot_entry()
 	await _to_setup_panel()
 	var said := record(Events.said)
-	await jump_to_intro_part(&"shelf")
-	expect(await until(func() -> bool: return App.main.current_scene == &"first_visit" and not App.main.switching, 30.0), "the first visit loads")
-	expect(await until(func() -> bool: return Tidy.onion_voice, 10.0), "Wei's own spoken lines are switched off while Onion leads")
-	var reports := record(Events.reported)
-	for round_index in 2:
-		expect(await until(func() -> bool:
-			var trial := App.session.trial
-			return trial != null and trial.is_running() and trial.condition.round_index == round_index), "the tutorial round starts")
-		App.session.trial.finish(true)
-	expect(await until(func() -> bool:
-		return reports.any(func(args: Array) -> bool: return args[0] == &"first_visit_done"), 30.0), "the visit closes")
+	await jump_to_intro_part(&"real_life")
+	await _tidy_desk()
 	var task := FirstVisit.SHELF_TASK as Task
-	var level := task.level_by_id(FirstVisit.TUTORIAL_LEVEL)
-	expect(App.main.progress.is_done(task, level), "the shelf menu remembers the tutorial completion")
-	expect(await _until_said(said, "There. Everything's found its place.", 10.0), "Onion closes the level")
-	expect(not _said_line(said, "Thank you for helping."), "\"Thank you for helping.\" is cut (Scene 8)")
-	expect(not _said_line(said, "Well done, alchemist!"), "no second 'well done' from the World")
-	expect(not Tidy.onion_voice, "Wei's lines are back for his own route afterwards")
+	var level := task.level_by_id(&"outline")
+	expect(await until(func() -> bool: return App.main.progress.is_done(task, level), 15.0),
+		"the workshop remembers the completed desk")
+	expect_eq(said.count(["The desk is ready. Time to learn!"]), 1, "the study animation closes the lesson once")
+	expect(not _said_line(said, "Thank you for helping."), "no obsolete closing")
+	expect(not _said_line(said, "Well done, alchemist!"), "no second praise from the World")
+	expect(not Tidy.onion_voice, "the geometric shelf tutorial never took over")
 	Ladders.move(level.ladder(), 99)
-	var next_level := task.level_by_id(&"size")   # Find Objects' order (Megan, Nov 18): Shadow → Size → Clutter → Color → Similar
-	if not await _choose_game(&"shelf"):   # back at the hub: the shelf again plays the next level
-		expect(false, "the child can choose the shelf again in the hub")
+	var next_level := task.level_by_id(&"bookshelf")
+	if not await _choose_game(&"real_life", 15.0):
+		expect(false, "the child can choose Everyday Objects again")
 		return
 	for block: Block in next_level.plan.blocks:
 		for round_index in block.rounds:
 			if not await until(func() -> bool:
 				var trial := App.session.trial
-				return App.session.block == block and trial != null and trial.is_running() and trial.condition.round_index == round_index):
-				expect(false, "the next shelf level starts round %d" % round_index)
+				return App.session.block == block and trial != null and trial.is_running() and trial.condition.round_index == round_index, 15.0):
+				expect(false, "Bookshelf Match starts round %d" % round_index)
 				return
 			App.session.trial.finish(true)
-	expect(await until(func() -> bool: return App.main.progress.is_done(task, next_level)), "the shelf again saves the completed level")
+	expect(await until(func() -> bool: return App.main.progress.is_done(task, next_level)), "the next level is saved too")
 
 
-func test_a_pick_up_ends_onions_shelf_lines() -> void:
+func test_a_pick_up_ends_onions_desk_invitation() -> void:
 	await _boot_entry()
 	await _to_setup_panel()
 	var said := record(Events.said)
-	await jump_to_intro_part(&"shelf")
-	expect(await until(func() -> bool:
-		var trial := App.session.trial
-		return trial != null and trial.is_running(), 60.0), "the shelf round runs (the jump goes straight to the shelf)")
+	await jump_to_intro_part(&"real_life")
+	if not await _desk_round():
+		expect(false, "the jump starts the desk")
+		return
 	var workshop := App.main.get_node_or_null(^"Workshop") as Workshop
-	expect(workshop != null and workshop.cauldron() != null and workshop.cauldron().is_visible_in_tree(), "the Shelf jump keeps the cauldron (the hub's menu; Megan, Nov 18)")
-	Events.report(&"taken", {})   # the child picks a shape up at once
+	expect(workshop != null and workshop.cauldron().is_visible_in_tree(), "the desk jump keeps the cauldron menu")
+	await _take_notebook()
+	expect(_said_line(said, Lesson.RELEASE), "the guide switches to letting go")
 	await wait(12.0)
-	expect(not _said_line(said, "Pick whichever one you'd like to start with."), "a pick-up ends Onion's lines")
-	expect(not _said_line(said, "Welcome to the workshop."), "a jump has no welcome (the hub's first visit has it)")
+	expect(not _said_line(said, Lesson.TURN), "a pick-up cancels the queued invitation")
+	expect(not _said_line(said, WorkshopController.WELCOME), "the jump skips the welcome")
+	input.press(&"right", &"trigger_click", false)
 
 
-func test_a_shelf_finished_while_onion_still_talks_goes_straight_to_the_closing() -> void:
+func test_finishing_the_desk_early_does_not_replay_the_invitation() -> void:
 	await _boot_entry()
 	await _to_setup_panel()
 	var said := record(Events.said)
-	await jump_to_intro_part(&"shelf")
-	for round_index in 2:   # the child sorts both rounds before Onion has finished inviting
-		expect(await until(func() -> bool:
-			var trial := App.session.trial
-			return trial != null and trial.is_running() and trial.condition.round_index == round_index), "round %d runs" % round_index)
-		App.session.trial.finish(true)
-	expect(await _until_said(said, "There. Everything's found its place.", 15.0), "the closing comes at once")
-	expect(not _said_line(said, "Pick whichever one you'd like to start with."), "the rest of the invitation is not said")
+	await jump_to_intro_part(&"real_life")
+	await _tidy_desk()
+	expect(await _until_said(said, "The desk is ready. Time to learn!", 15.0), "the guide closes the tidy desk")
+	expect(not _said_line(said, Lesson.TURN), "no stale invitation after an immediate pickup")
 
 
 func test_skip_stays_visible_across_modes_and_setup_steps() -> void:
@@ -756,39 +767,35 @@ func test_under_the_test_runner_the_mode_is_dev_and_setup_is_skipped_by_default(
 	expect((app.get_node(^"Intro/Entry") as Entry).skip_setup, "tests skip setup unless they turn it on (the test hook)")
 
 
-func test_a_shape_can_be_taken_while_onion_invites() -> void:
+func test_a_notebook_can_be_taken_while_onion_invites() -> void:
 	await _boot_entry()
 	await _to_setup_panel()
-	var said := record(Events.said)
 	var reports := record(Events.reported)
-	await jump_to_intro_part(&"shelf")
-	expect(await until(func() -> bool: return App.session.trial != null and App.session.trial.is_running(), 60.0), "the shelf round runs")
+	await jump_to_intro_part(&"real_life")
+	if not await _desk_round():
+		expect(false, "the desk starts")
+		return
 	await wait(1.0)
-	var trial := App.session.trial
-	var thing: Target = (trial.get("_things") as Array)[0]
-	var at := thing.global_position
-	var along := (at - (App.head().global_position + Vector3.DOWN * 0.2)).normalized()
-	input.point(&"right", at - along * App.rig.pointer(&"right").tip_reach, at)
-	await frames(3)
-	input.press(&"right", &"trigger_click", true)
-	await frames(3)
-	expect(reports.any(func(a: Array) -> bool: return a[0] == &"taken"), "a hand takes a shape while Onion talks")
+	expect_eq(App.module(&"Voice").speaking(), Lesson.WATCH, "the demonstration is in progress")
+	await _take_notebook()
+	expect(reports.any(func(a: Array) -> bool: return a[0] == &"taken"), "a hand takes the notebook while Onion talks")
 	input.press(&"right", &"trigger_click", false)
 
 
-## On a laptop the mouse hand sits 45 cm out and the shapes are further: a click on one reaches it (Nov 10).
-func test_on_desktop_a_click_on_a_shape_takes_it() -> void:
+## On a laptop the mouse hand sits 45 cm out. A click reaches a more distant notebook.
+func test_on_desktop_a_click_on_the_notebook_takes_it() -> void:
 	get_window().size = Vector2i(1280, 800)   # headless windows start tiny
 	Input.use_accumulated_input = false
 	await _boot_entry()
 	await _to_setup_panel()
-	var said := record(Events.said)
 	var reports := record(Events.reported)
-	await jump_to_intro_part(&"shelf")
-	expect(await until(func() -> bool: return App.session.trial != null and App.session.trial.is_running(), 60.0), "the shelf round runs")
-	await wait(1.0)
-	var trial := App.session.trial
-	var thing: Target = (trial.get("_things") as Array)[0]
+	await jump_to_intro_part(&"real_life")
+	if not await _desk_round():
+		expect(false, "the desk starts")
+		return
+	var thing: Target = App.session.trial.get("_things")[0]
+	App.head().global_position += Vector3.BACK * 0.2
+	App.head().look_at(thing.global_position)
 	await frames(2)
 	var cursor := App.head().unproject_position(thing.global_position)
 	var event := InputEventMouseButton.new()
@@ -798,8 +805,8 @@ func test_on_desktop_a_click_on_a_shape_takes_it() -> void:
 	event.global_position = cursor
 	Input.parse_input_event(event)
 	await frames(3)
-	expect(App.head().global_position.distance_to(thing.global_position) > 0.5, "the shape is beyond the usual 45 cm (%.2f m)" % App.head().global_position.distance_to(thing.global_position))
-	expect(reports.any(func(a: Array) -> bool: return a[0] == &"taken"), "a mouse click on the shape takes it")
+	expect(App.head().global_position.distance_to(thing.global_position) > 0.5, "the notebook is beyond the usual 45 cm (%.2f m)" % App.head().global_position.distance_to(thing.global_position))
+	expect(reports.any(func(a: Array) -> bool: return a[0] == &"taken"), "a mouse click on the notebook takes it")
 	var up := event.duplicate() as InputEventMouseButton
 	up.pressed = false
 	Input.parse_input_event(up)
@@ -848,10 +855,10 @@ func test_the_story_sounds_play_at_their_moments() -> void:
 	expect_eq(sounds.played.count(&"seat"), 1, "the click plays once")
 
 
-func test_the_cauldron_stays_during_the_first_shelf_level() -> void:
+func test_the_cauldron_stays_during_the_first_desk_level() -> void:
 	await _boot_entry()
 	await _to_setup_panel()
-	await jump_to_intro_part(&"shelf")
+	await jump_to_intro_part(&"real_life")
 	expect(await until(func() -> bool: return App.main.current_scene == &"first_visit" and not App.main.switching, 30.0), "the first visit loads")
 	await wait(1.0)
 	var workshop := App.main.get_node(^"Workshop") as Workshop
@@ -860,36 +867,38 @@ func test_the_cauldron_stays_during_the_first_shelf_level() -> void:
 	expect(workshop.find_children("*", "OmniLight3D", true, false).size() == 1, "Onion is still there")
 
 
-func test_a_shelf_fit_keeps_the_ring_without_a_second_seating_click() -> void:
+func test_a_notebook_fit_gives_feedback_without_a_second_seating_click() -> void:
 	await _boot_entry()
 	await _to_setup_panel()
-	await jump_to_intro_part(&"shelf")
-	expect(await until(func() -> bool: return App.session.trial is Tidy and App.session.trial.is_running(), 30.0), "a shelf round")
-	var trial := App.session.trial as Tidy
-	var thing := trial._things[0]
+	await jump_to_intro_part(&"real_life")
+	if not await _desk_round():
+		expect(false, "the desk starts")
+		return
 	var sounds := record(Events.sound)
-	trial._take(&"right", thing)
-	trial._put(&"right", trial._cell_of(thing))
-	await wait(0.5)
-	var ring := app.get_node(^"FirstVisit/Visit").get_node_or_null(^"place_signal")
+	var feedback := record(Events.feedback)
+	var layout: Dictionary = App.session.trial.layout()
+	await _place_on_desk(layout.things[0], layout.cells)
 	expect_eq(sounds.filter(func(args: Array) -> bool: return args[0] == &"place").size(), 1, "one placement sound")
-	expect(ring != null and ring.find_children("*", "Sounds", true, false).is_empty(), "the ring adds no second click")
+	expect_eq(feedback.filter(func(args: Array) -> bool: return args[0] == &"good").size(), 1, "one success effect")
 
 
 func test_the_first_visit_does_not_claim_success_after_a_time_out() -> void:
 	await _boot_entry()
 	await _to_setup_panel()
 	var said := record(Events.said)
-	await jump_to_intro_part(&"shelf")
-	expect(await until(func() -> bool: return App.main.current_scene == &"first_visit" and not App.main.switching, 30.0), "the first visit loads")
-	var visit := App.main.get_node(^"FirstVisit/Visit") as FirstVisit
-	visit.set("_rounds_ended", 2)
-	visit.set("_rounds_won", 1)   # one round timed out
-	Engine.time_scale = 4.0
-	await visit._closing()
-	Engine.time_scale = 1.0
-	expect(not _said_line(said, "There. Everything's found its place."), "no claim that everything is in place")
-	expect(_said_line(said, "We can come back to these."), "the not-all-won line (Scene 8)")
+	await jump_to_intro_part(&"real_life")
+	if not await _desk_round():
+		expect(false, "the desk starts")
+		return
+	var layout: Dictionary = App.session.trial.layout()
+	await _place_on_desk(layout.things[0], layout.cells)
+	if not await _desk_round(1):
+		expect(false, "the second desk starts")
+		return
+	App.session.trial.finish(false, {timed_out = true})
+	expect(await until(func() -> bool: return App.hub.current == null, 10.0), "the round closes")
+	expect(not _said_line(said, "All tidy! Now a friend can study here."), "no claim that the desk is tidy")
+	expect(not _said_line(said, "The desk is ready. Time to learn!"), "no success line after timeout")
 
 
 func test_the_motion_route_reminds_a_returning_child_without_restarting_the_lesson() -> void:

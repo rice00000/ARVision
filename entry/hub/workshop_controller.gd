@@ -33,8 +33,8 @@ signal _game_resumed
 const SpokenCue := preload("res://core/spoken_cue.gd")
 const CUE_AFTER := 5.0          # seconds without a tap / choice before the teaching hand shows it (first visit)
 const CUE_LATER := 15.0         # ...and once the child knows the bubbles
-const COME_BY_THEMSELVES := 3   # so many games start without a menu: a new child hears of toys and a shelf, and sees only bubbles
-const KNOWS_BUBBLES := 6        # after so many games
+const COME_BY_THEMSELVES := 3   # The first games start without a menu.
+const KNOWS_BUBBLES := 4        # After the first game chosen in the menu.
 ## Games shown at once: the next one and the last ones played.
 const SHOWN := 3
 const WELCOME := "Welcome to the workshop."
@@ -43,11 +43,9 @@ const PARTICULAR := "It's a bit particular, this place. Things wake up when they
 const READY := "Well, this one's ready for us!"
 ## A game's first unlock (story chat, Nov 18), once per child.
 const AWAKE: Dictionary[StringName, String] = {
-	&"shelf": "Oh! The shelf is ready, too.",
 	&"dots": "Oh! Looks like we've woken another one!",
 	&"stir": "Some shapes are hiding in here. Can you find them?",
 	&"butterflies": "The butterflies have returned. I wonder where they've been.",
-	&"odd_color": "Someone has mixed up the colours.",
 	&"turn_to_fit": "This one's a little different. We'll need something from your world.",
 }
 ## The dots' second line, when there is no pet to ask for them.
@@ -88,17 +86,15 @@ const TOUR_LINES: Dictionary[StringName, String] = {
 }
 const LABEL_QUIET := 1.2        # seconds of Onion's quiet before a label may play
 const LABEL_SETTLE := 2.0       # no label in the hub's first seconds (a resting hand sits near)
-## Dots needs both opening games so children with an earlier save that has only played the shelf still try the desk.
+## Only the current roster gates unlocks. Retired games stay in the child's history.
 const PLAY_AFTER := {
-	&"shelf": [&"real_life"],
-	&"dots": [&"real_life", &"shelf"],
+	&"dots": [&"real_life"],
 	&"stir": [&"dots"],
 	&"butterflies": [&"stir"],
-	&"odd_color": [&"butterflies"],
-	&"turn_to_fit": [&"odd_color"],
+	&"turn_to_fit": [&"butterflies"],
 }
 ## Games that stand where the gear's socket is: it fades while they play.
-const BENCH_GAMES: Array[StringName] = [&"shelf", &"real_life", &"odd_color", &"stir"]
+const BENCH_GAMES: Array[StringName] = [&"real_life", &"stir"]
 
 var workshop: Workshop
 var activities: Array[Summonable] = []
@@ -171,8 +167,11 @@ func _ready() -> void:
 func play(id: StringName, level_id: StringName) -> bool:
 	if state not in [&"hub", &"pet", &"game"]:
 		return false
-	_asked_for = _activity(id)
-	_asked_for.level = _asked_for.task().level_by_id(level_id)
+	var activity := _activity(id)
+	if not activity or (level_id != &"" and level_id not in activity.level_ids()):
+		return false
+	_asked_for = activity
+	_asked_for.level = activity.task().level_by_id(level_id)
 	stop_game()
 	return true
 
@@ -185,7 +184,7 @@ func say_goodbye() -> void:
 
 
 ## Runs the workshop until the closing has played. [param first]: a DEV jump's game to start with
-## (&"shelf" / &"dots"; &"motion" = &"dots"), or &"". [param welcome]: the opening's own flow (first visit).
+## (&"real_life" / &"dots"; &"motion" = &"dots"), or &"". [param welcome]: the opening's own flow (first visit).
 ## [param closing]: the visit's closing (MotionVisit.closing).
 func run(on: Workshop, list: Array, first := &"", welcome := false, closing := Callable()) -> void:
 	workshop = on
@@ -462,8 +461,6 @@ func _make_piece(activity: Summonable) -> Impression:
 	var levels := activity.levels()
 	if levels.size() == 1:
 		piece.level = levels[0]
-	if piece.kind == &"shelf":
-		piece.set_rows(_shelf_rows())   # one row more for each shelf level finished
 	return piece
 
 
@@ -624,8 +621,6 @@ func _run(activity: Summonable) -> void:
 	var finished := not _exited and (not activity is TurnToFitActivity or outcome == &"done")
 	if finished:
 		App.main.progress.complete(activity.task(), activity.played_level)
-	if activity.id() == &"shelf":
-		_pieces[&"shelf"].set_rows(_shelf_rows())
 	activity.fold()
 	cauldron_menu.end_game()
 	current = null
@@ -969,6 +964,8 @@ func _pick(id: StringName) -> void:
 	_stop_tour()
 	if _picked == &"" and state == &"hub":
 		_picked = id
+		if _pieces.has(id):
+			Events.report(&"hub_game_chosen", {activity = id})
 
 
 # --- Pause ---------------------------------------------------------------------------------------------
@@ -1068,12 +1065,6 @@ func _unlocked(activity: Summonable) -> bool:
 	var id := activity.id()
 	var before: Array = PLAY_AFTER.get(id, [])
 	return activity.is_available() and (id in played or before.all(func(game: StringName) -> bool: return game in played))
-
-
-## The shelf piece's rows: 1 + shelf levels finished, at most 4.
-func _shelf_rows() -> int:
-	var shelf := _activity(&"shelf")
-	return mini(1 + (shelf.done_levels().size() if shelf != null else 0), 4)
 
 
 ## The first visit's welcome (story chat, Nov 18): "Welcome to the workshop.", a fond look round, "It's a bit

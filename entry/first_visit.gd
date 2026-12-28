@@ -1,15 +1,14 @@
 class_name FirstVisit
 extends Node
 ## After the reveal: the workshop hub (WorkshopController, Scene 7) offers the games in a ring on the cauldron.
-## This node holds the shelf's story (Scene 8): Onion leads Wei's Shadow Match the first time, his next levels
-## after that; the shelf stands at Wei's bench while it plays (no glide); "found its place" on each fit.
+## The legacy shelf story below is not in the ordinary roster.
 
 const Tidy := preload("res://trials/tidy/tidy_trial.gd")
 const SHELF_TASK := preload("res://content/tasks/tidy_shelf.tres")
 const SHAPES_TASK := preload("res://content/tasks/hidden_shapes.tres")
 const TUTORIAL_LEVEL := &"shadow"
 
-## DEV jumps (single use): &"motion" starts straight at the dots, &"shelf" straight at the shelf (no hub
+## DEV jumps (single use): &"motion" starts straight at the dots, &"real_life" at the desk (no hub
 ## first); both go on to the hub afterwards. &"" (the opening's own flow): the hub.
 static var start_with: StringName = &""
 ## The level [member start_with] starts at (single use). &"": the one that comes next for this child.
@@ -53,11 +52,11 @@ func run() -> void:
 	controller = WorkshopController.new()
 	controller.name = "WorkshopController"
 	add_child(controller)
-	var list := games(self, _motion)
+	var list := games(_motion)
 	var first := start_with
 	start_with = &""
 	for game in list:
-		if game.id() == first:
+		if game.id() == first and start_level in game.level_ids():
 			game.level = game.task().level_by_id(start_level)
 	start_level = &""
 	var welcome := invite
@@ -66,14 +65,10 @@ func run() -> void:
 
 
 ## The workshop's games, in the order the cauldron and the staff page list them.
-static func games(visit: FirstVisit = null, motion: MotionVisit = null) -> Array[Summonable]:
-	# Everyday Objects does not use the shelf and odd-colour check-in.
-	var everyday := TaskActivity.new(&"real_life", SHELF_TASK, [&"outline", &"bookshelf", &"sandwich"], null)
-	var odd_color := TaskActivity.new(&"odd_color", SHELF_TASK, [&"odd_color_1", &"odd_color_2"],   # not the endless one
-			preload("res://content/places/table.tres"))
+static func games(motion: MotionVisit = null) -> Array[Summonable]:
+	var everyday := TaskActivity.new(&"real_life", SHELF_TASK, SHELF_TASK.play_ids, null)
 	var stir := TaskActivity.new(&"stir", SHAPES_TASK, [&"stir"], null)
-	return [everyday, ShelfActivity.new(visit), DotsActivity.new(motion), stir, ButterflyActivity.new(), odd_color,
-			TurnToFitActivity.new()]
+	return [everyday, DotsActivity.new(motion), stir, ButterflyActivity.new(), TurnToFitActivity.new()]
 
 
 ## The shelf activity, once: [param level] (the hub's pick). Shadow Match with Onion's tutorial until this child

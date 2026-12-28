@@ -53,21 +53,21 @@ class Adventure(SimCase):
         world = self.menu_at(sim, "Alchemy table", timeout=5)
         self.assertFalse(world["guide"]["visible"])
         self.assertEqual([(b["id"], b["current"]) for b in world["menu"]["buttons"]],
-                         [(f"task_tidy_shelf_{name}", name == "shadow") for name in
-                          ("shadow", "similar_shadows", "outline", "bookshelf", "sandwich", "size")], "the first three rows")
+                         [(f"task_tidy_shelf_{name}", name == "outline") for name in
+                          ("outline", "bookshelf", "sandwich")], "the ordinary menu starts at the desk")
         self.assertEqual([b["title"] for b in world["menu"]["buttons"]],
-                         ["Shadow Match L1", "Similar Shadows L2", "Ready to Study L1", "Bookshelf Match L1", "Make a Sandwich L1",
-                          "Size Match L1"])
-        self.press(sim, actor, "task_tidy_shelf_shadow")
-        self.assertEqual(sim.events("reported", "task_chosen")[-1]["data"], {"task": "tidy_shelf", "level": 1, "level_id": "shadow"})
+                         ["Ready to Study L1", "Bookshelf Match L1", "Make a Sandwich L1"])
+        self.press(sim, actor, "task_tidy_shelf_outline")
+        self.assertEqual(sim.events("reported", "task_chosen")[-1]["data"], {"task": "tidy_shelf", "level": 3, "level_id": "outline"})
         Child(sim, seed=3).play()
         self.assertTrue(sim.run_until(("reported", "task_done"), timeout=10))
         ends = self.round_ends(sim)
-        self.assertEqual(len(ends), 5, "five rounds: room to adapt")
+        self.assertEqual(len(ends), 2, "two desk rounds")
         self.assertTrue(all(e["data"]["view"]["title"] == "Normal" for e in ends), "played in normal colour")
-        self.assertEqual((ends[0]["data"]["step"], ends[0]["data"]["values"]["things"]), (1, 1), "a new child starts with one thing")
+        self.assertEqual(ends[0]["data"]["step"], 1)
+        self.assertEqual([e["data"]["values"]["props"] for e in ends], [1, 2], "one notebook before two objects")
         steps = self.reports(sim, "step")
-        self.assertEqual([s["ladder"] for s in steps], ["visual_matching.shadow"] * 5, "every round moves its own ladder")
+        self.assertEqual([s["ladder"] for s in steps], ["desk_outline_matching.outline"] * 2, "every round moves its own ladder")
         self.assertEqual([e["data"]["step"] for e in ends], [s["before"] for s in steps], "each round plays the child's step")
         climbed = (steps[-1]["after"] - 1) / (steps[-1]["steps"] - 1)
         missed = sum(s["outcome"] != "right" for s in steps)
@@ -79,10 +79,10 @@ class Adventure(SimCase):
         intro = "Point and pinch a card to play."
         self.assertEqual(sum(e["text"].startswith(intro) for e in sim.events("said")), 2,
                          "the gameplay intro plays on the first open and on return")
-        self.assertEqual(sim.observe()["view"]["title"], "Normal", "completing the shelf keeps normal colour")
+        self.assertEqual(sim.observe()["view"]["title"], "Normal", "completing the desk keeps normal colour")
         self.assertFalse(world["guide"]["visible"], "motion lives in another scene")
         ready = climbed >= 0.7 or missed >= 4  # Ladders.ready
-        self.assertEqual([b["current"] for b in world["menu"]["buttons"]], [not ready, ready] + [False] * 4,
+        self.assertEqual([b["current"] for b in world["menu"]["buttons"]], [not ready, ready, False],
                          "level 2 lights up once level 1 is climbed, else level 1 again")
 
         actor.look_at(tuple(sim.observe()["work_surface"]["position"]))  # back at the menu, not the last toy
@@ -94,7 +94,7 @@ class Adventure(SimCase):
         self.press(sim, actor, "task_break_wall_steady_flow")
         Child(sim, seed=4).play()
         self.assertTrue(sim.run_until(("reported", "task_done"), timeout=15))
-        ends = [e for e in self.round_ends(sim) if e["skill"] != "visual_matching"]
+        ends = [e for e in self.round_ends(sim) if e["skill"] != "desk_outline_matching"]
         self.assertEqual(len(ends), 9, "nine wall rounds, after the lesson")
         broken = sum(e["success"] for e in ends) // 3
         self.assertEqual(len(self.reports(sim, "wall_break")), broken, "three right throws to a wall, none from the lesson")
@@ -107,7 +107,7 @@ class Adventure(SimCase):
 
         again = self.launch(None, profile="test_sim_world", keep_profile=True)
         world = self.menu_at(again, "Alchemy table")
-        self.assertEqual(world["done"], {"tidy_shelf": ["shadow"], "break_wall": ["steady_flow"]}, "saved")
+        self.assertEqual(world["done"], {"tidy_shelf": ["outline"], "break_wall": ["steady_flow"]}, "saved")
         self.assertEqual(again.observe()["view"]["title"], "Normal", "relaunching keeps normal colour")
         self.assertFalse(world["guide"]["visible"], "everything open was seen before: no nagging")
         returning = Actor(again)
@@ -143,12 +143,11 @@ class Adventure(SimCase):
                         next_menu = sim.observe()["world"]["menu"]
                         self.assertEqual(next_menu["first_row"], menu["first_row"] + 1, "one row per pinch")
                         menu = next_menu
-                    self.assertEqual(len(reached), 11 if scene == "find_object" else 7)
+                    self.assertEqual(len(reached), 3 if scene == "find_object" else 7)
                     if scene == "find_object":
-                        self.assertIn("task_tidy_shelf_bookshelf", reached)
-                        self.assertIn("task_tidy_shelf_odd_color_adaptive", reached)
-                        self.press(sim, actor, "level_scroll_up")
-                        self.assertEqual(sim.observe()["world"]["menu"]["first_row"], 2)
+                        self.assertEqual(reached, {"task_tidy_shelf_outline", "task_tidy_shelf_bookshelf",
+                                                   "task_tidy_shelf_sandwich"})
+                        self.assertEqual(menu["first_row"], 0)
                 sim.close()
 
 

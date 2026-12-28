@@ -76,15 +76,14 @@ func _check_in() -> void:
 
 
 ## The level the menu lights up for [param task], or null ([method TaskProgress.next]): the menu follows the child.
-## Every level stays open.
 func current(task: Task) -> TaskLevel:
-	return App.main.progress.next(task, task.levels)
+	return App.main.progress.next(task, task.play_levels())
 
 
 ## A level at [param where] has not been seen on a menu yet.
 func has_new(where: Place) -> bool:
 	for task in where.tasks:
-		for level in task.levels:
+		for level in task.play_levels():
 			if not TaskProgress.key(task, level) in App.main.progress.seen:
 				return true
 	return false
@@ -155,7 +154,7 @@ func _choose() -> Array:
 	menu.place_at(eye, Vector3(to_place.x, 0.0, to_place.z).normalized())
 	menu.chosen.connect(_picked.emit)
 	for task in place.tasks:
-		for level in task.levels:
+		for level in task.play_levels():
 			var key := TaskProgress.key(task, level)
 			if not key in App.main.progress.seen:
 				App.main.progress.seen.append(key)

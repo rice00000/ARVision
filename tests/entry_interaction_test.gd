@@ -1747,11 +1747,16 @@ func test_in_a_headset_a_fingertip_going_into_onion_cuts_its_line_once_and_a_res
 
 
 func test_the_shelf_invitation_is_not_cut_until_the_child_has_taken_a_shape() -> void:
-	var entry := await _opening_at_start()
-	entry.jump_to(&"shelf")
+	# Exercise the original tutorial directly. The workshop no longer offers it.
+	await boot(null, &"first_visit")
+	var visit: FirstVisit = app.get_node(^"FirstVisit/Visit")
+	var skip := LineSkip.new()
+	app.add_child(skip)
+	skip.guards.append(visit._invitation_open)
+	Events.reported.connect(visit._on_reported)
+	visit.play_shelf()
 	var line := "Oh! I'd nearly forgotten about these."
 	expect(await until(func() -> bool: return _voice().speaking() == line, 30.0), "Onion starts the shelf invitation")
-	var skip: LineSkip = App.main.get_node(^"LineSkip")
 	expect(not skip.skip(), "a skip is refused while the invitation is open (%s)" % line)
 	expect_eq(_voice().speaking(), line, "and the line goes on")
 	Events.report(&"taken", {thing = "x", hand = &"right"})   # the child takes a shape

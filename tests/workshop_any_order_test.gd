@@ -15,7 +15,7 @@ var _rng := RandomNumberGenerator.new()
 func test_nothing_leaves_a_child_in_the_workshop_stuck() -> void:
 	await _begin()
 	(App.module(&"Companion") as Companion).load_state({pet = &"pet_cat"} if _rng.randf() < 0.7 else {})
-	HubMemory.get_or_make().played.assign([[], [&"real_life"], [&"real_life", &"shelf", &"dots"]][_rng.randi() % 3])
+	HubMemory.get_or_make().played.assign([[], [&"real_life"], [&"real_life", &"dots", &"stir"]][_rng.randi() % 3])
 	var entry: Entry = app.intro()
 	entry.plan_at_start = false
 	entry.run()
@@ -86,7 +86,7 @@ func _something(things: Array[String]) -> void:
 				if not seen.is_empty():
 					_pinch_at(seen[_rng.randi() % seen.size()])
 		"play":
-			var game: StringName = [&"real_life", &"shelf", &"dots", &"butterflies", &"stir"][_rng.randi() % 5]
+			var game: StringName = [&"real_life", &"dots", &"butterflies", &"stir"][_rng.randi() % 4]
 			did[-1] += " " + game
 			await staff("play", {game = game})
 		"off", "swap":

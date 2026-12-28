@@ -498,13 +498,19 @@ func test_staff_steer_the_child_from_their_page() -> void:
 func test_staff_can_set_any_game_before_it_is_played() -> void:
 	await boot()
 	var page := App.module(&"Facilitator") as Facilitator
+	var ordinary := Ladders.all.filter(func(ladder: Ladder) -> bool:
+		return String(ladder.id).get_slice(".", 0) not in ["visual_matching", "colour_discrimination"])
 	expect_eq(page.more().ladders.map(func(row: Dictionary) -> StringName: return row.id),
-		Ladders.all.map(func(ladder: Ladder) -> StringName: return ladder.id), "every ladder")
-	var ladder: Ladder = Ladders.all[2]
+		ordinary.map(func(ladder: Ladder) -> StringName: return ladder.id), "only normal game ladders")
+	var retired := TASKS[0].level_by_id(&"shadow").ladder()
+	await staff("ladder", {id = retired.id, by = 1})
+	await staff("ladder_stay", {id = retired.id, on = true})
+	expect_eq([Ladders.step(retired), Ladders.held(retired)], [1, false], "retired ladders cannot be changed by a stale page")
+	var ladder: Ladder = ordinary[2]
 	await staff("ladder", {id = ladder.id, by = 1})
 	await staff("ladder_stay", {id = ladder.id, on = true})
 	var row: Dictionary = page.more().ladders[2]
 	expect_eq([row.step, row.held, row.rounds, Ladders.step(ladder)], [2, true, 0, 2], "the one asked for moves, and stays")
-	expect_eq(Ladders.step(Ladders.all[0]), 1, "no other does")
+	expect_eq(Ladders.step(ordinary[0]), 1, "no other does")
 	await staff("ladder_stay", {id = ladder.id, on = false})
 	expect(not Ladders.held(ladder), "and adapts again")

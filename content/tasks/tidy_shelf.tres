@@ -319,4 +319,5 @@ plan = SubResource("odd_colour_adaptive_plan")
 [resource]
 script = ExtResource("1_task")
 title = "Tidy the shelf"
+play_ids = Array[StringName]([&"outline", &"bookshelf", &"sandwich"])
 levels = Array[ExtResource("5_level")]([SubResource("shadow"), SubResource("similar_shadows"), SubResource("outline"), SubResource("bookshelf"), SubResource("sandwich"), SubResource("size"), SubResource("color"), SubResource("clutter"), SubResource("odd_color_1"), SubResource("odd_color_2"), SubResource("odd_color_adaptive")])

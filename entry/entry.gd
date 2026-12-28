@@ -61,13 +61,13 @@ const RIPPLE_SECONDS := 5.0
 ## itself stays normal; everything around it (moves, pauses, the ripple) slows.
 const TEST_SPEED := 1.0
 ## The parts, in order: button id suffix -> label.
-const PARTS := {hello = "Hello", touch = "Tap", emerge = "Gear", pickup = "Pick up", place = "Set in", reveal = "Reveal", shelf = "Shelf", motion = "Motion", dots = "Dots"}
+const PARTS := {hello = "Hello", touch = "Tap", emerge = "Gear", pickup = "Pick up", place = "Set in", reveal = "Reveal", real_life = "Everyday Objects", motion = "Motion", dots = "Dots"}
 ## The opening's parts in story order. A jump to one plays it and then the rest, into the hub (Megan, Nov 18).
 const OPENING: Array[StringName] = [&"hello", &"touch", &"emerge", &"pickup", &"place", &"reveal"]
 ## Where staff can send the child (Megan, Nov 18): the hub with nothing started, or one of its games (&"motion" is
 ## the dots). Every one goes through this opening's room, so the cauldron, Onion, the gear in its socket and the
 ## lanterns are always there.
-const HUB_JUMPS: Array[StringName] = [&"hub", &"shelf", &"motion", &"dots", &"butterflies", &"turn_to_fit", &"real_life", &"odd_color", &"stir"]
+const HUB_JUMPS: Array[StringName] = [&"hub", &"motion", &"dots", &"butterflies", &"turn_to_fit", &"real_life", &"stir"]
 ## Set by [method go_to]: the place the next opening goes straight to, with no setup questions (single use).
 static var start_at: StringName = &""
 ## The setup panel's "New player save" toggle (Megan, Nov 18): on, Start or Skip makes a new save (one game
@@ -213,7 +213,7 @@ func run() -> void:
 			part = await _choose_part()
 		Engine.time_scale = TEST_SPEED
 		var fast := part != &"all"
-		_set_up_for(&"hello" if part == &"all" else (&"shelf" if part in HUB_JUMPS else part))
+		_set_up_for(&"hello" if part == &"all" else (&"hub" if part in HUB_JUMPS else part))
 		if part in HUB_JUMPS:   # straight into the hub, its whole menu there; a game starts at once (Megan, Nov 18)
 			FirstVisit.start_with = &"" if part == &"hub" else part
 			await _to_workshop(true)
@@ -945,7 +945,7 @@ func _set_up_for(part: StringName) -> void:
 		&"pickup", &"place":
 			_orb.global_position = _aside_spot()
 			_gear_to_rest()
-		&"reveal", &"shelf":
+		&"reveal", &"hub":
 			_orb.global_position = _lifted_spot()
 			_dock_at_once()
 	print("ENTRY jump: set up for ", part)

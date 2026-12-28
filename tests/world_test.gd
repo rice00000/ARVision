@@ -1,6 +1,6 @@
 extends TestCase
 ## The World: the guide points the way, facing the table unfolds its task menu,
-## every level is open and the first not done lights up, the room stays in colour, and progress is saved.
+## each ordinary level is open and the first not done lights up, the room stays in colour, and progress is saved.
 
 const TIDY := preload("res://content/tasks/tidy_shelf.tres")
 const WALL := preload("res://content/tasks/break_wall.tres")
@@ -22,19 +22,22 @@ func _button(id: String) -> Target:
 func test_the_current_level_follows_the_child() -> void:
 	await boot()
 	var world := App.world
-	expect_eq([world.current(TIDY).id, world.current(WALL).id], [&"shadow", &"steady_flow"], "level 1 of each")
-	await world._complete(TIDY, TIDY.levels[0])
-	expect_eq(world.current(TIDY).id, &"shadow", "finished, but low on its ladder: practise it more")
-	Ladders.move(TIDY.levels[0].ladder(), 99)
-	expect_eq([world.current(TIDY).id, world.current(WALL).id], [&"similar_shadows", &"steady_flow"], "climbed: the shelf moves on, the wall does not")
-	await world._complete(TIDY, TIDY.levels[2])
-	Ladders.move(TIDY.levels[2].ladder(), 99)
-	expect_eq(world.current(TIDY).id, &"similar_shadows", "a skipped level stays current")
-	await world._complete(TIDY, TIDY.levels[1])
-	expect_eq(world.current(TIDY).id, &"similar_shadows", "finished once, still low")
+	var desk := TIDY.level_by_id(&"outline")
+	var books := TIDY.level_by_id(&"bookshelf")
+	var sandwich := TIDY.level_by_id(&"sandwich")
+	expect_eq([world.current(TIDY).id, world.current(WALL).id], [&"outline", &"steady_flow"], "first card of each")
+	await world._complete(TIDY, desk)
+	expect_eq(world.current(TIDY), desk, "finished, but low on its ladder: practise it more")
+	Ladders.move(desk.ladder(), 99)
+	expect_eq([world.current(TIDY), world.current(WALL).id], [books, &"steady_flow"], "climbed: the desk moves on, the wall does not")
+	await world._complete(TIDY, sandwich)
+	Ladders.move(sandwich.ladder(), 99)
+	expect_eq(world.current(TIDY), books, "a skipped level stays current")
+	await world._complete(TIDY, books)
+	expect_eq(world.current(TIDY), books, "finished once, still low")
 	for i in Ladders.FOUND_AFTER:
-		Ladders.climb(TIDY.levels[1].ladder(), &"wrong")
-	expect_eq(world.current(TIDY).id, &"bookshelf", "low, but that is this child's step: no waiting for ever")
+		Ladders.climb(books.ladder(), &"wrong")
+	expect_eq(world.current(TIDY), null, "all ordinary levels done, even if some research levels are untouched")
 
 
 func test_the_room_stays_in_normal_colour_before_and_after_tasks() -> void:
@@ -110,7 +113,9 @@ func test_turning_to_the_table_unfolds_its_menu() -> void:
 	expect(reports.any(func(args: Array) -> bool: return args[0] == &"place_entered"), "logged")
 	var menu := App.world.menu
 	expect(is_equal_approx(menu.global_position.distance_to(App.head().global_position), Vector2(0.58, 0.12).length()), "the menu stands farther ahead")
-	expect_eq(menu.find_children("task_*", "Target", false, false).size(), TIDY.levels.size(), "the table's one task, every level")
+	expect_eq(menu.find_children("task_*", "Target", false, false).size(), 3, "three everyday tasks")
+	expect(not App.world.has_new(App.world.place), "research-only levels cannot keep the guide pointing at the table")
+	expect("tidy_shelf:shadow" not in App.main.progress.seen, "unlisted tasks are not marked seen")
 
 
 func test_any_level_plays_at_its_level() -> void:
@@ -118,11 +123,10 @@ func test_any_level_plays_at_its_level() -> void:
 	var started := record(Events.trial_started)
 	App.world.run()
 	expect(await until(func() -> bool: return App.world.menu != null and App.world.menu.get("_open"), 15.0), "facing the table: the menu")
-	await select(_button("level_scroll_down").global_position)
-	await select(_button("task_tidy_shelf_clutter").global_position)
-	var level := TIDY.level_by_id(&"clutter")
-	expect(await until(func() -> bool: return started.size() == 1, 15.0), "Clutter Search plays with nothing done")
-	expect_eq(App.session.plan, level.plan, "Clutter Search's plan")
+	await select(_button("task_tidy_shelf_sandwich").global_position)
+	var level := TIDY.level_by_id(&"sandwich")
+	expect(await until(func() -> bool: return started.size() == 1, 15.0), "Make a Sandwich plays with nothing done")
+	expect_eq(App.session.plan, level.plan, "Make a Sandwich's plan")
 	expect_eq([started[0][1].ladder, started[0][1].step], [level.ladder().id, 1], "on the first step of its ladder")
 	expect(App.world.menu == null, "the menu folded away")
 	expect_eq(started[0][1].view.title, "Normal", "played in normal colour")
@@ -137,7 +141,7 @@ func test_the_menu_opens_during_its_intro_and_cards_are_silent() -> void:
 	var intro := App.world.place.arrive
 	expect_eq(said, [[intro]], "opening the menu speaks its gameplay introduction once")
 	expect_eq(App.module(&"Voice").speaking(), intro, "cards are usable while the line plays")
-	for id in ["task_tidy_shelf_shadow", "task_tidy_shelf_similar_shadows"]:
+	for id in ["task_tidy_shelf_outline", "task_tidy_shelf_bookshelf"]:
 		var button := _button(id)
 		var front := button.global_basis.z
 		input.point(&"right", button.global_position + front * 0.4, button.global_position) # aim from a distance
@@ -145,15 +149,21 @@ func test_the_menu_opens_during_its_intro_and_cards_are_silent() -> void:
 		expect((button.get_node(^"Look") as Node3D).position.z > 0.0, "lifted toward the hand")
 	expect(App.world.menu != null and not App.session.running, "hovering chooses nothing")
 	expect_eq(said, [[intro]], "hovering does not interrupt the line")
-	await select(_button("level_scroll_down").global_position)
-	await select(_button("level_scroll_down").global_position)
-	await select(_button("task_tidy_shelf_odd_color_1").global_position)
+	await select(_button("task_tidy_shelf_bookshelf").global_position)
 	expect(await until(func() -> bool: return started.size() == 1, 1.0), "choosing starts the round promptly")
-	expect_eq(said, [[intro], ["Two are the same colour. Pinch the other one!"]], "only the menu intro and the round instruction")
+	expect_eq(said, [[intro], ["Put each thing on the same shape. Pinch it, move it, open your fingers."]], "only the menu intro and the round instruction")
 
 
 func test_drag_to_adaptive_practice_and_end_it_from_the_player_menu() -> void:
 	await boot()
+	# Keep the long-list fixture and endless practice coverage without adding cards to the actual menu.
+	var fixture := Task.new()
+	fixture.resource_path = "res://build/test_long_menu/tidy_shelf.tres"
+	fixture.levels = TIDY.levels
+	var table := Place.new()
+	table.tasks = [fixture]
+	App.world.adventure = Adventure.new()
+	App.world.adventure.places = [table]
 	var started := record(Events.trial_started)
 	var ended := record(Events.trial_ended)
 	var won := record(Events.level_won)
@@ -210,7 +220,7 @@ func test_motion_is_only_in_its_own_scene_and_needs_no_shelf_progress() -> void:
 	expect(at_wall.call(), "the motion menu unfolds without a speech wait")
 	expect(await until(at_wall, 15.0), "motion has its own menu")
 	expect_eq(App.module(&"Voice").speaking(), App.world.place.arrive, "the cards are usable during the menu narration")
-	expect(_button("task_break_wall_steady_flow") != null and _button("task_tidy_shelf_shadow") == null, "the wall's list only")
+	expect(_button("task_break_wall_steady_flow") != null and _button("task_tidy_shelf_outline") == null, "the wall's list only")
 	await select(_button("task_break_wall_steady_flow").global_position)
 	expect(await until(func() -> bool: return App.session.running, 10.0), "the wall plays")
 	expect_eq(App.session.plan, WALL.levels[0].plan, "level 1's plan")
@@ -227,7 +237,7 @@ func test_every_level_card_shows_its_picture() -> void:
 	await _turn_from_table(10.0)
 	expect(await until(func() -> bool: return App.world.menu != null and App.world.menu.get("_open"), 15.0), "the menu unfolds")
 	var buttons: Dictionary = App.world.menu.get("_buttons")
-	expect_eq(buttons.size(), TIDY.levels.size(), "a card per level")
+	expect_eq(buttons.size(), TIDY.play_levels().size(), "a card per ordinary level")
 	for button: Target in buttons:
 		var level: TaskLevel = buttons[button][1]
 		var picture := button.find_child("Picture", true, false) as MeshInstance3D

@@ -101,13 +101,13 @@ func test_the_first_visit_from_choosing_a_pet_to_its_goodbye() -> void:
 	expect_eq(_shown(), [&"toy_ball", &"bowl"], "two of them")
 	expect(_out(), "the pet is back")
 	expect(await _choose(&"bowl"), "the child gives one")
-	expect(await until(func() -> bool: return _heard(SHELF.level_by_id(&"shadow").wish), 20.0), "the pet has its next wish")
+	expect(await until(func() -> bool: return _heard(MotionVisit.WALL_TASK.level_by_id(&"steady_flow").wish), 20.0), "the pet asks for the dots")
 	expect_eq(companion.presents, [&"bowl"] as Array[StringName], "and the present")
 	expect(not hub.ring.visible, "still nothing to choose")
 	expect(await until(func() -> bool: return hub.state == &"game" and App.session.running, 20.0), "the next game comes by itself")
 	hub.stop_game()
 	expect(await _ready_to_choose(), "left early: now there is a menu")
-	expect(&"shelf" in _shown(), "with the game just left")
+	expect(&"dots" in _shown(), "with the game just left")
 	hub.say_goodbye()
 	Engine.time_scale = 4.0
 	expect(await until(func() -> bool: return _heard(WorkshopController.SLEEPY), 20.0), "the goodbye: the pet is sleepy")
@@ -141,7 +141,7 @@ func test_a_new_child_sent_straight_to_the_workshop_is_welcomed() -> void:
 func test_a_child_who_was_here_is_greeted_and_hears_a_wish() -> void:
 	await _to_hub(func() -> void:
 		_with_cat()
-		HubMemory.get_or_make().played.assign([&"real_life", &"shelf", &"dots"]), true)
+		HubMemory.get_or_make().played.assign([&"real_life", &"dots", &"stir"]), true)
 	expect(await until(func() -> bool: return _heard(WorkshopController.HELLO_AGAIN), 20.0), "\"Hello again!\"")
 	expect(await _ready_to_choose(), "the menu opens by itself")
 	expect(not _heard(WorkshopController.WELCOME), "no second welcome")
@@ -174,8 +174,8 @@ func test_without_the_pet_the_same_games_come_with_no_wish_or_present() -> void:
 	await _to_hub(func() -> void: companion.on = false)
 	expect(await until(func() -> bool: return App.session.running, 60.0), "the first game at once")
 	await _play_through()
-	expect(await until(func() -> bool: return hub.state == &"game" and hub.current.id() == &"shelf" and App.session.running, 40.0), "then the next one")
-	for level in SHELF.levels:
+	expect(await until(func() -> bool: return hub.state == &"game" and hub.current.id() == &"dots" and App.session.running, 40.0), "then the dots")
+	for level in SHELF.levels + MotionVisit.WALL_TASK.levels:
 		expect(not _heard(level.wish) and not _heard(level.thanks), "no wish or thanks: %s" % level.id)
 	expect(not _out() and companion.presents.is_empty(), "no pet, no present")
 
@@ -183,7 +183,7 @@ func test_without_the_pet_the_same_games_come_with_no_wish_or_present() -> void:
 func test_staff_turn_the_pet_off_and_on_in_the_workshop() -> void:
 	await _to_hub(func() -> void:
 		_with_cat()
-		HubMemory.get_or_make().played.assign([&"real_life", &"shelf", &"dots"]), true)
+		HubMemory.get_or_make().played.assign([&"real_life", &"dots", &"stir"]), true)
 	expect(await _ready_to_choose() and _out(), "a child with a cat")
 	await _turn_pet(false)
 	expect(not _out(), "off: it is gone")
@@ -223,7 +223,7 @@ func test_presents_are_offered_by_turns_and_a_full_mat_is_left_alone() -> void:
 func _mat_with(presents: Array[StringName]) -> void:
 	await _to_hub(func() -> void:
 		companion.load_state({pet = &"pet_dog", presents = presents})
-		HubMemory.get_or_make().played.assign([&"real_life", &"shelf", &"dots"]), true)
+		HubMemory.get_or_make().played.assign([&"real_life", &"dots", &"stir"]), true)
 	expect(await until(func() -> bool: return hub.mat.visible, 40.0), "paw available with games")
 	await _point_at(hub.mat.paw.global_position)
 	input.click(&"right", &"trigger_click")
@@ -347,7 +347,7 @@ func test_a_mat_drop_waits_out_a_brief_gap_and_staff_can_start_a_game_while_arra
 	await _point_at(hub._mouth())
 	await wait(0.2)
 	expect_eq(companion.layout.slots[2], &"bed", "only the final release counted, at the moment of letting go")
-	await staff("play", {game = "shelf"})
+	await staff("play", {game = "real_life"})
 	expect(await until(func() -> bool: return App.session.running, 40.0), "staff started the game")
 	expect(not mat.visible and not mat.editing and not _out(), "no mat or pet over the game")
 
@@ -464,7 +464,7 @@ func test_a_fingertip_strokes_it() -> void:
 func test_a_game_staff_start_before_there_is_a_pet_ends_at_the_pets() -> void:
 	await _to_hub()
 	expect(await _ready_to_choose() and _shown() == Companion.PETS, "a new child chooses a pet first")
-	await staff("play", {game = "shelf"})
+	await staff("play", {game = "real_life"})
 	expect(await until(func() -> bool: return App.session.running, 40.0), "but staff start a game")
 	await _play_through()
 	expect(await _ready_to_choose() and _shown() == Companion.PETS, "then the pets rise by themselves")
@@ -473,7 +473,7 @@ func test_a_game_staff_start_before_there_is_a_pet_ends_at_the_pets() -> void:
 func test_a_game_staff_stop_as_the_menu_closes_never_starts() -> void:
 	await _to_hub(func() -> void:
 		_with_cat()
-		HubMemory.get_or_make().played.assign([&"real_life", &"shelf", &"dots"]), true)
+		HubMemory.get_or_make().played.assign([&"real_life", &"dots", &"stir"]), true)
 	expect(await _choose(await _ahead()), "chosen")
 	hub.current.level = hub.current.levels()[-1]   # staff's level for it
 	var stopped := hub.current
@@ -487,7 +487,7 @@ func test_a_game_staff_stop_as_the_menu_closes_never_starts() -> void:
 func test_a_game_chosen_as_the_headset_comes_off_waits_for_it() -> void:
 	await _to_hub(func() -> void:
 		_with_cat()
-		HubMemory.get_or_make().played.assign([&"real_life", &"shelf", &"dots"]), true)
+		HubMemory.get_or_make().played.assign([&"real_life", &"dots", &"stir"]), true)
 	expect(await _choose(await _ahead()), "chosen")
 	App.hold_pause(&"facilitator", true)
 	await wait(4.0)
@@ -513,7 +513,7 @@ func test_the_pet_turned_off_as_the_presents_rise_leaves_only_games() -> void:
 func test_the_pet_turned_off_as_the_games_rise_is_gone() -> void:
 	await _to_hub(func() -> void:
 		_with_cat()
-		HubMemory.get_or_make().played.assign([&"real_life", &"shelf", &"dots"]), true)
+		HubMemory.get_or_make().played.assign([&"real_life", &"dots", &"stir"]), true)
 	await _choose(await _ahead())
 	await _play_through()
 	expect(await until(func() -> bool: return hub.ring.opened and not hub.ring.turning and hub.ring.impressions[0].item != null, 40.0), "presents")

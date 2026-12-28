@@ -60,7 +60,15 @@ func test_a_phone_opens_the_page_and_steers_play() -> void:
 	await _ask("POST", "/do", "1234", JSON.stringify({do = "resume"}))
 	expect(not get_tree().paused, "and plays on")
 	answer = await _ask("GET", "/more")
-	expect_eq(JSON.parse_string(answer[2]).games.size(), 7, "every game")
+	var catalog: Dictionary = JSON.parse_string(answer[2])
+	expect_eq(catalog.games.map(func(game: Dictionary) -> String: return game.id),
+		["real_life", "dots", "stir", "butterflies", "turn_to_fit"], "ordinary games")
+	expect_eq(catalog.games[0].next, "outline", "a new child's first game is Ready to Study")
+	expect_eq(catalog.games[0].levels.map(func(level: Dictionary) -> String: return level.id),
+		["outline", "bookshelf", "sandwich"], "daily tasks only")
+	var research: Array = catalog.research_games.map(func(game: Dictionary) -> String: return game.id)
+	expect("visual_matching.shadow" in research and "colour_discrimination.odd_color_1" in research,
+		"research still offers the geometric tasks")
 	expect_eq((await _ask("GET", "/results"))[0], 200, "the dots results")
 	expect_eq((await _ask("GET", "/project.godot"))[0], 404, "nothing else is served")
 	expect_eq((await _ask("POST", "/do", "1234", JSON.stringify({do = "queue_free"})))[0], 404, "nothing else can be done")
@@ -347,11 +355,19 @@ func test_a_game_starts_from_the_opening_and_changes_in_the_workshop() -> void:
 	App.main.intro().plan_at_start = false
 	App.main.intro().run()
 	await until(func() -> bool: return App.main.intro().tools_ready)
+	await staff("pause")
 	await staff("play", {game = "shelf", level = "size"})
+	await staff("play", {game = "odd_color"})
+	await staff("play", {game = "real_life", level = "shadow"})
+	await staff("jump", {to = "shelf"})
+	expect(page.paused() and App.main.intro() != null, "stale game and level requests leave the opening undisturbed")
+	await staff("play", {game = "real_life", level = "sandwich"})
 	expect(await until(func() -> bool:
-		return App.hub != null and App.hub.current != null and App.hub.current.id() == &"shelf", 60.0), "straight to the shelf game")
+		return App.hub != null and App.hub.current != null and App.hub.current.id() == &"real_life", 60.0), "straight to Everyday Objects")
 	expect(await until(func() -> bool: return App.session.block != null, 60.0), "it plays")
-	expect_eq(App.hub.current.played_level.id, &"size", "at the level asked for")
+	expect_eq(App.hub.current.played_level.id, &"sandwich", "at the level asked for")
+	expect(not App.hub.play(&"real_life", &"odd_color_1") and not App.hub.play(&"shelf", &"shadow"),
+		"neither a retired game nor an unlisted level can replace the running game")
 	expect_eq(page.state().game.level, App.hub.current.played_level.title, "and the page says which")
 	await staff("stop")
 	expect(await until(func() -> bool: return App.hub.state == &"hub" and App.hub.current == null, 60.0), "stopped: back at the workshop")

@@ -44,6 +44,7 @@ var research := preload("res://modules/research/research_run.gd").new()
 
 var _results := ResultsView.new()
 var _games: Array[Dictionary] = []
+var _play_ladders: Array[Ladder] = []
 ## The rounds since the game began, newest last: &"right", &"helped" or &"wrong".
 var _rounds: Array[StringName] = []
 var _child_name := ""
@@ -82,7 +83,12 @@ func _ready() -> void:
 	for game in FirstVisit.games():
 		add_child(game)
 		_games.append({id = game.id(), title = Impression.title_for(game.id()), task = game.task(), levels = game.levels()})
+		for level in game.task().play_levels():   # Includes the World menu's Mixed Flow.
+			var ladder := level.ladder()
+			if ladder and ladder not in _play_ladders:
+				_play_ladders.append(ladder)
 		game.free()
+	_play_ladders.sort_custom(func(a: Ladder, b: Ladder) -> bool: return a.label < b.label)
 	Events.button.connect(func(hand: StringName, action: StringName, pressed: bool) -> void:
 		if hand == &"left" and action == &"menu_pressed" and pressed:
 			research.pause("staff_card")
@@ -279,7 +285,7 @@ func more() -> Dictionary:
 	return {games = _games.map(_game_card), research_games = research.games,
 		look = _look_card(), children = _children(), removed = _cards(Profile.removed()), shared = Profile.shared(),
 		pet = {on = companion.on} if companion else null,
-		ladders = Ladders.all.map(_ladder_card), skills = _skills(check_ins),
+		ladders = _play_ladders.map(_ladder_card), skills = _skills(check_ins),
 		check_in = {asked = check_ins.asked()} if check_ins else null,
 		trajectory = {mode = trajectory.mode, modes = TRAJECTORY_MODES, status = trajectory.status_text()} if trajectory else null,
 		developer = {mode = PlayMode.name(), jumps = _titles(Entry.PARTS) if intro and intro.tools_ready else [],
@@ -455,6 +461,10 @@ func _stop() -> void:
 func _play(asked: Dictionary) -> void:
 	var game := StringName(str(asked.get("game", "")))
 	var level := StringName(str(asked.get("level", "")))
+	# A stale page must not start an unlisted level from a shared task.
+	if not _games.any(func(card: Dictionary) -> bool:
+		return card.id == game and (level == &"" or card.levels.has(card.task.level_by_id(level)))):
+		return
 	_pause(false)
 	if game == &"turn_to_fit" and not TurnToFitGame.has_setup():
 		App.main.change_scene(&"turn_to_fit")
@@ -565,14 +575,14 @@ func _goodbye() -> void:
 
 ## Any game's difficulty, before it is played too: {id, by}.
 func _ladder(asked: Dictionary) -> void:
-	for ladder: Ladder in Ladders.all:
+	for ladder: Ladder in _play_ladders:
 		if ladder.id == StringName(str(asked.get("id", ""))):
 			Ladders.move(ladder, int(signf(float(asked.get("by", 1)))))
 			_step_left = STEP_SETTLES
 
 
 func _ladder_stay(asked: Dictionary) -> void:
-	for ladder: Ladder in Ladders.all:
+	for ladder: Ladder in _play_ladders:
 		if ladder.id == StringName(str(asked.get("id", ""))):
 			Ladders.hold(ladder, bool(asked.get("on", true)))
 
@@ -592,8 +602,11 @@ func _mode() -> void:
 
 
 func _jump(asked: Dictionary) -> void:
+	var part := StringName(str(asked.get("to", "")))
+	if part not in Entry.PARTS and part not in Entry.HUB_JUMPS and part != &"all":
+		return
 	_pause(false)
-	Events.intro_jump_requested.emit(StringName(str(asked.get("to", ""))))
+	Events.intro_jump_requested.emit(part)
 
 
 func _zones() -> void:
