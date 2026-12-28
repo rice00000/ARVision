@@ -2,8 +2,7 @@ class_name Lantern
 extends Node3D
 ## A hanging lantern for the workshop (Megan, Nov 18): Kay Lousberg's "Hanging Lantern" (CC0,
 ## content/props/lantern), unchanged, with a warm cream/amber glow added on top:
-## * the glass glows (emission from the model's own glass colours only), and a soft warm halo sits in
-##   front of it, so it looks lit even with the dynamic light off;
+## * the glass warms up first, then a halo opens around the ironwork, even with dynamic lights off;
 ## * the glow breathes gently and irregularly (smooth noise, at most ±10 %: never a flash);
 ## * now and then one tiny ember rises from the roof and fades;
 ## * one small warm OmniLight3D (no shadows), only where [param light] is on and [member lights_on] allows.
@@ -24,17 +23,17 @@ const EMBER := Color(1.0, 0.62, 0.30)
 const GLOW_ENERGY := 1.5
 const FLICKER := 0.10                        # ±10 % at most, smooth
 const FLICKER_SPEED := 0.55                  # noise samples per second: slow, irregular
-const HALO_SIZE := 0.34
+const HALO_SIZE := 0.39
 const HALO_ALPHA := 0.32
 const SOLID_ALPHA := 0.75                    # the solid halo's middle (its edge stays soft)
-const SOLID_COLOUR := Color(1.0, 0.78, 0.48)
+const SOLID_COLOUR := Color(1.0, 0.86, 0.58)
 const HIGH_LIGHT_ENERGY := 0.45
 const HIGH_LIGHT_RANGE := 0.9
 const HIGH_FLICKER := 0.22
 ## Light specks round the high lanterns (Megan, Nov 18: "C, but I want light specks"): a few tiny warm
 ## motes drifting slowly round the glass and fading in and out. On the whole time, games included (Megan, Nov 18).
 const SPECKS := 9
-const SPECK_SIZE := 0.02
+const SPECK_SIZE := 0.012
 const SPECK_RADIUS := 0.14
 const SPECK_LIFE := 4.5
 const SPECK_COLOUR := Color(1.0, 0.86, 0.58)                   # the high lanterns' lights flicker a little more (still smooth)
@@ -108,7 +107,7 @@ var size := SCALE                            # the model's scale (the high lante
 var glow := 1.0                              # brightness, times GLOW_ENERGY / HALO_ALPHA (the high ones are dimmer)
 var embers := true
 var flicker := FLICKER
-var _specks: CPUParticles3D
+var _speck_material: StandardMaterial3D
 var light: OmniLight3D
 var _glass: StandardMaterial3D
 var _halo: ShaderMaterial
@@ -307,13 +306,18 @@ func glass_offset() -> Vector3:
 	return GLASS * size / SCALE
 
 
-## Fades the glow in from dark (on the Quest the model fades in too).
+## Fade the body only on arrival. At a restart the ironwork is already hanging there.
 func appear(seconds := 1.5) -> void:
+	if lit > 0.0 and _glass != null:
+		# The Mobile renderer needs material alpha for the short fade. Return to opaque afterwards.
+		_glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_glass.albedo_color.a = 0.0
+		var body := create_tween()
+		body.tween_property(_glass, ^"albedo_color:a", 1.0, seconds * 0.32).set_trans(Tween.TRANS_SINE)
+		body.tween_callback(func() -> void: _glass.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED)
 	lit = 0.0
-	for mesh: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
-		mesh.transparency = 1.0
-		create_tween().tween_property(mesh, ^"transparency", 0.0, seconds * 0.6)
-	create_tween().tween_property(self, ^"lit", 1.0, seconds).set_trans(Tween.TRANS_SINE)
+	_apply(1.0)   # no fully lit frame or prewarmed particles before the first process tick
+	create_tween().tween_property(self, ^"lit", 1.0, seconds)
 
 
 func _build(with_light: bool) -> void:
@@ -339,8 +343,6 @@ func _build(with_light: bool) -> void:
 	quad.size = Vector2.ONE * HALO_SIZE
 	_halo = ShaderMaterial.new()
 	_halo.shader = _halo_shader(ring == &"solid")
-	_halo.set_shader_parameter(&"glow", Onion.soft_dot())
-	_halo.set_shader_parameter(&"tint", Color(WARM, HALO_ALPHA))
 	quad.material = _halo
 	halo.mesh = quad
 	halo.name = "halo"
@@ -372,17 +374,17 @@ func add_specks() -> void:
 	motes.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
 	motes.emission_sphere_radius = SPECK_RADIUS * size / SCALE * 1.5
 	motes.direction = Vector3.UP
-	motes.spread = 180.0
+	motes.spread = 65.0
 	motes.initial_velocity_min = 0.005
 	motes.initial_velocity_max = 0.02
 	motes.gravity = Vector3(0.0, 0.004, 0.0)
 	motes.damping_min = 0.002
 	motes.damping_max = 0.006
-	motes.scale_amount_min = 0.6
+	motes.scale_amount_min = 0.45
 	motes.scale_amount_max = 1.2
 	var ramp := Gradient.new()   # fade in, glow, fade out: a soft twinkle, never a flash
 	ramp.offsets = PackedFloat32Array([0.0, 0.3, 0.7, 1.0])
-	ramp.colors = PackedColorArray([Color(SPECK_COLOUR, 0.0), Color(SPECK_COLOUR, 0.9), Color(SPECK_COLOUR, 0.9), Color(SPECK_COLOUR, 0.0)])
+	ramp.colors = PackedColorArray([Color(EMBER, 0.0), Color(SPECK_COLOUR, 0.95), Color(WARM, 0.75), Color(EMBER, 0.0)])
 	motes.color_ramp = ramp
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -396,7 +398,7 @@ func add_specks() -> void:
 	motes.mesh = quad
 	motes.position = glass_offset()
 	add_child(motes)
-	_specks = motes
+	_speck_material = mat
 
 
 ## A small warm light at the glass (no shadows; it skips the lantern's own iron).
@@ -425,8 +427,6 @@ func _exit_tree() -> void:
 func _process(delta: float) -> void:
 	_time += delta * FLICKER_SPEED
 	_calm = move_toward(_calm, 1.0 if quiet else 0.0, delta)   # eases over ~1 s
-	if _specks != null:
-		_specks.emitting = true   # Megan, Nov 18 1:01 PM: the specks stay on the whole time, games included
 	var breathe := _noise.get_noise_1d(_time) * 1.6   # ~−1..1
 	_apply(1.0 + clampf(breathe, -1.0, 1.0) * flicker * (1.0 - _calm))
 	if quiet or not embers or lit < 1.0 or not is_visible_in_tree():
@@ -438,16 +438,24 @@ func _process(delta: float) -> void:
 
 
 func _apply(bright: float) -> void:
-	var level := bright * lit * glow * (1.0 - clampf(dimmed, 0.0, 1.0))
+	# One reversible timeline: the glass catches, the halo opens, then the sparks rise.
+	var room := 1.0 - clampf(dimmed, 0.0, 1.0)
+	var heat := smoothstep(0.0, 0.72, lit)
+	var bloom := smoothstep(0.15, 1.0, lit)
+	var level := bright * glow * room
 	if _glass != null:
-		_glass.emission_energy_multiplier = GLOW_ENERGY * level
+		_glass.emission = EMBER.lerp(SOLID_COLOUR, heat)
+		_glass.emission_energy_multiplier = GLOW_ENERGY * heat * level
 	if _halo != null:
+		_halo.set_shader_parameter(&"spread", lerpf(0.55, 1.0, bloom))
 		if ring == &"solid":
-			_halo.set_shader_parameter(&"tint", Color(SOLID_COLOUR, SOLID_ALPHA * clampf(level / glow, 0.0, 1.2) * lit))
+			_halo.set_shader_parameter(&"tint", Color(SOLID_COLOUR, SOLID_ALPHA * bloom * room * minf(bright, 1.2)))
 		else:
-			_halo.set_shader_parameter(&"tint", Color(WARM, HALO_ALPHA * level))
+			_halo.set_shader_parameter(&"tint", Color(WARM, HALO_ALPHA * bloom * level))
+	if _speck_material != null:
+		_speck_material.albedo_color.a = smoothstep(0.35, 1.0, lit) * room
 	if light != null:
-		light.light_energy = float(light.get_meta(&"energy", LIGHT_ENERGY)) * level
+		light.light_energy = float(light.get_meta(&"energy", LIGHT_ENERGY)) * heat * level
 
 
 ## One tiny ember: rises from the roof with a slight drift, fades, and is gone.
@@ -477,30 +485,31 @@ func _ember() -> void:
 	tween.chain().tween_callback(dot.queue_free)
 
 
-## A soft warm billboard pulled a little toward the viewer, so the lantern's own body doesn't cut it in half.
-## [param solid]: blended over the room (a fuller disc that reads on a light wall), else added (faint).
+## The fuller glow sits behind the iron. The faint additive glow sits just in front.
+## Both reach zero alpha before the corners, including on a transparent passthrough viewport.
 static func _halo_shader(solid := false) -> Shader:
 	var shader := Shader.new()
 	shader.code = """
 shader_type spatial;
-render_mode unshaded, %s, depth_draw_never, cull_disabled, shadows_disabled;
+render_mode unshaded, %s, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
 const float PULL = %s;
-const float SPREAD = %s;
-uniform sampler2D glow : source_color, filter_linear;
+const float WIDTH = %s;
+uniform float spread = 1.0;
 uniform vec4 tint : source_color;
 void vertex() {
 	vec3 centre = (MODELVIEW_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
 	vec3 toward = normalize(-centre);
 	float size = length(MODEL_MATRIX[0].xyz);
-	VERTEX = centre + vec3(VERTEX.xy * size * SPREAD, 0.0) + toward * PULL;
+	VERTEX = centre + (vec3(VERTEX.xy * WIDTH * spread, 0.0) + toward * PULL) * size;
 	POSITION = PROJECTION_MATRIX * vec4(VERTEX, 1.0);
 }
 void fragment() {
-	vec4 g = texture(glow, UV);
-	%s
+	vec2 p = UV * 2.0 - 1.0;
+	float falloff = max(1.0 - dot(p, p), 0.0);
+	float glow = falloff * falloff;
+	glow *= glow;
+	ALBEDO = tint.rgb * mix(vec3(1.0, 0.42, 0.12), vec3(1.0), glow);
+	ALPHA = tint.a * glow;
 }
-""" % (["blend_add", "0.12", "1.0", "ALBEDO = tint.rgb * g.a * tint.a;\n\tALPHA = 1.0;"] if not solid else
-		# Solid: a fuller disc pushed just BEHIND the lantern, so the iron and glass stand in front of a
-		# ring of warm light instead of being fogged over.
-		["blend_mix", "-0.10", "1.35", "ALBEDO = tint.rgb;\n\tALPHA = pow(g.a, 0.6) * tint.a;"])
+""" % (["blend_mix", "-0.10", "1.35"] if solid else ["blend_add", "0.12", "1.0"])
 	return shader

@@ -55,6 +55,35 @@ func test_wall_lanterns_stay_out_of_the_front_and_away_from_the_ring_at_differen
 	expect_eq(heights.size(), hung.size() - 1, "each wall lantern at its own height")
 
 
+func test_the_glass_lights_before_the_halo_and_sparks_and_can_wake_again() -> void:
+	await boot(null, &"intro")
+	var lantern := Lantern.make(app, App.head().global_position + Vector3(0, 0.3, -1.0))
+	lantern.add_specks()
+	lantern.flicker = 0.0
+	lantern.appear(1.0)
+	var glass := lantern._glass
+	var sparks := lantern._speck_material
+	var halo := lantern._halo
+	expect(is_zero_approx(glass.emission_energy_multiplier) and is_zero_approx(lantern.light.light_energy), "dark on the first frame")
+	expect(is_zero_approx((halo.get_shader_parameter(&"tint") as Color).a), "no flash of the halo")
+	expect(is_zero_approx(sparks.albedo_color.a), "no prewarmed sparks")
+	await wait(0.25)
+	expect(glass.emission_energy_multiplier > 0.0 and is_zero_approx(sparks.albedo_color.a), "the glass catches first")
+	var start := float(halo.get_shader_parameter(&"spread"))
+	await wait(0.35)
+	var middle := float(halo.get_shader_parameter(&"spread"))
+	expect(start < middle and middle < 1.0, "the halo expands")
+	expect(sparks.albedo_color.a > 0.0 and sparks.albedo_color.a < 1.0, "sparks fade in last")
+	await wait(0.5)
+	expect(is_equal_approx(glass.emission_energy_multiplier, Lantern.GLOW_ENERGY), "settled at normal brightness")
+	expect_eq(glass.transparency, BaseMaterial3D.TRANSPARENCY_DISABLED, "back to opaque ironwork")
+	lantern.lit = 0.0
+	await frames(2)
+	expect(is_zero_approx(sparks.albedo_color.a), "sparks go out at goodbye")
+	lantern.appear(1.0)
+	expect(is_equal_approx(glass.albedo_color.a, 1.0), "the body stays in place on restart")
+
+
 func test_the_glow_breathes_gently_in_the_hub_and_holds_steady_during_a_game() -> void:
 	await boot(null, &"intro")
 	var lantern := Lantern.make(app, App.head().global_position + Vector3(0, 0.3, -1.0))
