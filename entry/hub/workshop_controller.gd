@@ -30,6 +30,7 @@ extends Node3D
 
 signal _game_resumed
 
+const SpokenCue := preload("res://core/spoken_cue.gd")
 const CUE_AFTER := 5.0          # seconds without a tap / choice before the teaching hand shows it (first visit)
 const CUE_LATER := 15.0         # ...and once the child knows the bubbles
 const COME_BY_THEMSELVES := 3   # so many games start without a menu: a new child hears of toys and a shelf, and sees only bubbles
@@ -125,6 +126,7 @@ var mat: MatMenu
 var ever_opened := false
 var _picked: StringName = &""
 var _demo: DemoHand
+var _cue := SpokenCue.new()
 var _exited := false
 var _opening := false
 var _poking: Dictionary = {}    # side -> the fingertip is inside the cauldron's reach
@@ -291,7 +293,7 @@ func _dim_lanterns() -> void:
 
 
 ## After the goodbye: waits for a tap on the cauldron (no time limit; the grown-up ends the session in Staff
-## tools). Then the closing plays backwards: no hello, no lines. Onion pops back up, the socket rises, the gear
+## tools). Then the closing plays backwards, quietly unless the child stalls. Onion pops back up, the socket rises, the gear
 ## pops out onto the table; the child sets it back in (the teaching hand shows how after a moment), the gears
 ## turn, the lanterns glow, and the menu opens. Saved progress carries on. False only if the scene is leaving.
 func _restart() -> bool:
@@ -317,17 +319,33 @@ func _restart() -> bool:
 		carry.begin(gear, seat)
 		var waited := 0.0
 		var shown := false
+		var reminded := false
+		var held := false
+		var at := gear.global_position
 		while not carry.has_docked():
 			await get_tree().process_frame
 			if not is_inside_tree():
 				return false
+			if get_tree().paused or carry.has_docked():
+				continue
+			if held != carry.held or (held and at.distance_to(gear.global_position) > Entry.GEAR_TRAVEL):
+				if held != carry.held:
+					reminded = false
+				held = carry.held
+				at = gear.global_position
+				waited = 0.0
+				shown = false
+				_stop_cue()
 			waited += get_process_delta_time()
-			if not shown and waited > CUE_AFTER and not carry.held:
+			if not shown and waited > CUE_AFTER:
 				shown = true
-				_demo.pinch_lift(gear)   # how to put it back: no words
-			if carry.held:
-				_demo.stop()
-		_demo.stop()
+				if held:
+					_demo.lower_release(seat)
+				else:
+					_demo.pinch_lift(gear)
+			if not reminded and waited > CUE_AFTER + Entry.REMIND_AFTER:
+				reminded = _cue.offer(Entry.PLACE_LINE if held else Entry.PICKUP_LINE)
+		_stop_cue()
 		carry.back_when_lost = true
 	# Quick wake-up: the gears turn, the lanterns glow again, the fire comes back; then the menu.
 	if workshop != null:
@@ -367,41 +385,48 @@ func _hub() -> StringName:
 	if workshop != null:
 		workshop.float_to(_onion_spot(), 1.0)
 	var waited := 0.0
-	var cued := &""
+	var shown := false
+	var spoken := &""
 	var lit: Impression = null
+	var choices := ring.impressions
 	# A choice made while the world is paused waits as well: no game starts with nobody wearing the headset.
 	while get_tree().paused or (_picked == &"" and ((_asked_for == null and not _goodbye_asked) or _opening)):
 		await get_tree().process_frame
-		if get_tree().paused or _opening:
+		if get_tree().paused:
 			continue
-		if _arranging():
-			cued = &""
+		if _opening or _arranging() or _touring or carry.held or _popping or ring.turning \
+				or _picked != &"" or _asked_for != null or _goodbye_asked or (not ring.opened and (_welcoming or ever_opened)):
+			shown = false
+			waited = 0.0
+			continue
+		if ring.lit != lit or not is_same(choices, ring.impressions):
+			_stop_cue()
+			choices = ring.impressions
+			lit = ring.lit
+			shown = false
+			waited = 0.0
+		if _clock - _quiet_since < LABEL_QUIET:
 			waited = 0.0
 			continue
 		waited += get_process_delta_time()
-		if not ring.opened:
-			if _welcoming:
-				waited = 0.0   # the teaching hand waits for Onion's welcome to finish
-			if not ever_opened and cued != &"tap" and waited > CUE_AFTER:
-				cued = &"tap"
-				_demo.tap(_rim())   # shows a tap at the cauldron: no words
+		var delay := CUE_AFTER if played.size() < KNOWS_BUBBLES else CUE_LATER
+		if waited < delay:
 			continue
-		if cued == &"tap":
-			_demo.stop()
-			cued = &""
-			waited = 0.0
-		if ring.lit != lit or _touring:
-			lit = ring.lit
-			waited = 0.0   # a hand is choosing, or help is showing it already
-		if cued == &"" and waited > (CUE_AFTER if played.size() < KNOWS_BUBBLES else CUE_LATER) and _clock - _quiet_since > LABEL_QUIET:
-			cued = &"pinch"
-			_demo.aim_pinch((ring.leader() if lit == null else lit).target)
-			if lit != null:   # it found one, and waits for something to happen
-				Onion.line(TOUR_LINES[&"game"], self)
+		var action := &"game" if ring.opened else &"cauldron"
+		if not shown:
+			shown = true
+			if ring.opened:
+				_demo.aim_pinch((ring.leader() if lit == null else lit).target)
+			else:
+				_demo.tap(_rim())
+		# Give the hand time to teach. A child already pointing needs just the pinch.
+		# Say it once per choice, even when the hand moves between several bubbles.
+		if spoken != action and (lit != null or waited >= delay + Entry.REMIND_AFTER) and _cue.offer(TOUR_LINES[action]):
+			spoken = action
 	if mat != null:
 		mat.set_available(false)
 	_stop_tour()
-	_demo.stop()
+	_stop_cue()
 	if _goodbye_asked:
 		_picked = &"gear_finish"
 		_goodbye_asked = false
@@ -412,13 +437,18 @@ func _hub() -> StringName:
 	return _picked
 
 
+func _stop_cue() -> void:
+	_cue.cancel()
+	_demo.stop()
+
+
 ## The child tapped the cauldron: the fog rises with the pieces (the menu is open until a choice).
 func _open_menu() -> void:
 	if state != &"hub" or ring.opened or _opening or get_tree().paused:
 		return
 	_opening = true
 	ever_opened = true
-	_demo.stop()
+	_stop_cue()
 	print("HUB menu opens")
 	Events.report(&"hub_menu_opened", {})
 	await ring.rise(_mouth())
@@ -497,7 +527,7 @@ func _arranging() -> bool:
 ## The paw borrows the cauldron. Keep the exact game choices and the next wish when coming back.
 func _arrange(open: bool) -> void:
 	_stop_tour()
-	_demo.stop()
+	_stop_cue()
 	ring.visible = not open
 	if open:
 		carry.stop()
@@ -844,6 +874,7 @@ func _on_press(target: Target, pinched: bool, hand := &"right") -> void:
 		return   # a bubble is chosen by a pinch (a click on the desktop) only: never by a touch or a hand passing by (Megan, Nov 18)
 	var impression := ring.impression_for(target)
 	if impression != null and ring.press(impression):
+		_stop_cue()
 		_popping = true
 		if mat != null:
 			mat.set_available(false)
@@ -876,6 +907,7 @@ func _build_carry() -> void:
 				socket.rotation.y, pot.global_position if pot != null else Vector3.INF, 0.2)
 		carry.follow(pot, socket)
 	carry.picked_up.connect(func() -> void:
+		_stop_cue()
 		_play(&"gear_lift", _gear_at())
 		if state == &"restarting":
 			return   # putting the gear back after the goodbye: not "All done for today?"
@@ -1221,6 +1253,7 @@ func _tour() -> void:
 		return
 	if _touring or _welcoming or state != &"hub" or _picked != &"" or _opening or get_tree().paused:
 		return
+	_stop_cue()
 	_touring = true
 	_tour_id += 1
 	var mine := _tour_id

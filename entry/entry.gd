@@ -17,6 +17,12 @@ extends Node3D
 const PAUSE := 1.2
 ## The breath after a line the voice has finished, seconds.
 const BREATH := 0.25   # the pause after each line (was 0.5: Megan wants quicker dialogue)
+const SpokenCue := preload("res://core/spoken_cue.gd")
+const REMIND_AFTER := 6.0
+const GEAR_TRAVEL := 0.04   # metres of progress while carrying, ignoring small hand movements
+const TAP_LINE := "Give the cauldron a little tap."
+const PICKUP_LINE := "Pinch your fingers together, and keep them closed."
+const PLACE_LINE := "Set it in here, then open your fingers."
 ## How high above the brew Onion stands once it has popped up and settled, metres.
 const PEEK_LIFT := 0.06
 ## Tests enable direct cauldron taps with synthetic fingertips on desktop.
@@ -133,6 +139,7 @@ var _puff: CauldronPuff             # the cauldron's answer to the reveal's ligh
 var _puffed := false                # this reveal's puff has started
 var _band_done := false             # this reveal's band has spread as far as it goes
 var _runner: PartRunner             # what the playing part waits on; freed to cancel it
+var _cue := SpokenCue.new()
 var _part_running := false          # a part is playing (a jump button cuts in on it)
 var _pending: StringName = &""      # the part a jump button asked for while another was playing
 
@@ -279,6 +286,7 @@ func _play(part: StringName, fast: bool, runner: PartRunner) -> void:
 ## A jump button was pressed while a part was playing: cancel that part and play [param part].
 func _interrupt(part: StringName) -> void:
 	print("ENTRY jump: cutting in with ", part)
+	_cue.cancel()
 	_pending = part
 	_runner.process_mode = Node.PROCESS_MODE_DISABLED   # nothing it holds resumes
 	_runner.queue_free()
@@ -349,7 +357,7 @@ func _touch() -> void:
 		_attend(_rim_point())
 		_orb.actions.lean_to(_runner, 0.2, 0.7)
 		_move(_orb, _beside_mouth(), 0.7)
-		await say("Give the cauldron a little tap.")
+		await say(TAP_LINE)
 		if not _tapped:
 			_help_if_stuck(&"tap", func() -> bool: return _tapped, _tap)
 			await _runner.cauldron_touched
@@ -432,11 +440,11 @@ func _pickup() -> void:
 				demo.stop(), CONNECT_ONE_SHOT)   # grabbed mid-line: the hand goes at once
 		await say("Would you pick it up for me?")   # picking it up is the child agreeing to help
 		if not _carry.has_been_picked_up():
-			say("Pinch your fingers together, and keep them closed.")   # not awaited: a pick-up cuts it short (Megan, Nov 18)
+			say(PICKUP_LINE)   # not awaited: a pick-up cuts it short
 	await _child_picks_up()
 	_demo.stop()
 	var voice := App.module(&"Voice")
-	if voice != null and voice.has_method(&"speaking") and voice.speaking().begins_with("Pinch your fingers") and voice.has_method(&"skip"):
+	if voice != null and voice.has_method(&"speaking") and voice.speaking() == PICKUP_LINE and voice.has_method(&"skip"):
 		voice.skip()   # already picked up: no need to finish "Pinch your fingers…"
 	_glow_gear(false)   # grabbed: the highlight goes
 	_orb.actions.lean_to(_runner, 0.0, 0.4)
@@ -472,7 +480,7 @@ func _place() -> void:
 	_attend(_socket_at)
 	if not _carry.has_docked():
 		_demo.lower_release(_socket_at)
-		await say("Set it in here, then open your fingers.")
+		await say(PLACE_LINE)
 		await _child_sets_in()
 	_orb.actions.lean_to(_runner, 0.0, 0.4)
 	_orb.actions.lift(_runner, 0.02, 0.6)   # lifts slightly
@@ -1028,6 +1036,7 @@ func _on_target(target: Target) -> void:
 
 ## The cauldron has been tapped, by the child or by Onion for them.
 func _tap() -> void:
+	_cue.cancel()
 	# Touch feedback (tracked hands can't vibrate): the cauldron's own knock, from the cauldron
 	# (Megan's scene review, Nov 17), not Wei's generic hint sound and mark.
 	_sounds.play(&"knock", _box.global_position)
@@ -1925,22 +1934,41 @@ func _child_sets_in() -> void:
 	await runner.docked
 
 
-## Nobody is left at a step they cannot do: after [member stuck_after] seconds without a hand on the gear, Onion does
-## it ([param help]) and the story goes on.
+## Say just the action once more if the child waits. Picking up a dropped gear and
+## releasing a held gear need different words. Only hands off count toward taking over.
 func _help_if_stuck(step: StringName, done: Callable, help: Callable) -> void:
 	var runner := _runner
 	var waited := 0.0
+	var held := _carry.held
+	var at := _gear.global_position
+	var reminded := false
 	while not done.call():
 		await runner.wait(1.0)
-		if not _carry.held:
-			waited += 1.0
-		if waited < stuck_after or _carry.held or done.call():
-			continue
-		await say("Let me help you.")
-		if not _carry.held and not done.call():   # the child may just have found out how
-			Events.report(&"entry_helped", {step = step})
-			help.call()
+		if done.call():
 			return
+		if held != _carry.held:
+			held = _carry.held
+			reminded = false
+			waited = 0.0
+		if held and at.distance_to(_gear.global_position) > GEAR_TRAVEL:
+			at = _gear.global_position
+			waited = 0.0
+			_cue.cancel()
+			continue
+		waited += 1.0
+		if waited >= stuck_after and not held:
+			await say("Let me help you.")
+			if not _carry.held and not done.call():   # the child may just have found out how
+				Events.report(&"entry_helped", {step = step})
+				help.call()
+				return
+		elif not reminded and waited >= REMIND_AFTER:
+			if step == &"set_in":
+				if held:
+					_demo.lower_release(_socket_at)
+				else:
+					_demo.pinch_lift(_gear)
+			reminded = _cue.offer(TAP_LINE if step == &"tap" else (PLACE_LINE if held else PICKUP_LINE))
 
 
 func _slab(size: Vector3, at: Vector3, material: Material) -> MeshInstance3D:
@@ -2099,6 +2127,10 @@ func _configure_interaction() -> void:
 	_carry.dock_feedback = false   # the opening's own "found its place" signal instead (Scene 5)
 	_carry.reminder_due.connect(func() -> void: _demo.pinch_lift(_gear))
 	_carry.picked_up.connect(_demo.stop)
+	_carry.picked_up.connect(_cue.cancel)
+	_carry.released.connect(func(_docked: bool) -> void:
+		_cue.cancel()
+		_demo.stop())
 	_carry.docked.connect(_on_gear_docked)
 	# Scene 4: a soft sound as the gear is lifted, another as it lands away from the socket (from the gear,
 	# under the voice). Docking has its own click and nothing else.
