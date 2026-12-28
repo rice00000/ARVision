@@ -101,6 +101,48 @@ func test_the_settings_are_those_of_the_first_answer() -> void:
 	expect_eq([row.v_heading, row.v_flow, row.outcome], ["left", [1, 0, 0], "solved"], "the way the dots went at the wrong throw")
 
 
+func _drop(layer: int, target: String, picked: String, help: int) -> Array[Dictionary]:
+	return [{type = "pick", data = {target = target, picked = picked, correct = target == picked, help = help}},
+		{type = "event", what = "sandwich_layer", data = {layer = layer, target = target, ingredient = picked, correct = target == picked}}]
+
+
+func test_sandwich_errors_and_attempts_belong_to_one_layer_of_one_round() -> void:
+	var condition := CONDITION.merged({trial = "sandwich", round_id = "r1"}, true)
+	var lines: Array[Dictionary] = [{type = "session"}, {type = "trial_start", condition = condition}]
+	lines.append_array(_drop(2, "cheese", "bread", 0))
+	lines.append_array(_drop(2, "cheese", "tomato", 1))
+	lines.append_array(_drop(2, "cheese", "cheese", 2))
+	lines.append_array(_drop(3, "tomato", "tomato", 0))
+	lines.append({type = "trial_start", condition = condition.merged({round_id = "r2"}, true)})
+	lines.append_array(_drop(2, "lettuce", "lettuce", 0))
+	lines.append({type = "pick", data = {target = "bread", picked = "bread", correct = true}})   # no layer event
+	_write("2026-06-10T19-50-00", START, lines)
+	_read()
+	var rows := export.picks
+	expect_eq(_column(rows, "try"), [1, 2, 3, 4, 1, 2], "ordinary round counter")
+	expect_eq(_column(rows, "layer"), [2, 2, 2, 3, 2, null], "no guesses after a truncated drop")
+	expect_eq(_column(rows, "layer_try"), [1, 2, 3, 1, 1, null], "starts again on each layer")
+	expect_eq(_column(rows, "layer_first_attempt"), [true, false, false, true, true, null], "first attempt can be wrong")
+	expect_eq(_column(rows, "layer_errors"), [1, 2, 2, 0, 0, null], "errors so far including this pick")
+	expect_eq(_column(rows, "correct"), [false, false, true, true, true, true], "judgement preserved")
+	expect_eq(_column(rows, "help"), [0.0, 1.0, 2.0, 0.0, 0.0, null], "help at each attempt")
+	var csv := DataExport._csv(DataExport.PICK, rows).get_string_from_utf8()
+	expect(csv.contains(",layer,layer_try,layer_first_attempt,layer_errors\r\n"), "new columns at the end of picks")
+
+
+func test_sandwich_uses_the_final_sample_motion_and_first_answer_settings() -> void:
+	var shown := {sample_mode = "multi_angle", recipe = ["cheese", "bread"], sample_turns = 1,
+		sample_view_min_deg = -20, sample_view_max_deg = 10}
+	var condition := CONDITION.merged({trial = "sandwich", values = shown}, true)
+	var lines: Array[Dictionary] = [{type = "trial_start", condition = condition, time = 1.0},
+		{type = "event", what = "first_answer", time = 3.0, data = {right = false, seconds = 2.0, values = shown}},
+		{type = "trial_end", time = 7.0, success = true, data = {values = {sample_mode = "whole",
+			sample_turns = 4, sample_view_min_deg = -38, sample_view_max_deg = 45}}}]
+	var row := DataExport.rounds_in(lines)[0]
+	expect_eq([row.v_sample_mode, row.v_recipe], ["multi_angle", ["cheese", "bread"]], "stimulus at first answer")
+	expect_eq([row.v_sample_turns, row.v_sample_view_min_deg, row.v_sample_view_max_deg], [4, -38, 45], "all motion")
+
+
 func test_a_first_visit_is_in_the_arm_it_was_in_before_the_pet_was_chosen() -> void:
 	var opened := {type = "event", what = "hub_opened", data = {pet_on = true, pet = ""}}
 	_write("2026-06-10T19-50-00", START, [opened, {type = "event", what = "pet_chosen", data = {pet = "pet_dog"}}, _fit("mirror", "fit")])

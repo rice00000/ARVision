@@ -26,7 +26,9 @@ const ROUND: Array[String] = ["child", "save", "day", "time", "session", "versio
 const SESSION: Array[String] = ["child", "save", "day", "time", "session", "version", "device", "mode", "minutes",
 	"minutes_in_rounds", "rounds", "solved", "check_in_rounds", "pet_arm", "pet", "presents"]
 const PICK: Array[String] = ["child", "save", "time", "trial", "ladder", "step", "round_id", "try", "target", "picked", "correct",
-	"choices", "help", "seconds"]
+	"choices", "help", "seconds", "layer", "layer_try", "layer_first_attempt", "layer_errors"]
+## These measure the entire round, including time spent inspecting the sample after a first answer.
+const SANDWICH_TOTALS: Array[String] = ["sample_turns", "sample_view_min_deg", "sample_view_max_deg"]
 ## Column -> what the log calls it (Trial._measures).
 const MEASURES := {first_answer_right = "first_answer_right", first_answer_seconds = "first_answer_seconds",
 	first_answer_help = "first_answer_help", first_answer_choices = "first_answer_choices",
@@ -337,11 +339,14 @@ static func picks_in(lines: Array[Dictionary], played: Array[Dictionary]) -> Arr
 	var at := -1
 	var starts := played.filter(func(row: Dictionary) -> bool: return row.has("round_id"))   # Turn to fit has no picks
 	var tries := 0
-	for line in lines:
+	var layers := {}
+	for index in lines.size():
+		var line := lines[index]
 		match line.type:
 			"trial_start":
 				at += 1
 				tries = 0
+				layers.clear()
 			"pick":
 				if at < 0:   # a write failure left a pick without a round
 					continue
@@ -353,8 +358,30 @@ static func picks_in(lines: Array[Dictionary], played: Array[Dictionary]) -> Arr
 				if starts[at].has("group"):
 					row.group = starts[at].group
 				row.merge(line.data)
+				if row.trial == "sandwich" and index + 1 < lines.size():
+					_sandwich_pick(row, lines[index + 1], layers)
 				rows.append(row)
 	return rows
+
+
+## A judged drop writes its pick and then its layer. Leave missing or unmatched evidence blank.
+## The base toast is already in place, so the first filling is layer 2.
+static func _sandwich_pick(row: Dictionary, following: Dictionary, layers: Dictionary) -> void:
+	if following.get("what") != "sandwich_layer":
+		return
+	var data: Dictionary = following.get("data", {})
+	if not data.has_all(["layer", "target", "ingredient", "correct"]) or not row.has_all(["target", "picked", "correct"]):
+		return
+	if data.target != row.target or data.ingredient != row.picked or data.correct != row.correct:
+		return
+	var layer := int(data.layer)
+	if not layers.has(layer):
+		layers[layer] = {attempts = 0, errors = 0}
+	var count: Dictionary = layers[layer]
+	count.attempts += 1
+	count.errors += int(not row.correct)
+	row.merge({layer = layer, layer_try = count.attempts, layer_first_attempt = count.attempts == 1,
+		layer_errors = count.errors})
 
 
 # -- rounds ----------------------------------------------------------------------------------------------------
@@ -390,6 +417,10 @@ static func rounds_in(lines: Array[Dictionary], still_open := false) -> Array[Di
 					_close(running, "solved" if line.success else ("timed_out" if data.get("timed_out", false) else "wrong"), data)
 					running.first_try = data.get("first_try")
 					running.merge(_settings(data.values), true)   # some are known only at the end
+					if running.trial == "sandwich":
+						for key in SANDWICH_TOTALS:
+							if data.values.has(key):
+								shown.erase("v_" + key)
 					running.merge(shown, true)
 					running = {}
 			"event":
