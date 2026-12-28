@@ -104,7 +104,9 @@ class StaffPage(SimCase):
         sim = self.start(None, profile="test_sim_saves")
         actor = Actor(sim)
         menu = self.menu(sim)
-        actor.point("left", tuple(next(b for b in menu["buttons"] if b["id"] == "task_tidy_shelf_shadow")["position"]), expect="task_tidy_shelf_shadow")
+        buttons = {b["id"]: b["position"] for b in menu["buttons"]}
+        self.assertNotIn("task_tidy_shelf_shadow", buttons)
+        actor.point("left", tuple(buttons["task_tidy_shelf_outline"]), expect="task_tidy_shelf_outline")
         Child(sim, seed=3).play()
         self.assertTrue(sim.run_until(("reported", "task_done"), timeout=10))
         self.menu(sim)

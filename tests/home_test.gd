@@ -47,7 +47,7 @@ func test_the_level_picker_waits_behind_player_and_staff_menus() -> void:
 	var menu := App.world.menu
 	expect_eq((menu.get_child(2) as Label3D).text, "Levels", "the panel heading")
 	var back := menu.get_child(0) as MeshInstance3D
-	var card := menu.get_node(^"task_tidy_shelf_similar_shadows") as Target
+	var card := menu.get_node(^"task_tidy_shelf_bookshelf") as Target
 	var at := card.global_position
 	var half_panel := (back.mesh as QuadMesh).size * 0.5
 	var in_menu := menu.global_transform.affine_inverse() * entry.global_transform

@@ -4,6 +4,27 @@ from support import Child, ConstraintError, SimCase, block, plan
 
 
 class Sandwich(SimCase):
+    def test_seated_child_can_copy_both_stacks_and_correct_an_error_without_turning(self):
+        for sample, name in ((1, "whole"), (2, "multi_angle")):
+            with self.subTest(sample=name):
+                sim = self.launch(plan(block("sandwich", difficulty=0.0, ray=False,
+                                             pins={"sample": sample, "observation": 0})),
+                                  body="small", profile=f"test_sim_sandwich_{name}")
+                child = Child(sim, body="small", seed=8)
+                started = sim.run_until("trial_started")
+                layout = sim.observe()["stimuli"]["layout"]
+                self.assertEqual(layout["sample_mode"], name)
+                self.assertIsNone(layout["turn_button"])
+                end = child.play_round(started, ["wrong", *["right"] * len(layout["recipe"])])
+                self.assertTrue(end["success"])
+                self.assertEqual(end["data"]["tries"], 1)
+                views = self.reports(sim, "sandwich_view")
+                self.assertTrue(all(v["yaw_deg"] == 0 and v["source"] == "none" for v in views))
+                self.assertEqual([v["answer"] for v in views if v["event"] == "answer"],
+                                 list(range(1, len(layout["recipe"]) + 2)))
+                self.assert_log_ok(sim)
+                sim.close()
+
     def test_each_body_can_reach_and_stack_all_four_ingredients(self):
         for body in ("small", "medium", "large"):
             with self.subTest(body=body):
