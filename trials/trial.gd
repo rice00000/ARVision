@@ -43,6 +43,8 @@ var def: TrialDef
 ## The block has no ray ([member Block.ray]): the child must reach what it picks.
 var grab := false
 var tutorial_intro := ""
+## Standalone assignments must not read or complete the child's first-visit lessons.
+var use_progress := true
 ## Settings of the round in progress.
 var condition: TrialCondition
 ## Wrong attempts this round.

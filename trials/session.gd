@@ -103,12 +103,12 @@ func level() -> float:
 
 ## Whether this block plays on the child's ladder.
 func on_ladder() -> bool:
-	return block.ladder != null and is_nan(pinned)
+	return block.ladder != null and block.fixed_step == 0 and is_nan(pinned)
 
 
 ## Whether scored rounds move the child: on a ladder or the staircase, not a check-in, not pinned.
 func adapts() -> bool:
-	return not block.probe and is_nan(pinned) and (block.ladder != null or block.difficulty < 0.0)
+	return not block.probe and block.fixed_step == 0 and is_nan(pinned) and (block.ladder != null or block.difficulty < 0.0)
 
 
 ## How a scored round moves the child: &"right" solved first time without
@@ -175,6 +175,7 @@ func _run_block(announce_plan: bool, show_round_dots: bool) -> void:
 	trial.def = def
 	trial.grab = not block.ray
 	trial.tutorial_intro = block.intro
+	trial.use_progress = block.fixed_step == 0
 	App.stage.add_child(trial)
 	if show_round_dots and block.rounds > 1:
 		var show_steps := def.id == &"motion_demo" and block.ladder != null and not block.probe
@@ -200,7 +201,7 @@ func _run_block(announce_plan: bool, show_round_dots: bool) -> void:
 		solved += int(result[0] and result[1])
 		if block.ladder == null: # a game is finished when half its rounds are solved (below)
 			won = won and result[0] and result[1] and not block.probe
-		var moved := block.ladder != null and condition.step != Ladders.step(block.ladder)   # by staff, during this round
+		var moved := on_ladder() and condition.step != Ladders.step(block.ladder)   # by staff, during this round
 		if result[1] and adapts() and not moved and (result[0] or trial.too_hard()):
 			_adapt(result[0])
 		if _dots:

@@ -11,6 +11,9 @@ extends Resource
 ## A game: every round plays on the child's own step of this ladder, and moves them on it.
 ## Empty = a session plan's block, at [member difficulty] or on the skill's staircase.
 @export var ladder: Ladder
+## A private, one-based step for this play only. Zero uses the child's adaptive ladder.
+## Runtime only. Assign on a copy, never on the shared level resource.
+var fixed_step := 0
 ## Without a ladder: the level for every round, 0-1. Negative = the child's staircase level.
 @export_range(-1.0, 1.0) var difficulty := -1.0
 ## Axes fixed for this block, by name (e.g. &"match": 1.0), over the TrialDef's and the ladder's values.
@@ -31,6 +34,8 @@ extends Resource
 
 ## The 0-1 level this child plays the block at now.
 func level() -> float:
+	if fixed_step > 0:
+		return float(fixed_step - 1) / (ladder.steps.size() - 1)
 	if ladder:
 		return Ladders.climbed(ladder)
 	return difficulty if difficulty >= 0.0 else Profile.level(trial.skill)
@@ -39,5 +44,6 @@ func level() -> float:
 ## The settings of round [param round_index] for this child; [param pinned] is a level staff fixed (NAN = none).
 func condition(round_index := 0, pinned := NAN) -> TrialCondition:
 	if ladder and is_nan(pinned):
-		return trial.step_condition(ladder, Ladders.step(ladder), round_index, probe, pins)
+		var step := fixed_step if fixed_step > 0 else Ladders.step(ladder)
+		return trial.step_condition(ladder, step, round_index, probe, pins)
 	return trial.condition(level() if is_nan(pinned) else pinned, round_index, probe, pins)

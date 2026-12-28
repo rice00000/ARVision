@@ -42,6 +42,25 @@ func _plan(def: TrialDef, ladder: Ladder, rounds := 1) -> SessionPlan:
 
 # -- the authored ladders ------------------------------------------------------
 
+func test_fixed_assignment_never_reads_or_moves_the_childs_ladder() -> void:
+	await boot()
+	var ladder := _clutter()
+	var plan := _plan(FIND, ladder, 2)
+	var block := plan.blocks[0]
+	block.fixed_step = 3
+	App.session.play(plan, false, false)
+	expect(await _next_round(0), "started")
+	expect_eq(App.session.trial.condition.step, 3, "assigned step")
+	block.fixed_step = 4
+	expect_eq(App.session.trial.condition.step, 3, "a change leaves this round alone")
+	await _answer()
+	expect(await _next_round(1), "next")
+	expect_eq(App.session.trial.condition.step, 4, "new step")
+	await _answer()
+	expect_eq(Ladders.rounds(ladder), 0, "no ordinary play recorded")
+	expect_eq(Ladders.step(ladder), 1, "original step")
+
+
 func test_every_menu_level_has_a_ladder_of_its_own() -> void:
 	var used: Array[Ladder] = []
 	for level in _levels():
