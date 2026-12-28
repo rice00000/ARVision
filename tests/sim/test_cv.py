@@ -125,7 +125,9 @@ class Detector(SimCase):
         self.assertTrue(end["data"]["timed_out"])
         self.assertNotIn("object", end["data"]["values"])
         self.assertEqual([e["text"] for e in sim.events("said", since=started["seq"])],
-                         ["Look around the room."] * 2, "both hints can only say look around")
+                         ["Look around the room."], "one reminder while the detector has no target")
+        self.assertEqual(end["data"]["hint"], 0, "waiting for a target is not help")
+        self.assertEqual(len(self.reports(sim, "instruction_repeated")), 1)
         self.assertEqual(sim.events("feedback"), [], "no hint mark without an object")
 
 

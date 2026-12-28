@@ -62,6 +62,7 @@ func _choose(detections: Array) -> void:
 	condition.set_value(&"object", _label)
 	App.reality.focus_on(_named.position)
 	step_changed()
+	wait_for_help(condition.help_after)
 	instruct("Point at the %s and pinch your fingers." % _label, false)
 	say(_instruction)
 
@@ -95,10 +96,17 @@ func _on_selected(_hand: StringName, _target: Target, origin: Vector3, direction
 	say("Not quite. Find the %s!" % _label)
 
 
+## There is no answer to hint at until the detector finds something.
+func before_help() -> String:
+	return _instruction if _label.is_empty() else ""
+
+
+func _has_help() -> bool:
+	return not _label.is_empty() and super()
+
+
 func _hint(level: int) -> void:
-	if _label.is_empty():
-		say("Look around the room.")
-	elif level == 1:
+	if level == 1:
 		var height := App.head().global_position.distance_to(_named.position) * tan(deg_to_rad(MARKER_DEGREES))
 		_marker = MeshInstance3D.new()
 		var cone := CylinderMesh.new()
@@ -118,8 +126,7 @@ func _hint(level: int) -> void:
 	else:
 		var side := App.head().to_local(_named.position).x
 		say("The %s is on your %s." % [_label, "left" if side < -0.1 else "right" if side > 0.1 else "front"])
-	if not _label.is_empty():
-		judge(&"hint", _named.position)
+	judge(&"hint", _named.position)
 
 
 func _teardown() -> void:
