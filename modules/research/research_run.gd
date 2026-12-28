@@ -3,6 +3,7 @@ extends Node
 ## owns the assignment and run ID. The workshop never sees a research plan.
 
 const Display := preload("res://modules/research/research_display.gd")
+const Sandwich := preload("res://trials/sandwich/sandwich_sample.gd")
 const MAX_ROUNDS := 100
 ## An adult can assign an authored task independently of workshop unlocks or menu order.
 const TASKS: Array[Task] = [
@@ -20,6 +21,7 @@ var _run := ""
 var _group := 0
 var _completed := 0
 var _game := ""
+var _sample := ""
 var _block: Block
 var _error := ""
 
@@ -60,7 +62,7 @@ func state() -> Dictionary:
 	var next := _block.fixed_step if _block else 1
 	var trial := App.session.trial if _live() else null
 	return {phase = _phase, run = _run, group = _group, completed = _completed,
-		game = _game, step = trial.condition.step if trial and trial.condition else next,
+		game = _game, sample = _sample, step = trial.condition.step if trial and trial.condition else next,
 		next = next, rounds = _block.rounds if _block else 0, error = _error}
 
 
@@ -140,6 +142,7 @@ func _reset() -> void:
 	_group = 0
 	_completed = 0
 	_game = ""
+	_sample = ""
 	_block = null
 	_error = ""
 
@@ -162,17 +165,29 @@ func _send(request: Dictionary) -> void:
 			or step < 1 or step > _templates[game].ladder.steps.size():
 		_error = "Choose a task, a valid step and 1 to 100 rounds."
 		return
-	Events.report(&"research_group", {run = _run, group = _group + 1, game = game, step = step, rounds = count})
+	var assignment := {run = _run, group = _group + 1, game = game, step = step, rounds = count}
+	var block := _templates[game].duplicate() as Block
+	block.rounds = count
+	block.fixed_step = step
+	if block.trial.id == &"sandwich":
+		# Keep the sample fixed even when staff change steps during a group.
+		var sample := str(request.get("sample", "layered"))
+		if sample not in Sandwich.MODES:
+			_error = "Choose a sandwich sample."
+			return
+		assignment.sample = sample
+		block.pins = block.pins.duplicate()
+		block.pins[&"sample"] = float(Sandwich.MODES.find(sample))
+	Events.report(&"research_group", assignment)
 	if Log.failed():
 		_error = "Recording failed. Check headset storage before trying again."
 		return
 	_error = ""
 	_game = game
+	_sample = assignment.get("sample", "")
 	_group += 1
 	_completed = 0
-	_block = _templates[game].duplicate()
-	_block.rounds = count
-	_block.fixed_step = step
+	_block = block
 	var plan := SessionPlan.new()
 	plan.blocks.append(_block)
 	_set_phase("running")

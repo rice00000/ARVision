@@ -120,7 +120,7 @@ progress { width: 100%; height: 6px; accent-color: var(--go); }
 #studyRun { font-size: .875rem; }
 #studyNotice { color: var(--wrong); }
 #studyForm { display: grid; grid-template-columns: minmax(0, 1fr) 96px; gap: 8px; }
-#studyForm > button, #studyForm .step { grid-column: 1 / -1; }
+#studyForm > button, #studyForm .step, #studySampleField { grid-column: 1 / -1; }
 </style>
 </head>
 <body>
@@ -272,6 +272,11 @@ progress { width: 100%; height: 6px; accent-color: var(--go); }
     <form id="studyForm">
       <label>Task<select required id="studyGame"></select></label>
       <label>Rounds<input id="studyRounds" type="number" min="1" max="100" required inputmode="numeric" value="6"></label>
+      <label id="studySampleField" hidden>Sample<select id="studySample">
+        <option value="layered">Separated layers</option>
+        <option value="whole">Whole sandwich</option>
+        <option value="multi_angle">Multiple angles</option>
+      </select></label>
       <div class="step">
         <button type="button" id="studyLess">Easier</button>
         <div><b id="studyStep"></b><span>Fixed difficulty</span></div>
@@ -523,18 +528,22 @@ function side(b, words) { const s = document.createElement("span"); s.textConten
 // experiment replaces the next assignment. Every action names the participant and group on screen.
 const research = (() => {
   const panel = $("research"), game = $("studyGame"), rounds = $("studyRounds");
+  const sandwich = "sandwich_spatial_order.sandwich", sample = $("studySample");
+  const sampleFor = r => [...sample.options].find(o => o.value === r.sample) || sample.options[0];
   let state, games = [], draft = "", step = 1, busy = false, connected = false;
   const task = id => games.find(g => g.id === id);
   const limit = id => task(id)?.steps || 1;
 
   function edit(by = 0) {
     const r = state.research, max = limit(game.value);
+    $("studySampleField").hidden = game.value !== sandwich;
     step = Math.min(max, Math.max(1, step + by));
     text("studyStep", `Step ${step} of ${max}`);
     $("studyLess").disabled = step <= 1;
     $("studyMore").disabled = step >= max;
     $("studySend").disabled = !task(game.value) || state.off || state.away;
-    const repeat = r.group && game.value === r.game && step === r.next && rounds.valueAsNumber === r.rounds;
+    const repeat = r.group && game.value === r.game && step === r.next && rounds.valueAsNumber === r.rounds
+      && (game.value !== sandwich || sample.value === sampleFor(r).value);
     text("studySend", repeat ? "Repeat group" : "Send group " + (r.group + 1));
   }
 
@@ -547,7 +556,9 @@ const research = (() => {
     text("studyStatus", ended ? "Experiment ended" : waiting ? "Waiting for a task" : paused ? "Paused" : "In progress");
     const summary = ["Experiment " + r.run];
     if (r.group) {
-      summary.push(`Group ${r.group}, ${task(r.game)?.title || r.game}`, `${r.completed} of ${r.rounds} rounds completed`);
+      summary.push(`Group ${r.group}, ${task(r.game)?.title || r.game}`);
+      if (r.game === sandwich) summary.push("Sample: " + sampleFor(r).text);
+      summary.push(`${r.completed} of ${r.rounds} rounds completed`);
       if (live) summary.push("Current step " + r.step);
     }
     text("studyRun", summary.join(". "));
@@ -563,6 +574,7 @@ const research = (() => {
       if (draft !== key) {
         draft = key;
         game.value = task(r.game)?.id || games[0].id;
+        sample.value = r.game === sandwich ? sampleFor(r).value : "layered";
         rounds.value = r.group ? r.rounds : 6;
         step = r.group ? r.next : 1;
       }
@@ -593,12 +605,15 @@ const research = (() => {
   }
   $("studyEnter").onclick = () => send("enter", {}, `Start research for ${state.child}? The current game will close.`);
   game.onchange = () => { step = 1; edit(); };
+  sample.onchange = () => edit();
   rounds.oninput = () => edit();
   $("studyLess").onclick = () => edit(-1);
   $("studyMore").onclick = () => edit(1);
   $("studyForm").onsubmit = e => {
     e.preventDefault();
-    send("send", {game: game.value, step, rounds: rounds.valueAsNumber});
+    const assignment = {game: game.value, step, rounds: rounds.valueAsNumber};
+    if (assignment.game === sandwich) assignment.sample = sample.value;
+    send("send", assignment);
   };
   $("studyDown").onclick = () => send("step", {step: state.research.next - 1});
   $("studyUp").onclick = () => send("step", {step: state.research.next + 1});

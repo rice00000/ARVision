@@ -3,6 +3,7 @@ extends TestCase
 
 const STIR := "motion_parsing.stir"
 const MOTION := "global_motion.steady_flow"
+const SANDWICH := "sandwich_spatial_order.sandwich"
 const TEMPLATE := preload("res://content/sessions/stir.tres")
 var page: Facilitator
 
@@ -118,6 +119,42 @@ func test_motion_assignment_does_not_consume_the_first_visit_lesson() -> void:
 	_do("finish")
 	_do("exit")
 	expect(MotionTutorial.needed(), "first visit still has its lesson")
+
+
+func test_sandwich_sample_is_independent_of_difficulty_and_progress() -> void:
+	await _enter()
+	var args := {game = SANDWICH, step = 4, rounds = 2}
+	expect_eq(_do("send", args.merged({sample = "unknown"})).group, 0, "invalid sample rejected")
+	for mode in ["layered", "whole", "multi_angle"]:
+		var sent := _do("send", args.merged({sample = mode}))
+		expect_eq(sent.sample, mode, "sample shown to staff")
+		expect(await until(_ready_for_round), "sample ready")
+		var trial := App.session.trial
+		expect_eq(trial.condition.value(&"sample_mode"), mode, "record actual sample")
+		expect_eq(trial.condition.value(&"fillings"), 2.0, "same ingredient count")
+		expect_eq(trial.condition.help_after, 20.0, "same hint conditions")
+		expect(not trial.condition.value(&"sample_demo"), "no automatic tour in a study")
+		if mode == "multi_angle":
+			var layout: Dictionary = trial.layout()
+			var pose: Vector3 = layout.turn_button
+			await frames(2)
+			await select(pose)
+			await wait(0.8)
+			expect_eq(trial.layout().sample_turns, 1, "a pinch turns the sample")
+			expect_eq([trial.tries, trial.answers, trial.hint_level], [0, 0, 0], "observation is free")
+			expect_eq(trial.layout().recipe, layout.recipe, "same order after the turn")
+		_do("step", {step = 5})
+		trial.finish(true)
+		expect(await until(_ready_for_round), "second round")
+		expect_eq(trial.condition.value(&"sample_mode"), mode, "mode stays pinned")
+		expect_eq(trial.condition.value(&"fillings"), 3.0, "step change took effect")
+		_do("stop")
+		await frames(2)
+	_do("finish")
+	_do("exit")
+	var block: Block = FirstVisit.SHELF_TASK.level_by_id(&"sandwich").plan.blocks[0]
+	expect(not block.pins.has(&"sample"), "shared plan not modified")
+	expect_eq(block.condition().value(&"sample"), 0.0, "ordinary start unaffected")
 
 
 func test_each_assignment_opens_and_can_be_stopped() -> void:
