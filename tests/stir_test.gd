@@ -120,6 +120,36 @@ func test_a_pinch_on_the_sample_is_no_answer_and_points_down() -> void:
 	expect(not said.is_empty() and said.back()[0].contains("down here"), "the guide says where to look")
 
 
+func test_a_quiet_wave_does_not_rotate_the_toys_or_restart_help() -> void:
+	var trial := await _start()
+	trial.wait_for_help(30.0)
+	await wait(4.0)
+	var due := trial._hint_at
+	var rotor: Node3D = trial._carousel.rotor
+	var start := rotor.rotation.y
+	expect(await until(func() -> bool: return trial._demonstrated, 12.0), "a gesture after quiet")
+	expect(await until(func() -> bool: return trial._demo.visible), "hand only")
+	await wait(DemoHand.FADE_SECONDS + 0.6)
+	expect(is_equal_approx(rotor.rotation.y, start), "nothing moves out of reach")
+	expect_eq(trial._hint_at, due, "no new deadline")
+	await _wave(trial)
+	expect_eq(trial._demo._mode, DemoHand.Mode.NONE, "child takes over")
+
+
+func test_a_long_instruction_does_not_start_just_before_a_spoken_hint() -> void:
+	var trial := await _start()
+	await wait(4.0)
+	Vision.set_language("hi")
+	App.module(&"Voice").skip()
+	trial.step_changed()
+	trial.wait_for_help(Trial.REPEAT_AFTER + 0.5)
+	var said := record(Events.said)
+	await wait(Trial.REPEAT_AFTER + 0.8)
+	expect_eq(trial.hint_level, 1, "hint still on time")
+	expect_eq(said.size(), 1, "no second line competing with the hint")
+	expect(not said.has([trial._step_line()]), "no clipped target name")
+
+
 func test_a_child_who_waves_is_left_to_find_out() -> void:
 	var trial := await _start()
 	trial.wait_for_help(2.5)

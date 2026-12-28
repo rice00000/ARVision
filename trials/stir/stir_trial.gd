@@ -33,6 +33,7 @@ var _wave_at := -1.0
 var _demo := DemoHand.new()
 var _taught := false
 var _lesson: Tween
+var _teaching_turn := false
 var _across := 0.0
 var _wrong: StirShape
 var _wrong_at := -1.0
@@ -209,12 +210,13 @@ func _step_line() -> String:
 
 
 func _show_action() -> void:
-	if _waves == 0 and _turn_time >= TURN_TIME and not (_lesson and _lesson.is_running()):
+	if _waves == 0 and _turn_time >= TURN_TIME and not (_lesson and _lesson.is_running()) and _near.max() == 0.0:
 		_show_wave(false)
 
 
-func _show_wave(restart_hint := true) -> void:
+func _show_wave(first_lesson := true) -> void:
 	_end_lesson()
+	_teaching_turn = first_lesson
 	_across = 0.0
 	_lesson = create_tween()
 	_lesson.tween_interval(1.2)
@@ -224,7 +226,7 @@ func _show_wave(restart_hint := true) -> void:
 	_lesson.tween_interval(DemoHand.FADE_SECONDS)
 	_lesson.tween_property(self, ^"_across", 1.0, 1.3).set_trans(Tween.TRANS_SINE)
 	_lesson.tween_callback(_demo.stop)
-	if restart_hint:
+	if first_lesson:
 		_lesson.tween_callback(_arm_hint)
 
 
@@ -233,7 +235,7 @@ func _shown_hand() -> Vector3:
 
 
 func _demo_offset() -> float:
-	return 0.46 * sin(PI * _across) if _lesson and _lesson.is_running() else 0.0
+	return 0.46 * sin(PI * _across) if _teaching_turn and _lesson and _lesson.is_running() else 0.0
 
 
 func _end_lesson() -> void:

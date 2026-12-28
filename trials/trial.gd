@@ -293,6 +293,13 @@ func _guide_step(delta: float) -> void:
 		return
 	_waiting += delta
 	if not _repeated and _waiting >= REPEAT_AFTER:
+		# Keep a scheduled hint on time. A long line in the child's language may
+		# not fit before it, so wait for a fresh stretch of quiet instead.
+		if _hint_at > _elapsed and before_help().is_empty():
+			var clip := BakedSpeech.stream(_step_line(), Vision.language)
+			if clip and _hint_at - _elapsed < clip.get_length() + 0.3:
+				_waiting = 0.0
+				return
 		repeat_instruction(&"idle")
 	elif _repeated and _waiting >= SHOW_AFTER:
 		_demonstrated = true
