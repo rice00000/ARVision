@@ -22,6 +22,7 @@ var _group := 0
 var _completed := 0
 var _game := ""
 var _sample := ""
+var _observation := ""
 var _block: Block
 var _error := ""
 
@@ -62,7 +63,8 @@ func state() -> Dictionary:
 	var next := _block.fixed_step if _block else 1
 	var trial := App.session.trial if _live() else null
 	return {phase = _phase, run = _run, group = _group, completed = _completed,
-		game = _game, sample = _sample, step = trial.condition.step if trial and trial.condition else next,
+		game = _game, sample = _sample, observation = _observation,
+		step = trial.condition.step if trial and trial.condition else next,
 		next = next, rounds = _block.rounds if _block else 0, error = _error}
 
 
@@ -143,6 +145,7 @@ func _reset() -> void:
 	_completed = 0
 	_game = ""
 	_sample = ""
+	_observation = ""
 	_block = null
 	_error = ""
 
@@ -176,8 +179,14 @@ func _send(request: Dictionary) -> void:
 			_error = "Choose a sandwich sample."
 			return
 		assignment.sample = sample
+		var observation := str(request.get("observation", "fixed"))
+		if observation not in Sandwich.OBSERVATIONS:
+			_error = "Choose a sandwich viewing option."
+			return
+		assignment.observation = observation
 		block.pins = block.pins.duplicate()
 		block.pins[&"sample"] = float(Sandwich.MODES.find(sample))
+		block.pins[&"observation"] = float(Sandwich.OBSERVATIONS.find(observation))
 	Events.report(&"research_group", assignment)
 	if Log.failed():
 		_error = "Recording failed. Check headset storage before trying again."
@@ -185,6 +194,7 @@ func _send(request: Dictionary) -> void:
 	_error = ""
 	_game = game
 	_sample = assignment.get("sample", "")
+	_observation = assignment.get("observation", "")
 	_group += 1
 	_completed = 0
 	_block = block

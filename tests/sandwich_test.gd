@@ -15,10 +15,13 @@ func test_side_views_reveal_different_overhangs_and_a_tap_does_not_count_as_a_pi
 	var plan := plan_of(SANDWICH, 2, false, 0.0, null, {&"sample": 2.0})
 	plan.blocks[0].ray = false
 	await boot(plan)
+	App.module(&"Trajectory").set_mode(&"off")
 	App.session.play(plan, false, false)
 	await until(func() -> bool: return App.session.trial != null and App.session.trial.is_running())
 	var trial := App.session.trial
 	expect(trial.condition.value(&"sample_demo"), "first time demonstration")
+	expect_eq(trial.condition.value(&"observation_mode"), "free", "ordinary games default to free exploration")
+	var id := trial.condition.round_id
 	var offsets: Array = trial.condition.value(&"sample_offsets_mm")
 	expect(offsets[0] * offsets[1] < 0 and offsets[1] * offsets[2] < 0, "staggered left and right")
 	await wait(4.0)
@@ -28,10 +31,24 @@ func test_side_views_reveal_different_overhangs_and_a_tap_does_not_count_as_a_pi
 	await frames(4)
 	expect_eq(trial.layout().sample_turns, 1, "physical tap")
 	expect_eq(trial.answers, 0, "no judgement when looking")
+	input.look_at(trial.layout().sample)
+	await wait(0.75)
 	trial.finish(true)
 	await until(func() -> bool: return trial.is_running())
 	expect(not trial.condition.value(&"sample_demo"), "no repeated demonstration")
 	expect_eq(trial.layout().sample_turns, 0, "no carry-over")
+	var data := DataExport.of_this_headset(Profile.id)
+	data.path = "user://test_sandwich_%d.zip" % OS.get_process_id()
+	expect_eq(data.pack(), OK, "play export without MCAP")
+	var zip := ZIPReader.new()
+	expect_eq(zip.open(data.path), OK, "play archive")
+	var csv := zip.read_file("sandwich_views.csv").get_string_from_utf8()
+	expect(csv.contains(id + ",0,start,,multi_angle,free,"), "initial observation linked to round")
+	expect(csv.contains(",head,,multi_angle,free,"), "separate head pose changes")
+	expect(csv.contains(",turn,,multi_angle,free,demo,"), "introductory rotation")
+	expect(csv.contains(",settled,,multi_angle,free,child,53.3,"), "manual rotation")
+	zip.close()
+	DirAccess.remove_absolute(data.path)
 
 
 func _start() -> Trial:

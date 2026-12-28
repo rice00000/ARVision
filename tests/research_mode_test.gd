@@ -121,12 +121,71 @@ func test_motion_assignment_does_not_consume_the_first_visit_lesson() -> void:
 	expect(MotionTutorial.needed(), "first visit still has its lesson")
 
 
+func test_sandwich_observation_without_motion_recording() -> void:
+	await _enter()
+	App.module(&"Trajectory").set_mode(&"off")
+	var args := {game = SANDWICH, step = 3, rounds = 1, sample = "multi_angle"}
+	expect_eq(_do("send", args.merged({observation = "invalid"})).group, 0, "reject unknown viewing condition")
+	var ids := []
+	for mode in ["fixed", "preset", "free"]:
+		var sent := _do("send", args if mode == "fixed" else args.merged({observation = mode}))
+		expect_eq(sent.observation, mode, "fixed unless explicitly changed")
+		expect(await until(_ready_for_round), "sandwich is ready")
+		var trial := App.session.trial
+		ids.append(trial.condition.round_id)
+		var l: Dictionary = trial.layout()
+		expect_eq(l.turn_button != null, mode == "free", "only free play offers a turn")
+		input.look_at(App.head().global_position + Vector3(0.7, -0.1, -1))
+		await wait(0.32)
+		input.look_at(l.sample)
+		await wait(0.32)
+		if mode == "free":
+			await select(l.turn_button)
+		await wait(1.7)
+		var item: Dictionary = l.things[0]
+		await _tip(item.centre)
+		input.press(&"right", &"trigger_click", true)
+		await _tip(l.plate)
+		input.press(&"right", &"trigger_click", false)
+		await wait(0.42)
+		expect_eq(trial.answers, 1, "one real release")
+		_do("stop")
+		await frames(2)
+	_do("finish")
+	_do("exit")
+	var data := DataExport.of_this_headset(Profile.id)
+	data.path = "user://test_views_%d.zip" % OS.get_process_id()
+	expect_eq(data.pack(), OK, "export with MCAP off")
+	var zip := ZIPReader.new()
+	expect_eq(zip.open(data.path), OK, "archive opens")
+	var csv := zip.read_file("research/sandwich_views.csv").get_string_from_utf8()
+	for i in ids.size():
+		var rows := Array(csv.split("\r\n")).filter(func(row: String) -> bool: return row.contains(ids[i]))
+		expect(rows.any(func(r: String) -> bool: return r.contains(",start,")), "round start")
+		expect(rows.any(func(r: String) -> bool: return r.contains(",head,")), "head motion even when fixed")
+		expect(rows.any(func(r: String) -> bool: return r.contains(",answer,1,")), "release linked to round")
+		for r: String in rows:
+			if i == 0:
+				expect(r.contains(",fixed,none,0,"), "sample stayed still")
+		if i > 0:
+			var source := "preset,preset" if i == 1 else "free,child"
+			expect(rows.any(func(r: String) -> bool: return r.contains(",turn,,multi_angle," + source)), "turn source")
+			expect(rows.any(func(r: String) -> bool: return r.contains(",settled,,multi_angle," + source + ",53.3,")), "actual angle")
+	zip.close()
+	DirAccess.remove_absolute(data.path)
+
+
+func _tip(point: Vector3) -> void:
+	input.point(&"right", point + Vector3.UP * App.rig.pointer(&"right").tip_reach, point)
+	await frames(2)
+
+
 func test_sandwich_sample_is_independent_of_difficulty_and_progress() -> void:
 	await _enter()
 	var args := {game = SANDWICH, step = 4, rounds = 2}
 	expect_eq(_do("send", args.merged({sample = "unknown"})).group, 0, "invalid sample rejected")
 	for mode in ["layered", "whole", "multi_angle"]:
-		var sent := _do("send", args.merged({sample = mode}))
+		var sent := _do("send", args.merged({sample = mode, observation = "free"}))
 		expect_eq(sent.sample, mode, "sample shown to staff")
 		expect(await until(_ready_for_round), "sample ready")
 		var trial := App.session.trial

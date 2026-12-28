@@ -64,15 +64,17 @@ func _setup(round_condition: TrialCondition) -> void:
 	round_condition.set_value(&"tray_order", tray.duplicate())
 	Visuals.counter(_counter, WELL_POSITIONS.slice(0, tray.size()), PLATE)   # no empty places: they look like something is missing
 	var variant := clampi(roundi(round_condition.value(&"sample")), 0, Sample.MODES.size() - 1)
+	var view := clampi(roundi(round_condition.value(&"observation", 2.0)), 0, Sample.OBSERVATIONS.size() - 1)
 	var first := variant not in _introduced
-	var show_turn := first and variant > 0 and use_progress and not round_condition.probe
+	var show_turn := first and variant > 0 and view == 2 and use_progress and not round_condition.probe
 	round_condition.set_value(&"sample_mode", Sample.MODES[variant])
+	round_condition.set_value(&"observation_mode", Sample.OBSERVATIONS[view])
 	round_condition.set_value(&"sample_demo", show_turn)
 	_sample = Sample.new()
 	_sample.name = "Sample"
 	_counter.add_child(_sample)
 	_sample.position = SAMPLE
-	_sample.build(_recipe, round_condition, seat.origin, show_turn)
+	_sample.build(_recipe, round_condition, seat.origin, show_turn, seconds)
 	_stack = Node3D.new()
 	_stack.name = "Stack"
 	_counter.add_child(_stack)
@@ -87,7 +89,7 @@ func _setup(round_condition: TrialCondition) -> void:
 	_counter.add_child(_serving)
 	_serving.position = PLATE
 	_serving.completed.connect(_served)
-	var line: String = INTRO[variant]
+	var line: String = INTRO[1 if variant == 2 and view != 2 else variant]
 	instruct(line, false)
 	if first:
 		_introduced.append(variant)
@@ -203,6 +205,7 @@ func _drop() -> void:
 		return
 	var expected := _recipe[_placed]
 	var correct := key == expected
+	_sample.observe("answer", answers + 1)
 	pick(expected, key)
 	Events.report(&"sandwich_layer", {layer = _placed + 2, target = expected, ingredient = key, correct = correct})
 	if not correct:
