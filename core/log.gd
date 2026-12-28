@@ -1,11 +1,17 @@
 extends Node
 ## Research log (autoload "Log"): one JSON object per line, one file per run,
-## in <profile>/logs/<start time>.jsonl.
+## in <profile>/logs/<start time>.jsonl, or <profile>/research/<run>/logs/ in research mode.
 ##
 ## Every line has "type" and "time". The first says which build, headset and mode (dev or play) it was. Round lines
 ## carry the full condition, including the view, so any result traces back to exactly what the child saw.
 ## docs/data.md says what the team gets out of it.
 
+## Long-running recorders finish under the old folder before opening under the new one.
+signal scope_closing
+signal scope_opened
+
+## Empty during ordinary play. Run IDs are assigned locally, never by the network client.
+var research := ""
 ## The file being written; empty until the first line.
 var file_path := ""
 
@@ -26,6 +32,32 @@ func _ready() -> void:
 	Events.reported.connect(func(what: StringName, data: Dictionary) -> void:
 		write({type = "event", what = what, data = data}))
 	Events.session_finished.connect(func() -> void: write({type = "session_end"}))
+
+
+func begin_research(run: String) -> void:
+	assert(run.is_valid_filename() and run not in [".", ".."])
+	_change_scope(run)
+
+
+func end_research() -> void:
+	_change_scope("")
+
+
+func _change_scope(run: String) -> void:
+	if run == research:
+		return
+	scope_closing.emit()
+	close()
+	research = run
+	scope_opened.emit()
+
+
+func path(relative: String) -> String:
+	return Profile.path(relative if research.is_empty() else "research/%s/%s" % [research, relative])
+
+
+func failed() -> bool:
+	return _failed
 
 
 func write(entry: Dictionary) -> void:
@@ -49,13 +81,16 @@ func _fail() -> void:
 	if not _failed:
 		push_warning("[Log] Could not write %s" % file_path)
 	_failed = true
-	close()
+	_file = null
+	file_path = ""
 
 
 ## Ends this file; the next line starts a new one (a profile was wiped).
 func close() -> void:
 	_file = null
 	file_path = ""
+	research = ""
+	_failed = false
 
 
 ## [param value] with vectors as arrays, so it reads back from JSON.
@@ -79,7 +114,7 @@ static func plain(value: Variant) -> Variant:
 
 
 func _open() -> void:
-	var folder := Profile.path("logs/")
+	var folder := path("logs/")
 	DirAccess.make_dir_recursive_absolute(folder)
 	file_path = "%s%s.jsonl" % [folder, Time.get_datetime_string_from_system().replace(":", "-")]
 	_file = FileAccess.open(file_path, FileAccess.READ_WRITE if FileAccess.file_exists(file_path) else FileAccess.WRITE)
@@ -90,5 +125,7 @@ func _open() -> void:
 	var session := {type = "session", profile = String(Profile.id),
 		reality = App.reality.kind() if App.reality else "", mode = PlayMode.name(), device = OS.get_model_name(),
 		version = ProjectSettings.get_setting("application/config/version"), time = Time.get_unix_time_from_system()}
+	if research:
+		session.run = research
 	if not _file.store_line(JSON.stringify(session)):
 		_fail()

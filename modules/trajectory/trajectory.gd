@@ -60,6 +60,8 @@ func _ready() -> void:
 	Events.reported.connect(_report)
 	Events.scene_changing.connect(_scene_leaving)
 	Events.profile_closing.connect(_profile_leaving)
+	Log.scope_closing.connect(_profile_leaving)
+	Log.scope_opened.connect(_apply_mode)
 	Events.tracking_recentered.connect(_new_segment.bind("recenter"))
 	Events.raw_hand_button.connect(_button)
 	Events.pause_changed.connect(func(reason: StringName, held: bool, paused: bool) -> void:
@@ -121,7 +123,7 @@ func _start(compact: bool, preparing := false) -> bool:
 	_next_sample_us = 0
 	_last_flags = -1
 	recording_id = Crypto.new().generate_random_bytes(12).hex_encode()
-	file_path = Profile.path("trajectory/%s.mcap" % recording_id)
+	file_path = Log.path("trajectory/%s.mcap" % recording_id)
 	var error := _writer.open(file_path)
 	if error != OK:
 		_status = "Open failed: " + error_string(error)

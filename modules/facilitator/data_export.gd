@@ -6,6 +6,7 @@ extends RefCounted
 ##   sessions.csv   one row per visit
 ##   picks.csv      one row per pick (Trial.pick)
 ##   README.md      what the columns mean (docs/data.md)
+## Research mode has its own tables under research/, joined by run and round_id.
 ##
 ## and with [member kind] "movement" movement.csv (head and hands during rounds), with "everything" raw/<save>/, that
 ## save's own files as they are: logs, progress, recordings.
@@ -67,28 +68,39 @@ func pack() -> Error:
 	_error = _zip.open(path)
 	if _error != OK:
 		return _error
+	var study := DataExport.new()
+	study.live = live
 	for save in saves:
 		_read(save)
-	var settings: Dictionary[String, bool] = {}
-	for row in rounds:
-		for column: String in row:
-			if column.begins_with("v_"):
-				settings[column] = true
-	var extra := settings.keys()
-	extra.sort()
-	_add("rounds.csv", _csv(ROUND + extra, rounds))
-	_add("sessions.csv", _csv(SESSION, sessions))
-	_add("picks.csv", _csv(PICK, picks))
+		study._read(save, true)
+	_add_tables(self)
+	if study.saves:
+		_add_tables(study, "research/")
 	_add("README.md", FileAccess.get_file_as_bytes(README))
-	if kind == &"movement":
-		_add_movement()
-	elif kind == &"everything":
+	if kind == &"everything":
 		for i in saves.size():
 			if DirAccess.dir_exists_absolute(saves[i].folder):
 				_copy(saves[i].folder, "raw/" + saves[i].id)
 			progress = (i + 1.0) / saves.size()
 	_note(_zip.close())
 	return _error
+
+
+func _add_tables(data: DataExport, prefix := "") -> void:
+	var settings: Dictionary[String, bool] = {}
+	for row in data.rounds:
+		for column: String in row:
+			if column.begins_with("v_"):
+				settings[column] = true
+	var extra := settings.keys()
+	extra.sort()
+	var run := ["run", "status"] if prefix else []
+	var group := run + ["group"] if prefix else []
+	_add(prefix + "rounds.csv", _csv(group + ROUND + extra, data.rounds))
+	_add(prefix + "sessions.csv", _csv(run + SESSION, data.sessions))
+	_add(prefix + "picks.csv", _csv(group + PICK, data.picks))
+	if kind == &"movement":
+		_add_movement(data.saves, prefix)
 
 
 # -- the ZIP ---------------------------------------------------------------------------------------------------
@@ -104,16 +116,20 @@ func _add(name: String, bytes: PackedByteArray) -> void:
 	_note(_zip.close_file())
 
 
-func _add_movement() -> void:
+func _add_movement(sources: Array[Dictionary], prefix: String) -> void:
 	var recordings: Array[Dictionary] = []
-	for save in saves:
+	for save in sources:
+		var who := _cell(save.name) + "," + String(save.id)
+		if prefix:
+			who = _cell(save.run) + "," + who
 		for path in _files(save.folder + "/trajectory"):
 			if path.ends_with(".mcap"):
-				recordings.append({path = path, who = _cell(save.name) + "," + save.id, at = FileAccess.get_modified_time(path)})
+				recordings.append({path = path, who = who, at = FileAccess.get_modified_time(path)})
 	recordings.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:   # their names are random
 		return a.at < b.at if a.who == b.who else a.who < b.who)
-	_note(_zip.start_file("movement.csv"))
-	_note(_zip.write_file(BOM + (MovementTable.header() + "\r\n").to_utf8_buffer()))
+	var header := ("run," if prefix else "") + MovementTable.header()
+	_note(_zip.start_file(prefix + "movement.csv"))
+	_note(_zip.write_file(BOM + (header + "\r\n").to_utf8_buffer()))
 	for i in recordings.size():
 		var lines := MovementTable.new().read(recordings[i].path, recordings[i].who)
 		if lines:
@@ -180,26 +196,55 @@ static func _cell(value: Variant) -> String:
 
 # -- one save --------------------------------------------------------------------------------------------------
 
-## Day 1 is the first day the child played.
-func _read(save: Dictionary) -> void:
+## One ordinary log per visit source. All parts of a research run stay together, even if a write was retried.
+func _sources(save: Dictionary, study: bool) -> Array[Dictionary]:
+	var sources: Array[Dictionary] = []
+	if not study:
+		for path in _files(save.folder + "/logs"):
+			sources.append({path = path, files = [path]})
+		return sources
+	var base: String = save.folder + "/research"
+	if DirAccess.dir_exists_absolute(base):
+		for run in DirAccess.get_directories_at(base):
+			var folder := base.path_join(run)
+			saves.append({id = save.id, name = save.name, folder = folder, run = run})
+			var files := _files(folder + "/logs")
+			if files:
+				sources.append({path = files[0], files = files, run = run})
+		sources.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.path.get_file() < b.path.get_file())
+	return sources
+
+
+## Day 1 is the first day the child played in this mode.
+func _read(save: Dictionary, study := false) -> void:
 	var first_day := 0
-	for path in _files(save.folder + "/logs"):   # sorted: named after when they start
-		var lines := _lines(path)
+	for source in _sources(save, study):
+		var lines: Array[Dictionary] = []
+		for path: String in source.files:
+			lines.append_array(_lines(path))
 		if lines.is_empty():
 			continue
 		var head := lines[0]
 		var started: float = head.time
 		# The file is named in the headset's local time, so its lines' times are too, summer or winter.
-		var stamp := path.get_file().get_basename()
+		var stamp: String = source.path.get_file().get_basename()
 		var local := Time.get_unix_time_from_datetime_string(stamp.left(11) + stamp.substr(11).replace("-", ":"))
 		var zone := snappedf(local - started, 900.0)
 		var day := floori((started + zone) / 86400.0)
 		if first_day == 0:
 			first_day = day
 		var who := {child = save.name, save = save.id}
+		var ongoing: bool = live in source.files
+		if study:
+			who.run = source.run
+			who.status = "active" if ongoing else "interrupted"
+			for line in lines:
+				if line.get("what") == "research_finished":
+					who.status = line.data.status
+					ongoing = false
 		var same := {day = day - first_day + 1, version = head.get("version", ""), device = head.get("device", "")}
 		same.merge(who)
-		var played := rounds_in(lines, path == live)
+		var played := rounds_in(lines, ongoing)
 		for pick in picks_in(lines, played):
 			pick.time = _clock(pick.time + zone)
 			pick.merge(who)
@@ -269,7 +314,7 @@ static func visits_in(lines: Array[Dictionary]) -> Array[Dictionary]:
 					off_since = 0.0
 				elif not line.data.worn:
 					off_since = line.time
-			"visit_closed":
+			"visit_closed", "research_finished":
 				over = true
 			"hub_opened":
 				visit.pet_now = "on" if line.data.pet_on else "off"
@@ -298,11 +343,15 @@ static func picks_in(lines: Array[Dictionary], played: Array[Dictionary]) -> Arr
 				at += 1
 				tries = 0
 			"pick":
+				if at < 0:   # a write failure left a pick without a round
+					continue
 				tries += 1
 				var row := {time = line.time}
 				row["try"] = tries
 				for column: String in ["trial", "ladder", "step", "round_id"]:
 					row[column] = starts[at][column]
+				if starts[at].has("group"):
+					row.group = starts[at].group
 				row.merge(line.data)
 				rows.append(row)
 	return rows
@@ -322,6 +371,7 @@ static func rounds_in(lines: Array[Dictionary], still_open := false) -> Array[Di
 	var shown := {}     # its settings at the first answer (the dots go another way after a wrong throw)
 	var fit := {}       # the same for Turn to fit
 	var pet_on: Variant = null
+	var group := 0
 	var trying := false   # a grown-up on its setup page: not the child's rounds
 	for line in lines:
 		var data: Dictionary = line.get("data", {})
@@ -330,6 +380,8 @@ static func rounds_in(lines: Array[Dictionary], still_open := false) -> Array[Di
 				size_scale = line.info.get("vision", {}).get("size_scale")
 			"trial_start":
 				running = _opened(line.condition, line.time)
+				if group > 0:
+					running.group = group
 				running.merge({mode = mode, pet_on = pet_on, size_scale = line.condition.get("size_scale", size_scale)})
 				rows.append(running)
 				shown = {}
@@ -342,6 +394,8 @@ static func rounds_in(lines: Array[Dictionary], still_open := false) -> Array[Di
 					running = {}
 			"event":
 				match line.what:
+					"research_group":
+						group = int(data.group)
 					"round_abandoned":
 						if running:
 							_close(running, data.get("why", "abandoned"), data)
