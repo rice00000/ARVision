@@ -6,6 +6,7 @@ extends RefCounted
 ##   sessions.csv   one row per visit
 ##   picks.csv      one row per pick (Trial.pick)
 ##   README.md      what the columns mean (docs/data.md)
+## A scope with sandwich observations also has sandwich_views.csv in every download.
 ## Research mode has its own tables under research/, joined by run and round_id.
 ##
 ## and with [member kind] "movement" movement.csv (head and hands during rounds), with "everything" raw/<save>/, that
@@ -27,6 +28,8 @@ const SESSION: Array[String] = ["child", "save", "day", "time", "session", "vers
 	"minutes_in_rounds", "rounds", "solved", "check_in_rounds", "pet_arm", "pet", "presents"]
 const PICK: Array[String] = ["child", "save", "time", "trial", "ladder", "step", "round_id", "try", "target", "picked", "correct",
 	"choices", "help", "seconds", "layer", "layer_try", "layer_first_attempt", "layer_errors"]
+const SANDWICH_VIEW: Array[String] = ["child", "save", "time", "unix_seconds", "round_id", "seconds", "event", "answer",
+	"sample_mode", "observation_mode", "source", "yaw_deg", "pitch_deg", "goal_deg", "x_m", "y_m", "z_m", "qx", "qy", "qz", "qw"]
 ## These measure the entire round, including time spent inspecting the sample after a first answer.
 const SANDWICH_TOTALS: Array[String] = ["sample_turns", "sample_view_min_deg", "sample_view_max_deg"]
 ## Column -> what the log calls it (Trial._measures).
@@ -48,6 +51,7 @@ var live := ""
 var rounds: Array[Dictionary] = []
 var sessions: Array[Dictionary] = []
 var picks: Array[Dictionary] = []
+var sandwich_views: Array[Dictionary] = []
 
 var _zip := ZIPPacker.new()
 var _error := OK
@@ -101,6 +105,8 @@ func _add_tables(data: DataExport, prefix := "") -> void:
 	_add(prefix + "rounds.csv", _csv(group + ROUND + extra, data.rounds))
 	_add(prefix + "sessions.csv", _csv(run + SESSION, data.sessions))
 	_add(prefix + "picks.csv", _csv(group + PICK, data.picks))
+	if data.sandwich_views:
+		_add(prefix + "sandwich_views.csv", _csv(group + SANDWICH_VIEW, data.sandwich_views))
 	if kind == &"movement":
 		_add_movement(data.saves, prefix)
 
@@ -247,6 +253,7 @@ func _read(save: Dictionary, study := false) -> void:
 		var same := {day = day - first_day + 1, version = head.get("version", ""), device = head.get("device", "")}
 		same.merge(who)
 		var played := rounds_in(lines, ongoing)
+		_read_sandwich_views(lines, who, zone)
 		for pick in picks_in(lines, played):
 			pick.time = _clock(pick.time + zone)
 			pick.merge(who)
@@ -289,7 +296,23 @@ static func _clock(at: float) -> String:
 	return Time.get_datetime_string_from_unix_time(int(at), true)
 
 
-# -- visits and picks ------------------------------------------------------------------------------------------
+# -- visits, observations and picks ----------------------------------------------------------------------------
+
+## The stand logs its first pose before trial_start. Each observation carries its own round_id.
+func _read_sandwich_views(lines: Array[Dictionary], who: Dictionary, zone: float) -> void:
+	var group := 0
+	for line in lines:
+		match line.get("what"):
+			"research_group":
+				group = int(line.data.group)
+			"sandwich_view":
+				var row := {time = _clock(line.time + zone), unix_seconds = line.time}
+				if group > 0:
+					row.group = group
+				row.merge(who)
+				row.merge(line.data)
+				sandwich_views.append(row)
+
 
 ## One row per visit of one log file: the app can stay open from one visit to the next. A visit's minutes end with its
 ## goodbye, and leave out the time nobody wore the headset.

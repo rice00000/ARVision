@@ -143,6 +143,26 @@ func test_sandwich_uses_the_final_sample_motion_and_first_answer_settings() -> v
 	expect_eq([row.v_sample_turns, row.v_sample_view_min_deg, row.v_sample_view_max_deg], [4, -38, 45], "all motion")
 
 
+func test_sandwich_views_keep_the_initial_pose_and_both_clocks() -> void:
+	var pose := {round_id = "s2", seconds = 0.0, event = "start", sample_mode = "multi_angle", observation_mode = "free",
+		source = "none", yaw_deg = 0, pitch_deg = -15, x_m = -0.1, y_m = 0.2, z_m = 0.45, qx = 0.5, qy = -0.5, qz = 0.5, qw = 0.5}
+	var condition := CONDITION.merged({trial = "sandwich", round_id = "s2"}, true)
+	_write("2026-06-10T19-50-00", START, [{type = "session", mode = "play"},
+		{type = "event", what = "sandwich_view", data = pose, time = START + 1.125},
+		{type = "trial_start", condition = condition},
+		{type = "event", what = "sandwich_view", data = pose.merged({event = "turn", source = "child", seconds = 0.75, goal_deg = 53.3}, true)},
+		{type = "event", what = "sandwich_view", data = pose.merged({event = "answer", source = "child", seconds = 1.725, yaw_deg = 53.3, answer = 2}, true)}])
+	_read()
+	var rows := export.sandwich_views
+	expect_eq(_column(rows, "event"), ["start", "turn", "answer"], "includes the view before trial_start")
+	expect_eq(_column(rows, "round_id"), ["s2", "s2", "s2"], "all linked to this round")
+	var csv := DataExport._csv(DataExport.SANDWICH_VIEW, rows).get_string_from_utf8()
+	expect(csv.contains("\"P01, twin\",s1,2026-06-10 19:50:01,1781135401.125,s2,0,start,,multi_angle,free,none,0,-15,,-0.1,0.2,0.45,0.5,-0.5,0.5,0.5"),
+		"participant, local time, precise timestamp, stand angles and head pose")
+	expect(csv.contains(",s2,0.75,turn,,multi_angle,free,child,0,-15,53.3,"), "turn goal")
+	expect(csv.contains(",s2,1.725,answer,2,multi_angle,free,child,53.3,-15,,"), "answer with no turn goal")
+
+
 func test_a_first_visit_is_in_the_arm_it_was_in_before_the_pet_was_chosen() -> void:
 	var opened := {type = "event", what = "hub_opened", data = {pet_on = true, pet = ""}}
 	_write("2026-06-10T19-50-00", START, [opened, {type = "event", what = "pet_chosen", data = {pet = "pet_dog"}}, _fit("mirror", "fit")])

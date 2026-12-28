@@ -45,6 +45,8 @@ func test_each_run_keeps_its_own_rounds_groups_and_status() -> void:
 	expect(visits.contains("first,restarted,"), "an explicit restart")
 	expect(visits.contains("second,interrupted,"), "an unfinished run is kept, even without rounds")
 	expect(visits.contains("third,active,"), "the open run")
+	expect(not zip.file_exists("sandwich_views.csv") and not zip.file_exists("research/sandwich_views.csv"),
+		"no empty observation tables for older logs")
 	_close(zip)
 	Events.report(&"research_finished", {status = "completed"})
 	var raw := "raw/%s/research/third/logs/%s" % [Profile.id, Log.file_path.get_file()]
@@ -62,6 +64,26 @@ func test_each_run_keeps_its_own_rounds_groups_and_status() -> void:
 		expect(study.contains("third,completed,1,"), "new run, first group")
 	expect(zip.file_exists(raw), "original event log backed up under the run")
 	_close(zip)
+
+
+func test_sandwich_views_are_separate_in_every_download_without_mcap() -> void:
+	Events.report(&"sandwich_view", {round_id = "ordinary", seconds = 0, event = "start"})
+	Log.begin_research("copy")
+	Events.report(&"research_group", {group = 1})
+	Events.report(&"sandwich_view", {round_id = "first", seconds = 0, event = "start"})
+	Events.report(&"research_group", {group = 2})
+	Events.report(&"sandwich_view", {round_id = "second", seconds = 0, event = "start"})
+	Events.report(&"research_finished", {status = "completed"})
+	Log.end_research()
+	for kind: StringName in [&"results", &"movement", &"everything"]:
+		var zip := _zip(kind)
+		var play := zip.read_file("sandwich_views.csv").get_string_from_utf8().split("\r\n", false)
+		var study := zip.read_file("research/sandwich_views.csv").get_string_from_utf8().split("\r\n", false)
+		expect(play.size() == 2 and play[1].contains(",ordinary,0,start,"), "only ordinary observations")
+		expect(study.size() == 3 and study[0].contains("run,status,group,child,save,"), "separate study observations")
+		expect(study[1].begins_with("copy,completed,1,") and study[1].contains(",first,0,start,"), "first group")
+		expect(study[2].begins_with("copy,completed,2,") and study[2].contains(",second,0,start,"), "next group")
+		_close(zip)
 
 
 func test_full_recording_splits_on_both_scope_changes() -> void:
