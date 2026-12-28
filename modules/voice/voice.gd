@@ -5,6 +5,9 @@ extends Module
 ## [param completed] is false when another line or a scene change cut this one short.
 signal line_finished(text: String, completed: bool)
 
+## Only the step that offered a reminder can withdraw it. It expires when the menu opens.
+var reminder: RefCounted
+
 var _player := AudioStreamPlayer.new()
 var _speaking := ""
 var _hover_target: UITarget
@@ -32,7 +35,7 @@ func _ready() -> void:
 ## Keep an awaited story line pending while the player menu speaks.
 func _player_menu(open: bool) -> void:
 	if open:
-		if _hover_target != null:
+		if _hover_target != null or reminder != null:
 			skip()
 		_suspended_line = _speaking
 		_player.stop()
@@ -99,6 +102,7 @@ func skip() -> bool:
 
 
 func _end_line(completed: bool) -> void:
+	reminder = null
 	_hover_target = null
 	if _speaking == "":
 		return
