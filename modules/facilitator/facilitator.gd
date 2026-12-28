@@ -31,7 +31,7 @@ const ALIGN_WAIT := 20.0
 const STEP_SETTLES := 1.0
 const LAST_ROUNDS := 10
 ## These need a round, which may have ended since the page last looked.
-const IN_A_BLOCK: Array[StringName] = [&"hint", &"easier", &"harder", &"stay", &"adapt", &"skip"]
+const IN_A_BLOCK: Array[StringName] = [&"repeat", &"hint", &"easier", &"harder", &"stay", &"adapt", &"skip"]
 const TRAJECTORY_MODES: Array[StringName] = [&"off", &"compact", &"full"]
 const CREDITS := "Study desk: wood by Rob Tuytel (Poly Haven), CC0."
 
@@ -56,7 +56,8 @@ var _step_left := 0.0
 var _actions: Dictionary[StringName, Callable] = {
 	&"pause": _pause.bind(true), &"resume": _pause.bind(false),
 	&"align": _align, &"up": _nudge.bind(NUDGE), &"down": _nudge.bind(-NUDGE), &"face": _face,
-	&"hint": _hint, &"easier": _harder.bind(-1), &"harder": _harder.bind(1), &"stay": _stay.bind(true),
+	&"repeat": _repeat_instruction, &"hint": _hint,
+	&"easier": _harder.bind(-1), &"harder": _harder.bind(1), &"stay": _stay.bind(true),
 	&"adapt": _stay.bind(false), &"skip": _skip, &"stop": _stop, &"play": _play, &"opening": _go.bind(&"opening"),
 	&"hub": _go.bind(&"hub"),
 	&"language": _language, &"preset": _preset, &"filter": _filter, &"look": _look, &"look_reset": Vision.reset,
@@ -253,6 +254,7 @@ func _game() -> Variant:
 	var trial := session.trial
 	if trial and trial.condition:
 		game.merge({round = trial.condition.round_index + 1, seconds = int(trial.seconds()), tries = trial.tries,
+			round_id = trial.condition.round_id, can_repeat = trial.can_repeat(),
 			hints = trial.hint_level, asked = trial.help_asked and trial.is_running(), can_hint = trial.can_hint()})
 	return game
 
@@ -348,6 +350,11 @@ func act(asked: Dictionary) -> Variant:
 	if not _actions.has(what):
 		return null
 	if not App.main.switching and not Profile.switching and (App.session.block or what not in IN_A_BLOCK):
+		# A phone can still be showing the previous round, even on a restart at the same step.
+		if what == &"repeat":
+			var trial := App.session.trial
+			if not trial or not trial.condition or str(asked.get("round_id", "")) != trial.condition.round_id or not trial.can_repeat():
+				return state()
 		var details := asked.duplicate()
 		details.erase("name")   # a child's name stays out of the research log
 		Events.report(&"facilitator", details)
@@ -379,6 +386,10 @@ func _nudge(by: float) -> void:
 
 func _face() -> void:
 	App.reality.sit_again()
+
+
+func _repeat_instruction() -> void:
+	App.session.trial.repeat_instruction()
 
 
 func _hint() -> void:

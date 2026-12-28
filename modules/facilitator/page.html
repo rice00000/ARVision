@@ -149,6 +149,7 @@ progress { width: 100%; height: 6px; accent-color: var(--go); }
   </section>
 
   <section id="game" hidden>
+    <button id="repeat" data-do="repeat" disabled>Repeat instruction</button>
     <div class="row">
       <button id="hint" data-do="hint">Hint</button>
       <button id="skip" data-do="skip" data-sure="Skip?">Skip</button>
@@ -294,6 +295,7 @@ function offline(e) {
   if (e instanceof Refused) return;
   $("link").className = "off";
   $("pause").hidden = true;
+  $("repeat").disabled = true;
   text("child", "Headset not reachable");
   if ($("app").hidden && $("pair").hidden) { $("app").hidden = false; }
 }
@@ -344,6 +346,10 @@ function show(s) {
 
   $("game").hidden = !g;
   if (g) {
+    const repeat = $("repeat");
+    repeat.hidden = !g.playing || g.check_in;
+    repeat.disabled = !g.can_repeat || !g.round_id || s.paused;
+    repeat.dataset.args = JSON.stringify({round_id: g.round_id});
     $("hint").disabled = !g.can_hint || s.paused;
     $("hint").hidden = $("difficulty").hidden = !g.playing;
     $("skip").hidden = !(g.blocks > 1);
@@ -421,12 +427,13 @@ document.addEventListener("click", async e => {
     return;
   }
   unsure(button);
+  if (button.dataset.do === "repeat") button.disabled = true;
   await act({do: button.dataset.do, ...JSON.parse(button.dataset.args || "{}")});
 });
 async function act(what) {
   try {
     show(await (await ask("/do", what)).json());
-    if (!["pause", "resume", "up", "down", "face", "align", "hint"].includes(what.do)) readMore();
+    if (!["pause", "resume", "up", "down", "face", "align", "hint", "repeat"].includes(what.do)) readMore();
   } catch (e) { offline(e); }
 }
 

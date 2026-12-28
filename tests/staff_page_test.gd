@@ -257,6 +257,50 @@ func test_the_state_follows_the_round() -> void:
 	expect_eq(page.state(), before, "a tap that comes after the last round does nothing")
 
 
+func test_staff_can_repeat_only_the_current_instruction_without_giving_a_hint() -> void:
+	await _serve(plan_of(FIND, 2, false, 0.4))
+	App.session.run()
+	await until(func() -> bool: return App.session.trial != null and App.session.trial.is_running())
+	var trial := App.session.trial
+	var request := {do = "repeat", round_id = page.state().game.round_id}
+	var reports := record(Events.reported)
+	var said := record(Events.said)
+	expect(not page.state().game.can_repeat, "the first instruction still has the floor")
+	page.act(request)
+	expect(await until(func() -> bool: return page.state().game.can_repeat), "ready when quiet")
+	page.act({do = "repeat"})
+	await staff("pause")
+	expect(not page.state().game.can_repeat, "paused")
+	page.act(request)
+	await staff("resume")
+	expect(said.is_empty(), "busy, incomplete and paused requests say nothing")
+	var response := await _ask("POST", "/do", "1234", JSON.stringify(request))
+	expect_eq(response[0], 200, "a phone can repeat")
+	expect(not JSON.parse_string(response[2]).game.can_repeat, "another tap cannot talk over it")
+	expect_eq(said, [["Find the %s!" % trial.condition.value(&"target")]], "the current target")
+	expect(trial.unaided() and not trial.help_asked, "still unaided")
+	await select((trial.get("_target") as Target).global_position)
+	expect(await until(func() -> bool: return page.state().game.round == 2 and page.state().game.can_repeat), "ready again")
+	expect(page.state().game.round_id != request.round_id, "each round has its own id")
+	said.clear()
+	page.act(request)
+	expect(said.is_empty(), "a late tap never speaks in a new round")
+	var repeats := reports.filter(func(args: Array) -> bool: return args[0] == &"facilitator" and args[1].get("do") == "repeat")
+	expect_eq(repeats.size(), 1, "only the accepted tap is logged")
+
+
+func test_staff_cannot_repeat_during_a_check_in() -> void:
+	await _boot(plan_of(FIND, 1, true))
+	App.session.run()
+	await until(func() -> bool: return App.session.trial != null and App.session.trial.is_running())
+	App.module(&"Voice").skip()
+	var game: Dictionary = page.state().game
+	expect(game.check_in and not game.can_repeat, "no repeat during a check-in")
+	var said := record(Events.said)
+	page.act({do = "repeat", round_id = game.round_id})
+	expect(said.is_empty(), "even a direct request is ignored")
+
+
 func test_continue_in_the_headset_is_not_an_answer() -> void:
 	for def: TrialDef in [FIND, preload("res://trials/motion/motion.tres")]:
 		await _boot(plan_of(def, 1))

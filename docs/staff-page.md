@@ -16,11 +16,15 @@ If the phone goes away, play goes on. A staff pause can be ended in the headset 
 
 On every page: the child, Pause, "Asked for help", and **Still P07?** while the headset asks who is playing ([handover](pet.md#whose-turn-is-it)).
 
-- **Now:** the game, round, tries and hints; Hint, Skip, Stop, Easier / Harder, Lock step (a new step replays the round, unscored); Finish (the goodbye); the table: Lower / Raise (2 cm), Set by hands (both flat on the table), Bring in front.
+- **Now** shows the game, round, tries and hints. Use Repeat instruction, Hint, Skip or Stop during play. Finish starts the goodbye. Easier / Harder changes the difficulty. On a ladder a new step restarts the round without scoring it. Lock step holds the difficulty. Table controls include Lower / Raise (2 cm), Set by hands (both flat on the table) and Bring in front.
 - **Games:** start any level, played before or not.
 - **Saves:** tap one to load it. **⋯**: rename, remove, pet on or off. A removed save can be restored, and stays in the data.
 - **Data:** [downloads](data.md), dots results, hand recording.
 - **Setup:** look, difficulty of every game, whether the headset asks who is playing, session, developer.
+
+## If the child missed an instruction
+
+In **Now**, tap **Repeat instruction** to hear the current step again in the headset. The game keeps the same round and score. Only **Hint** counts as staff help. Repeat is available during practice when play is running, the guide is quiet and there is an instruction to give. Check-ins omit it. A tap that arrives after the round changes has no effect.
 
 ## Save errors
 
