@@ -3,6 +3,9 @@ extends Node
 ##   xvfb-run -a godot --rendering-driver opengl3 --xr-mode off --path . res://tools/results_shots.tscn -- --out=build/graphs
 ## Writes outcomes.png, timing.png, coherence.png, empty.png. The sample is made up, for the look only.
 
+const MotionTrial := preload("res://trials/motion/motion_trial.gd")
+
+
 func _ready() -> void:
 	var out := "build/graphs"
 	for arg in OS.get_cmdline_user_args():
@@ -36,7 +39,7 @@ static func sample() -> Array:
 	var lines: Array = []
 	for i in spec.size():
 		var s: Array = spec[i]
-		var stamp := {trial = "motion_demo", round = i, log_version = 4, session_mode = "play", level_pinned = false,
+		var stamp := {trial = "motion_demo", round = i, log_version = MotionTrial.LOG_VERSION, session_mode = "play", level_pinned = false,
 			level_source = "fixed", round_serial = i + 1, heading = headings[i], coherence_start = s[1]}
 		if s[0] == null:
 			lines.append({type = "event", what = "motion_round_interrupted", data = stamp.merged({coherence_shown = s[1],

@@ -31,7 +31,7 @@ class Perception:
     freeze: float           # chance a round gets no answer at all (it times out)
     touch: float            # chance of touching a toy in reach instead of pointing
     search: float           # seconds of looking per toy
-    fumble: float           # chance the ball is thrown before it lights up
+    fumble: float           # chance of sending the ball up instead of choosing a direction
     colour_gap: float       # hue difference (fraction of the wheel) told apart half the time
 
 

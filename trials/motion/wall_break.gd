@@ -9,6 +9,15 @@ extends Node3D
 enum Style {CRACK, SPACE}
 const HOLE_SIZE := Vector2(2.4, 1.7)
 const FULL_SIZE_AT := 3.0
+## Fixed seating disables surface hits. Keep the virtual wall in front of the
+## simulated back wall (2.95 m), with the same apparent size as a measured wall.
+const FALLBACK_DISTANCE := 2.8
+## A ball released 12 cm to the side, 32 cm ahead, is already 21 degrees off centre.
+## Hold the landing angle even on a distant wall where the opening has stopped growing.
+const SIDE_ANGLE := 30.0
+## Keep the blow inside the leading edge of the opening.
+const IMPACT_INSET := 0.21
+const DOT_FOOTPRINT := 0.36
 const STAY_SECONDS := {Style.CRACK: 3.0, Style.SPACE: 6.0}
 ## In a game the hole is gone before the next round's dots.
 const GAME_STAY_SECONDS := 1.9
@@ -30,6 +39,8 @@ var piece_count := 0
 var cracks := 0
 var broken := false
 var _target := {}
+var _right := Vector3.RIGHT
+var _shards: MeshInstance3D
 var _rim_points: PackedVector2Array
 ## Cuts the pieces beside the game, while the dots are on their way: too long for one frame.
 var _cutting := -1
@@ -48,6 +59,7 @@ static func stand(eye: Vector3, look: Vector3, style := Style.CRACK) -> WallBrea
 	wall._style = style
 	wall._stay_seconds = GAME_STAY_SECONDS
 	wall._target = aim(eye, look)
+	wall._right = look.cross(Vector3.UP).normalized()
 	App.stage.add_child(wall)
 	wall.global_transform = _surface_frame(wall._target)
 	return wall
@@ -60,10 +72,22 @@ static func burst(eye: Vector3, look: Vector3, flow: Vector3, style := Style.CRA
 	wall.hit(flow, true)
 
 
-## Brings the moving dots against it, across the whole opening, then [method hit].
+## A shared world destination for the ball, dots and crack. Read lateral motion in the
+## child's frame, then travel along the wall even if it is at an angle to the child.
+func impact_point(way: Vector3) -> Vector3:
+	var unit := way.normalized()
+	var side := unit.dot(_right)
+	var reach := smoothstep(0.18, 0.5, absf(side))
+	var size: Vector2 = _target.hole
+	var across := float(_target.distance) * tan(deg_to_rad(SIDE_ANGLE))
+	return to_global(Vector3(signf(side) * across, unit.y * size.y * 0.2, 0.0) * reach)
+
+
+## Bring the moving dots to the blow, then [method hit].
 func strike(cloud: MotionCloud, flow: Vector3, breaks: bool, log := true) -> Tween:
 	_cut()
-	var flight := cloud.fly_to(global_transform, _target.hole)
+	var surface := Transform3D(global_basis, impact_point(flow))
+	var flight := cloud.fly_to(surface, _target.hole * DOT_FOOTPRINT)
 	flight.tween_callback(hit.bind(flow, breaks, log))
 	return flight
 
@@ -76,27 +100,38 @@ func hit(flow: Vector3, breaks: bool, log := true) -> void:
 		_stand_pieces()
 	if _fading:
 		_fading.kill()
+	# Only move the opening on impact. The wall's original frame never shifts between throws.
+	var point := to_local(impact_point(flow))
+	var offset := point.limit_length(_target.hole.x * IMPACT_INSET)
+	_shards.position = point - offset
+	_material.set_shader_parameter(&"impact", Vector2(offset.x, offset.y))
 	_material.set_shader_parameter(&"strength", 1.0)
 	if not breaks:
-		var before: float = CRACKS[cracks - 1] if cracks > 0 else 0.0
 		cracks = mini(cracks + 1, CRACKS.size())
-		create_tween().tween_method(_show_cracks, before, CRACKS[cracks - 1], CRACK_SECONDS)
-		_play(CRACKING, Vector3.ZERO)
+		_show_cracks(0.0)
+		create_tween().tween_method(_show_cracks, 0.0, CRACKS[cracks - 1], CRACK_SECONDS)
+		_play(CRACKING, point)
 		return
 	broken = true
 	_material.set_shader_parameter(&"broken", true)
-	_material.set_shader_parameter(&"flow", global_basis.inverse() * flow)
+	var drift := point.normalized() if not point.is_zero_approx() else global_basis.inverse() * flow.normalized()
+	_material.set_shader_parameter(&"flow", drift)
 	_open(_target.hole)
 	_shatter(_target.hole)
 	if log:
-		Events.report(&"wall_break", _target.merged({style = Style.keys()[_style].to_lower(),
+		Events.report(&"wall_break", _target.merged({impact = to_global(point), style = Style.keys()[_style].to_lower(),
 			pieces = piece_count, renderer = "gpu_voronoi"}))
 
 
-## Its cracks go out of sight until the next hit: every round's dots are read against a plain wall.
-func fade() -> void:
+## Fade between rounds. A quick pickup clears any remaining cracks before the first dot appears.
+func fade(seconds := FADE_SECONDS) -> void:
+	if _fading:
+		_fading.kill()
+	if seconds <= 0.0:
+		_material.set_shader_parameter(&"strength", 0.0)
+		return
 	_fading = create_tween()
-	_fading.tween_property(_material, ^"shader_parameter/strength", 0.0, FADE_SECONDS)
+	_fading.tween_property(_material, ^"shader_parameter/strength", 0.0, seconds)
 
 
 ## Its cracks close and it is gone, unbroken.
@@ -113,7 +148,7 @@ func _show_cracks(reach: float) -> void:
 ## Where the wall is: a point straight along [param look], its normal and how big a hole suits the distance.
 static func aim(eye: Vector3, look: Vector3) -> Dictionary:
 	var surface := App.reality.hit(eye, look)
-	var at: Vector3 = surface.position if surface else eye + look * 3.0
+	var at: Vector3 = surface.position if surface else eye + look * FALLBACK_DISTANCE
 	var normal: Vector3 = surface.normal if surface else -look
 	var distance := eye.distance_to(at)
 	var hole := HOLE_SIZE * clampf(distance / FULL_SIZE_AT, 0.4, 1.0)
@@ -136,11 +171,23 @@ func _cut() -> void:
 	if not _rim_points.is_empty():
 		return
 	_rim_points = _rim(_target.hole)
-	var frame := App.reality.camera_frame()
+	_material.shader = SHARDS
+	# Draw both transparent surfaces after the simulated room's filter, shards last.
+	_impact.render_priority = 1
+	_material.render_priority = 2
+	# The simulated camera sees the game itself, including the dots and the menu.
+	# Only a real camera supplies wall texture without duplicating those overlays.
+	var frame: CameraFrame = null if App.reality is SimReality else App.reality.camera_frame()
 	if frame:
+		# Project the original picture at the final opening, which may be on the opposite
+		# side of the wall from the first crack. One cut and one texture for all hits.
+		var aspect := float(frame.image.get_width()) / frame.image.get_height()
+		var scale_uv := Vector2(1.0 / aspect, -1.0) * (0.5 / tan(deg_to_rad(frame.fov_y) * 0.5))
+		_material.set_shader_parameter(&"camera_from_world", Projection(frame.pose.affine_inverse()))
+		_material.set_shader_parameter(&"uv_scale", scale_uv)
 		_material.set_shader_parameter(&"has_picture", true)
 		_material.set_shader_parameter(&"picture", ImageTexture.create_from_image(frame.image))
-	_cutting = WorkerThreadPool.add_task(_cut_pieces.bind(_target.hole, _rim_points, frame, global_transform),
+	_cutting = WorkerThreadPool.add_task(_cut_pieces.bind(_target.hole, _rim_points),
 		true, "wall_pieces")
 
 
@@ -151,16 +198,15 @@ func _finish_cutting() -> void:
 
 ## The pieces, whole and unseen: the cracks run between them.
 func _stand_pieces() -> void:
-	_material.shader = SHARDS
 	_material.set_shader_parameter(&"gravity", global_basis.inverse() * Vector3(0, -2.6, 0))
 	_material.set_shader_parameter(&"size", _target.hole)
-	var body := MeshInstance3D.new()
-	body.name = "Shards"
-	body.mesh = _pieces.commit()
-	body.material_override = _material
-	body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	body.extra_cull_margin = 4.0
-	add_child(body)
+	_shards = MeshInstance3D.new()
+	_shards.name = "Shards"
+	_shards.mesh = _pieces.commit()
+	_shards.material_override = _material
+	_shards.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_shards.extra_cull_margin = 4.0
+	add_child(_shards)
 
 
 ## The hole the pieces leave.
@@ -171,7 +217,7 @@ func _open(size: Vector2) -> void:
 	patch.name = "Impact"
 	patch.mesh = _hole(size, _rim_points)
 	patch.material_override = _impact
-	patch.position.z = -0.008
+	patch.position = _shards.position + Vector3.FORWARD * 0.008
 	patch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(patch)
 
@@ -201,7 +247,7 @@ static func _hole(size: Vector2, rim: PackedVector2Array) -> ArrayMesh:
 
 
 ## In a worker thread.
-func _cut_pieces(size: Vector2, rim: PackedVector2Array, frame: CameraFrame, into_world: Transform3D) -> void:
+func _cut_pieces(size: Vector2, rim: PackedVector2Array) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
 	var seeds: Array[Vector2] = []
@@ -225,11 +271,11 @@ func _cut_pieces(size: Vector2, rim: PackedVector2Array, frame: CameraFrame, int
 		for i in polygon.size():
 			var a := polygon[i]
 			var b := polygon[(i + 1) % polygon.size()]
-			_vertex(centre, 0, centre, random, 1, 1.0, frame, into_world)
-			_vertex(b, 0, centre, random, 0, 1.0, frame, into_world)
-			_vertex(a, 0, centre, random, 0, 1.0, frame, into_world)
+			_vertex(centre, 0, centre, random, 1, 1.0)
+			_vertex(b, 0, centre, random, 0, 1.0)
+			_vertex(a, 0, centre, random, 0, 1.0)
 			for part in [[a, 0.0], [b, 0.0], [b, -0.045], [a, 0.0], [b, -0.045], [a, -0.045]]:
-				_vertex(part[0], part[1], centre, random, 0.5, 0.42, frame, into_world)
+				_vertex(part[0], part[1], centre, random, 0.5, 0.42)
 
 
 static func _clip(polygon: PackedVector2Array, midpoint: Vector2, normal: Vector2) -> PackedVector2Array:
@@ -244,12 +290,10 @@ static func _clip(polygon: PackedVector2Array, midpoint: Vector2, normal: Vector
 	return out
 
 
-func _vertex(point: Vector2, z: float, centre: Vector2, random: float, edge: float, shade: float, frame: CameraFrame,
-		into_world: Transform3D) -> void:
+func _vertex(point: Vector2, z: float, centre: Vector2, random: float, edge: float, shade: float) -> void:
 	var p := Vector3(point.x, point.y, z)
 	_pieces.set_custom(0, Color(centre.x, centre.y, 0, random))
 	_pieces.set_color(Color(shade, shade, shade))
-	_pieces.set_uv(frame.uv(into_world * p) if frame else Vector2.ZERO)
 	_pieces.set_uv2(Vector2(edge, 0))
 	_pieces.set_normal(Vector3.BACK)
 	_pieces.add_vertex(p)
@@ -267,8 +311,8 @@ func _process(delta: float) -> void:
 ## Left and right channels at the hole's edges, dropping with the pieces.
 func _shatter(size: Vector2) -> void:
 	for side in 2:
-		var player := _play(SHATTER[side], Vector3(size.x * (side - 0.5), 0.0, 0.0))
-		var fall := create_tween().tween_property(player, ^"position:y", -size.y * 0.5, player.stream.get_length())
+		var player := _play(SHATTER[side], _shards.position + Vector3(size.x * (side - 0.5), 0.0, 0.0))
+		var fall := create_tween().tween_property(player, ^"position:y", player.position.y - size.y * 0.5, player.stream.get_length())
 		fall.set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
 
 

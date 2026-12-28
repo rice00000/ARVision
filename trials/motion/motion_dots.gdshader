@@ -74,8 +74,8 @@ void process() {
 			USERDATA1.z = 1.0;
 		}
 		float t = flight_progress;
-		// The curve starts along the throw and bends into the fixed impact point.
-		vec3 bend = target * 0.65;
+		// Stay short of the impact even on a nearby wall so the cloud never doubles back.
+		vec3 bend = target * clamp(dot(flight_target, target) * 0.5, 0.0, 0.8);
 		vec3 centre = mix(bend * t, mix(bend, flight_target, t), t);
 		// Flatten the cloud into the opening's footprint while keeping dots across its whole face.
 		vec2 square = USERDATA2.xy / outer_bounds().xy;

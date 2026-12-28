@@ -1802,6 +1802,8 @@ func test_the_motion_tutorial_shows_the_throw_then_the_child_practises_with_noth
 	var run := _tutorial()
 	var tutorial: MotionTutorial = run.tutorial
 	var ball := tutorial.ball
+	var slot := App.subtitle_slot()
+	expect(slot != null and slot.global_position.y > tutorial._cloud.global_position.y, "teaching text stays above the ball and dots")
 	expect(await until(func() -> bool: return tutorial._cloud.visible, 10.0), "the dots start once the hand has the ball")
 	var material := tutorial._cloud.process_material as ShaderMaterial
 	expect_eq(material.get_shader_parameter(&"signal_count"), material.get_shader_parameter(&"dot_count"), "every dot goes one way")
@@ -1813,26 +1815,30 @@ func test_the_motion_tutorial_shows_the_throw_then_the_child_practises_with_noth
 	# The ball alone: any way will do.
 	await light_ball(&"right", ball)
 	expect(not tutorial._cloud.visible, "no dots yet")
-	expect(said.has([MotionTutorial.ANY_LINE]), "any way will do")
+	expect_eq(said.back(), [MotionTutorial.Motion.WALL_GRAB_LINE], "the location first, then the chime by itself")
+	await wait(MotionTutorial.CHIME_SECONDS + 0.1)
+	expect_eq(said.back(), [MotionTutorial.ANY_LINE], "explain the side movement once the child has the ball")
 	await throw_ball(&"right", Vector3.LEFT, ball)
-	# The dots: a wrong throw shows the way and draws again; then two right in a row, one to each side.
+	# Practice keeps a side the child has already learned, even after a miss on the other.
 	await light_ball(&"right", ball)
 	expect(tutorial._cloud.visible, "now with the dots")
-	await throw_ball(&"right", _way(1 - tutorial.heading), ball)
-	expect(said.has([MotionTutorial.WRONG_LINE]), "a wrong throw is shown the way")
-	expect_eq(run.effects.size(), 1, "and hits nothing")
-	await light_ball(&"right", ball)
 	var first := tutorial.heading
 	await throw_ball(&"right", _way(first), ball)
 	expect_eq(run.effects.size(), 2, "a right one hits the wall")
 	await light_ball(&"right", ball)
 	expect_eq(tutorial.heading, 1 - first, "then the other side")
 	expect(run.settled.is_empty() and MotionTutorial.needed(), "one right throw is not enough")
+	await throw_ball(&"right", _way(first), ball)
+	expect(said.has([MotionTutorial.WRONG_LINE]), "a wrong throw is shown the way")
+	expect_eq(run.effects.size(), 2, "and hits nothing")
+	await light_ball(&"right", ball)
+	expect_eq(tutorial.heading, 1 - first, "practise only the side still to learn")
 	var wall: WallBreak = tutorial._wall
 	await throw_ball(&"right", _way(tutorial.heading), ball)
 	await wait(MotionCloud.FLIGHT_SECONDS)
-	expect(wall.broken, "two in a row break the wall")
+	expect(wall.broken, "one to each side breaks the wall")
 	expect(await until(func() -> bool: return run.settled.size() == 1, 15.0), "and it is over")
+	expect(App.subtitle_slot() == null, "the lesson gives back the subtitle space")
 	expect(not MotionTutorial.needed(), "learned")
 	MotionTutorial.forget()
 	Save.reload()
@@ -1848,10 +1854,12 @@ func _way(heading: int) -> Vector3:
 
 func test_two_wrong_practice_throws_bring_the_teaching_hand_back() -> void:
 	await boot(null, &"intro")
+	var said := record(Events.said)
 	var run := _tutorial()
 	var tutorial: MotionTutorial = run.tutorial
 	await until(func() -> bool: return run.effects.size() == 1, 15.0)
 	await throw_ball(&"right", Vector3.LEFT, tutorial.ball)
+	expect(not said.has([MotionTutorial.ANY_LINE]), "a quick first throw needs no late instruction")
 	for i in 2:
 		await light_ball(&"right", tutorial.ball)
 		await throw_ball(&"right", _way(1 - tutorial.heading), tutorial.ball)

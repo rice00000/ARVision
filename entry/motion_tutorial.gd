@@ -1,8 +1,8 @@
 class_name MotionTutorial
 extends Node3D
 ## Teaches the throw with the rounds' own ball, dots and wall, unscored and outside the research log. A hand shows
-## it once. Then the child throws: first the ball alone, any way; then the way the dots go, until two in a row are
-## right, one to each side. A wrong throw shows the way the dots went; every second one brings the hand back.
+## it once. Then the child throws: first the ball alone, any way, then once to each side with all the dots.
+## A wrong throw shows the way the dots went. Every second one brings the hand back.
 
 ## The dots have started flying toward the wall.
 signal effect_started
@@ -15,16 +15,19 @@ const Motion := preload("res://trials/motion/motion_trial.gd")
 const HAND_FROM := 0.16
 const HAND_SECONDS := 0.9
 const THROW_SECONDS := 0.4
+## Leave the pickup sound clear before speaking. The hand can move immediately.
+const CHIME_SECONDS := 0.3
+## The lesson has no round counter. Use the space above the dots so subtitles leave the ball clear.
+const SUBTITLE_ABOVE := 30.0
 ## Seconds from a hit until the next thing.
 const SETTLE := 1.6
 const WALL_STAYS := 2.6
 ## A child who does nothing is told again after this long, seconds.
 const REMIND_AFTER := 7.0
-const HAND_LINE := "A hand on the ball."
-const WAY_LINE := "The dots go this way, so we throw it this way."
-const TURN_LINE := "Your turn! Put your hand on the ball."
-const ANY_LINE := "Now throw it. Any way you like!"
-const FOLLOW_LINE := "Good throw! Now watch the dots, and throw it the way they go."
+const HAND_LINE := "I rest my hand on the ball."
+const WAY_LINE := "I've got it! I move my hand with the dots."
+const ANY_LINE := "Got it! Move your hand to either side."
+const FOLLOW_LINE := "Good! Now move your hand the way the dots go."
 const RIGHT_LINE := "Yes! That's the way."
 const WRONG_LINE := "Look, they went this way. Let's try again."
 const DONE_LINE := "You broke the wall! Now some dots will wander off. Go the way most of them go."
@@ -63,10 +66,16 @@ func _ready() -> void:
 	add_child(_demo)
 	ball.taken.connect(func(_hand: StringName) -> void:
 		_quiet_for = 0.0
+		Motion.stop_prompt(Motion.WALL_GRAB_LINE)
 		if heading >= 0:
-			_show_dots())
-	ball.armed.connect(func() -> void: _say_lit())
-	ball.early.connect(func(_hand: StringName) -> void: _say(Motion.EARLY_LINE))
+			_show_dots()
+		else:
+			await _seconds(CHIME_SECONDS)
+			if ball.held():
+				_say(ANY_LINE))
+	ball.slipped.connect(func(_hand: StringName) -> void:
+		_quiet_for = 0.0
+		Motion.stop_prompt(ANY_LINE if heading < 0 else Motion.WALL_PUSH_LINE))
 
 
 ## Starts in [param frame] (the cloud's place), with [param opening] said first. Returns at once.
@@ -76,6 +85,10 @@ func play(condition: TrialCondition, frame: Transform3D, arrived: MotionCloud = 
 	_condition = condition
 	_frame = frame
 	_home = ThrowBall.home(App.reality.placement_frame())
+	var slot := Marker3D.new()
+	slot.add_to_group(App.SUBTITLE_SLOT)
+	add_child(slot)
+	slot.global_position = frame * (Vector3.UP * MotionCloud.distance(condition) * tan(deg_to_rad(SUBTITLE_ABOVE)))
 	if arrived:
 		_cloud = arrived
 		_cloud.reparent(self)
@@ -89,7 +102,6 @@ func play(condition: TrialCondition, frame: Transform3D, arrived: MotionCloud = 
 
 ## Cuts it short: everything goes at once. (Not a wall that is breaking: it ends by itself.)
 func stop() -> void:
-	hide()
 	ball.put_away()
 	if _wall and not _wall.broken:
 		_wall.heal()
@@ -105,6 +117,7 @@ func _run(opening: String) -> void:
 
 
 func _end() -> void:
+	hide()
 	settled.emit()
 	queue_free()
 
@@ -119,18 +132,17 @@ func _demonstrate(way: int) -> void:
 	reach.tween_interval(DemoHand.FADE_SECONDS)
 	reach.tween_property(self, ^"_hand_at", _home, HAND_SECONDS).set_trans(Tween.TRANS_SINE)
 	await _say(HAND_LINE, DemoHand.FADE_SECONDS + HAND_SECONDS + 0.2)
-	Events.play(&"grab", _home)
-	_show_dots()
-	await _say(WAY_LINE, ThrowBall.LOOK_SECONDS)
 	ball.light()
-	await _seconds(0.5)
+	_show_dots()
+	await _seconds(CHIME_SECONDS)
+	await _say(WAY_LINE, 1.0)
 	var carry := create_tween()
 	carry.tween_method(func(at: Vector3) -> void:
 		_hand_at = at
 		ball.global_position = at,
-		_home, _home + _way(way) * ThrowBall.SPACE, THROW_SECONDS).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		_home, _home + _way(way) * ThrowBall.WALL_SPACE, THROW_SECONDS).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	await carry.finished
-	_strike(false)
+	_strike(_way(way), false)
 	await _seconds(0.6)
 	_demo.stop()
 	await _seconds(SETTLE)
@@ -139,8 +151,8 @@ func _demonstrate(way: int) -> void:
 ## The ball alone: any throw is right.
 func _practise_throwing() -> void:
 	heading = -1
-	ball.wait_at(_home)
-	_say(TURN_LINE)
+	ball.wait_at(_home, _frame.basis.x)
+	_say(Motion.WALL_GRAB_LINE)
 	_fly_off(await _next_throw())
 
 
@@ -150,44 +162,35 @@ func _practise_following() -> void:
 	var wrongs := 0
 	heading = randi() % 2
 	while rights < 2:
-		ball.wait_at(_home)
-		var side := await _next_side()
-		if side == heading:
+		ball.wait_at(_home, _frame.basis.x)
+		var way := await _next_throw()
+		if way.dot(_way(heading)) > 0.0:
 			rights += 1
-			_strike(rights == 2)
+			_strike(way.normalized(), rights == 2)
 			if rights < 2:
 				await _say(RIGHT_LINE, SETTLE)
 			heading = 1 - heading
 			continue
-		rights = 0
 		wrongs += 1
-		_fly_off(_way(side))
+		_fly_off(way)
 		await _say(WRONG_LINE, SETTLE)
 		_cloud.hide()
-		heading = randi() % 2
 		if wrongs % 2 == 0:
 			await _demonstrate(heading)
-			heading = randi() % 2
 	mark_taught()   # Leaving during the closing line still counts both correct throws.
 	await _say(DONE_LINE, WALL_STAYS)
 
 
-## The side of the child's next throw that goes to one.
-func _next_side() -> int:
-	while true:
-		var way := _frame.basis.inverse() * await _next_throw()
-		var side := ThrowBall.side(way, Motion.FLOWS.slice(0, 2), _condition.value(&"tolerance"))
-		if side >= 0:
-			return side
-		ball.spring_home()
-		_say(Motion.DROPPED_LINE)
-	return -1
-
-
-## The child's next throw (world), however long it takes.
+## Accept any throw with the ball alone. With dots, use the same tolerance as a round.
 func _next_throw() -> Vector3:
 	_quiet_for = 0.0
-	return (await ball.thrown)[1]
+	while true:
+		var way: Vector3 = (await ball.thrown)[1]
+		if heading < 0 or ThrowBall.side(_frame.basis.inverse() * way, Motion.FLOWS.slice(0, 2), _condition.value(&"tolerance")) >= 0:
+			return way
+		ball.spring_home()
+		_say(Motion.WALL_SIDE_LINE)
+	return Vector3.ZERO
 
 
 func _process(delta: float) -> void:
@@ -195,9 +198,9 @@ func _process(delta: float) -> void:
 	if _quiet_for < REMIND_AFTER:
 		return
 	if ball.state == ThrowBall.State.WAITING:
-		_say(Motion.GRAB_LINE)
+		_say(Motion.WALL_GRAB_LINE)
 	elif ball.state == ThrowBall.State.ARMED:
-		_say_lit()
+		_say(Motion.WALL_SIDE_LINE if heading < 0 else Motion.WALL_PUSH_LINE)
 
 
 func _way(side: int) -> Vector3:
@@ -210,6 +213,8 @@ func _fly_off(way: Vector3) -> void:
 
 ## Every dot goes the way of [member heading].
 func _show_dots() -> void:
+	if _wall:
+		_wall.fade(0.0)
 	var dots := int(_condition.value(&"dots"))
 	if _cloud.visible:
 		_cloud.set_signal_dots(dots)
@@ -220,17 +225,13 @@ func _show_dots() -> void:
 
 
 ## The same strike as in a round.
-func _strike(breaks: bool) -> void:
+func _strike(way: Vector3, breaks: bool) -> void:
 	if _wall == null:
 		var eye := App.reality.placement_frame().origin
 		_wall = WallBreak.stand(eye, eye.direction_to(_frame.origin))
-	ball.fly_to(_wall.global_position, MotionCloud.FLIGHT_SECONDS)
-	_wall.strike(_cloud, _way(heading), breaks, false).tween_callback(_cloud.hide)
+	ball.fly_to(_wall.impact_point(way), MotionCloud.FLIGHT_SECONDS)
+	_wall.strike(_cloud, way, breaks, false).tween_callback(_cloud.hide)
 	effect_started.emit()
-
-
-func _say_lit() -> void:
-	_say(ANY_LINE if heading < 0 else Motion.THROW_LINE)
 
 
 ## Says [param line]. Await it to wait for its end, and for [param at_least] seconds.

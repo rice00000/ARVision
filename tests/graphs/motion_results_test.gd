@@ -87,6 +87,19 @@ func test_groups_are_kept_apart() -> void:
 	expect_eq(rounds[4].heading, "left", "version 1 heading from its values")
 
 
+func test_wait_for_light_keeps_the_play_pinned_and_dev_split() -> void:
+	var lines := [_won(1, _attempt(true, 0.6)), _won(2, _attempt(true, 0.6), "play", true),
+		_won(3, _attempt(true, 0.6), "dev", true)]
+	for line: Dictionary in lines:
+		line.data.log_version = 4
+	lines[2].data.view_dim = 0.6
+	var rounds := MotionResults.rounds_in(lines)
+	expect_eq(rounds.map(func(r: Dictionary) -> String: return r.group), ["play_v4", "pinned_v4", "dev_v4_dim"],
+		"the old throw rule still separates pinned, dev and room lighting")
+	expect_eq(MotionResults.groups_in(rounds), ["play", "play_v4", "pinned", "pinned_v4", "dev", "dev_v4_dim", "older"] as Array[String],
+		"all three are available separately from sweeps and immediate throws")
+
+
 func test_wilson_matches_the_lab() -> void:
 	var ci := MotionStatistics.wilson(3, 6)
 	expect(absf(ci[0] - 0.188) < 0.002 and absf(ci[1] - 0.812) < 0.002, "3/6: 19–81 %%, as the lab: %s" % [ci])

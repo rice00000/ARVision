@@ -43,14 +43,69 @@ class Motion(SimCase):
         sim.wait(0.7)
         self.assertEqual(sim.observe()["stimuli"]["cloud"]["alignment"], 1.0, "success: the dots align into streaks")
 
-    def test_an_early_throw_counts_no_try(self):
+    def test_a_quick_throw_is_an_answer(self):
         sim = self.launch(plan(block("motion", pins={"direction": 1})))
         child = Child(sim, seed=7)
-        child.play_round(sim.run_until("trial_started"), ["early", "right"])
+        child.play_round(sim.run_until("trial_started"), ["early"])
         end = self.round_ends(sim)[0]
         self.assertTrue(end["success"] and end["data"]["first_try"])
-        self.assertEqual((end["data"]["early_throws"], end["data"]["grabs"]), (1, 2))
-        self.assertEqual(len(self.reports(sim, "motion_early")), 1)
+        self.assertEqual((end["data"]["early_throws"], end["data"]["grabs"]), (0, 1))
+        self.assertLess(end["data"]["attempts"][0]["look_seconds"], 0.5)
+        self.assertEqual(self.reports(sim, "motion_early"), [])
+
+    def test_throw_starts_at_the_palm_even_if_the_ball_has_settled_to_one_side(self):
+        sim = self.launch(plan(block("motion", pins={"direction": 1})))
+        child = Child(sim)
+        sim.run_until("trial_started")
+        x, y, z = child.ball("waiting")["home"]
+        child.actor.move_hand("right", (x + 0.09, y, z), at=(x + 0.09, y, z - 1))
+        child.actor.wait(0.5)
+        ball = child.ball("armed")
+        self.assertGreater(ball["ball"][0] - x, 0.02)
+        child.let_fly("right", "armed")
+        self.assertTrue(self.round_ends(sim)[0]["data"]["first_try"])
+
+    def test_a_near_side_pickup_leaves_room_to_throw_toward_the_shoulder(self):
+        sim = self.launch(plan(block("motion", pins={"direction": 3})))
+        child = Child(sim)
+        sim.run_until("trial_started")
+        x, y, z = child.ball("waiting")["home"]
+        child.actor.move_hand("left", (x, y, z + 0.10), at=(x, y, z - 1))
+        child.let_fly("toward", "armed")
+        data = self.round_ends(sim)[0]["data"]
+        self.assertTrue(data["first_try"])
+        self.assertEqual(data["attempts"][0]["side"], "toward")
+
+    def test_a_round_can_time_out_while_the_child_is_still_looking(self):
+        sim = self.launch(plan(block("motion", pins={"direction": 1})))
+        child = Child(sim)
+        started = sim.run_until("trial_started")
+        child.actor.hold("right", tuple(child.ball("waiting")["ball"]))
+        child.ball("armed")
+        child.actor.wait(44.4 - (sim.observe()["t"] - started["t"]))
+        child.throw("right", "right", started=started)
+        self.assertTrue(self.round_ends(sim)[0]["data"]["timed_out"])
+
+    def test_small_seated_child_can_throw_across_the_body_without_leaning(self):
+        sim = self.launch(plan(*[block("motion_demo", pins={"direction": d}, pause_between=2.5)
+                                 for d in (1, 2)]), body="small")
+        child = Child(sim, body="small")
+        for index in range(2):
+            sim.run_until("trial_started")
+            ball = child.ball("waiting")
+            right = ball["heading"] == "right"
+            hand = "left" if right else "right"
+            x, y, z = ball["home"]
+            end = (x + (0.12 if right else -0.12), y, z)
+            child.actor.body.check_reach(hand, end, comfortable=True)
+            child.actor.move_hand(hand, (x, y, z), at=(x, y, z - 1))
+            child.actor.wait(0.2)
+            self.assertEqual(sim.observe()["stimuli"]["layout"]["state"], "armed")
+            child.actor.move_hand(hand, end, at=(end[0], y, z - 1), seconds=0.35)
+            child.actor.wait(0.05)
+            self.assertEqual(len(self.round_ends(sim)), index + 1)
+            attempt = self.round_ends(sim)[-1]["data"]["attempts"][0]
+            self.assertEqual((attempt["hand"], attempt["side"]), (hand, ball["heading"]))
 
 
 if __name__ == "__main__":

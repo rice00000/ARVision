@@ -1,7 +1,7 @@
 class_name ResultsView
 extends SubViewport
 ## Draws one [ResultsGraph] at a time as a picture for the staff page. Reads the logs of the save playing now
-## (one file per visit); rounds of different groups (Play, Pinned level, Dev, Older logs) are never pooled.
+## (one file per visit). Each graph uses one group, including its throw rules and lighting.
 
 var _rounds: Array = []
 var _visit := ""

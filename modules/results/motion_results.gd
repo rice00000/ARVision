@@ -16,13 +16,14 @@ extends RefCounted
 ## * Coherence = coherence_shown of the first attempt (the share of dots really following the flow),
 ##   binned in 10 % bands, one series per task (the tasks are different conditions). Observed
 ##   points with 95 % Wilson intervals only: no fitted curve, no threshold.
-## * GROUPS kept apart: play, pinned (the adult or a dev panel fixed the level), dev, and older logs
-##   (before log version 4 the answer was a sweep of the hand). Never pooled with each other.
+## * GROUPS kept apart: play, pinned (the adult or a dev panel fixed the level), dev. Log version 4
+##   required waiting for a light before throwing, so it has separate groups. Earlier logs used hand sweeps.
 ## Describe, don't diagnose: this is for the adult, never shown to the child.
 
 ## The groups, in the order the page offers them.
 const GROUPS: Array[String] = ["play", "pinned", "dev", "older"]
 const GROUP_TITLES := {play = "Play", pinned = "Pinned level", dev = "Dev", older = "Older logs"}
+const WAIT_SUFFIX := "_v4"
 ## Hub review, Nov 17: the view is a grouping key too. A round in a dimmed room (log v3 view_dim > 0)
 ## goes in "<group>_dim", never pooled with the same group undimmed.
 const DIM_SUFFIX := "_dim"
@@ -154,23 +155,31 @@ static func _finish(r: Dictionary) -> Dictionary:
 ## A dimmed round gets [constant DIM_SUFFIX]: its own group.
 static func group_of(r: Dictionary) -> String:
 	var base := _base_group(r)
+	if int(r.get("version", 1)) == 4:
+		base += WAIT_SUFFIX
 	return base + DIM_SUFFIX if base != "older" and float(r.get("view_dim", 0.0)) > 0.0 else base
 
 
-## The groups to page through: every base group, then each dimmed one that has rounds.
+## Show the extra groups only for conditions present in this child's logs.
 static func groups_in(rounds: Array) -> Array[String]:
+	var present := {}
+	for r: Dictionary in rounds:
+		present[r.group] = true
 	var out: Array[String] = []
 	for g: String in GROUPS:
 		out.append(g)
-		if g != "older" and rounds.any(func(r: Dictionary) -> bool: return r.group == g + DIM_SUFFIX):
-			out.append(g + DIM_SUFFIX)
+		for suffix: String in [DIM_SUFFIX, WAIT_SUFFIX, WAIT_SUFFIX + DIM_SUFFIX]:
+			if present.has(g + suffix):
+				out.append(g + suffix)
 	return out
 
 
 static func group_title(group: String) -> String:
-	if group.ends_with(DIM_SUFFIX):
-		return "%s, dimmed room" % GROUP_TITLES[group.trim_suffix(DIM_SUFFIX)]
-	return GROUP_TITLES[group]
+	var base := group.trim_suffix(DIM_SUFFIX)
+	var title: String = GROUP_TITLES[base.trim_suffix(WAIT_SUFFIX)]
+	if base.ends_with(WAIT_SUFFIX):
+		title += ", wait for light"
+	return title + ", dimmed room" if group.ends_with(DIM_SUFFIX) else title
 
 
 ## Coherence levels (10 % bands) with eligible rounds: graph 3 needs two or more.
@@ -222,9 +231,8 @@ static func outcome(r: Dictionary) -> String:
 # -- graph 2: time to first throw ----------------------------------------------------
 
 ## Median time to first throw (s) over eligible rounds, with its n. median_s null when n = 0.
-## It runs from the dots appearing to the first throw, so it includes viewing time (the ball lights up
-## [constant ThrowBall.LOOK_SECONDS] in): the dots are
-## still showing. Not a reaction time, and faster is not better.
+## Use look_seconds from the dots appearing to the first throw. The start of answer_seconds
+## changed between versions 4 and 5. The dots are still showing, and faster is not better.
 static func median_first_throw(rounds: Array) -> Dictionary:
 	var values: Array = []
 	for r: Dictionary in rounds:

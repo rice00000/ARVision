@@ -44,7 +44,7 @@ func _ready() -> void:
 			return
 		if what == &"motion_grab":
 			_watching = true
-		if what == &"motion_attempt":
+		if what == &"motion_attempt" or what == &"motion_dropped":
 			_watching = false
 		if what == &"motion_wrong":
 			_narrator.say(WRONG_LINE))

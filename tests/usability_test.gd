@@ -30,7 +30,7 @@ func test_a_child_stuck_where_help_only_comes_when_asked_is_reminded_once() -> v
 	await wait(Trial.REMIND_AFTER + 1.0)
 	expect(not _said(said).has(Trial.REMINDER), "not before the ball is taken: help is no use yet")
 	await light_ball(&"right")
-	await wait(Trial.REMIND_AFTER - 2.0)
+	await wait(Trial.REMIND_AFTER - 1.0)
 	expect(not _said(said).has(Trial.REMINDER), "nor at once then")
 	await wait(1.5)
 	expect_eq(_said(said).count(Trial.REMINDER), 1, "after a while with no try: how to ask")

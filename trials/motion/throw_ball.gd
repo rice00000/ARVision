@@ -1,22 +1,16 @@
 class_name ThrowBall
 extends Node3D
 ## The ball that answers the dots. It waits in front of the child's chest, humming so it can be found by ear. A
-## hand resting on it, or closing on it, takes it; it then stays in that hand, pinched or not (tracking drops a
-## pinch as the hand moves). After [constant LOOK_SECONDS] it lights up and may be thrown: the way it leaves the
-## space round it is the answer. Moves inside that space, and any before the ball was taken, are free; leaving
-## before it lights up only brings it back.
+## hand resting on it, or closing on it, takes it. It lights up on contact and stays in that hand, pinched or
+## not. Only the palm's travel after pickup counts, even while the ball settles against the palm.
 
 signal taken(hand: StringName)
-## It has lit up: a throw counts now.
-signal armed
-## It has left its space, [param way] from the middle (world). It stays there until told where to go.
+## [param way] is the palm's displacement since pickup (world).
 signal thrown(hand: StringName, way: Vector3)
-## It left before it lit up, and is on its way back.
-signal early(hand: StringName)
 ## The hand was lost, or play paused: it is on its way back.
 signal slipped(hand: StringName)
 
-enum State { AWAY, SHOWN, WAITING, HELD, ARMED, GONE }
+enum State { AWAY, SHOWN, WAITING, ARMED, GONE }
 
 const HUM := preload("res://trials/motion/sounds/ball_hum.ogg")
 const RADIUS := 0.05
@@ -28,12 +22,12 @@ const AHEAD := 0.32
 const BELOW := 0.22
 ## A hand this close to its surface is on it, metres.
 const REACH := 0.06
-## A hand resting on it takes it after this long, seconds.
-const REST_SECONDS := 0.5
-## The look at the dots before it lights up, seconds.
-const LOOK_SECONDS := 1.0
-## The free space round where it started, metres.
+## Brief contact with a steady hand. A sweep straight through the ball cannot pick it up.
+const REST_SECONDS := 0.12
+const REST_RADIUS := 0.035
+## Preserve wind-up room in the four-way task. The wall also accepts a shorter sideways push.
 const SPACE := 0.15
+const WALL_SPACE := 0.115
 ## How long it waits in the air for a hand that tracking has lost, seconds.
 const LOST_SECONDS := 1.0
 const BACK_SECONDS := 0.25
@@ -48,13 +42,14 @@ var state := State.AWAY
 var hand: StringName = &""
 
 var _home := Vector3.ZERO
-var _middle := Vector3.ZERO
+var _palm_start := Vector3.ZERO
+var _across := Vector3.ZERO
 ## The ball from the palm that has it; it settles against the palm at [constant SETTLE_SPEED].
 var _offset := Vector3.ZERO
-var _lights_in := 0.0
 var _lost_for := 0.0
 ## Per hand, how long it has been on the ball, and whether it was closed on the last tick.
 var _on_for: Dictionary[StringName, float] = {&"left": 0.0, &"right": 0.0}
+var _rest_at: Dictionary[StringName, Vector3] = {}
 var _closed: Dictionary[StringName, bool] = {&"left": false, &"right": false}
 var _tween: Tween
 var _body := MeshInstance3D.new()
@@ -102,7 +97,19 @@ func radius() -> float:
 
 
 func held() -> bool:
-	return state in [State.HELD, State.ARMED]
+	return state == State.ARMED
+
+
+## The simulator needs the same displacement that decides the throw, even after an off-centre pickup.
+func palm_travel() -> Vector3:
+	if not held():
+		return Vector3.ZERO
+	var palm := App.rig.pointer(hand).palm()
+	return palm.origin - _palm_start if palm.is_finite() else Vector3.ZERO
+
+
+func within_reach(at: Vector3) -> bool:
+	return (state == State.WAITING or held()) and at.distance_to(global_position) <= radius() + REACH
 
 
 ## Which of [param ways] (unit) a throw [param way] goes, or -1 when it goes none of them within
@@ -115,9 +122,10 @@ static func side(way: Vector3, ways: Array[Vector3], tolerance: float) -> int:
 	return nearest if rad_to_deg(way.angle_to(ways[nearest])) <= tolerance else -1
 
 
-## Waits at [param at] for a hand.
-func wait_at(at: Vector3) -> void:
+## [param across] is the wall game's right axis in world space, zero in the four-way task.
+func wait_at(at: Vector3, across := Vector3.ZERO) -> void:
 	show_at(at)
+	_across = across.normalized()
 	_wait()
 
 
@@ -134,19 +142,15 @@ func show_at(at: Vector3) -> void:
 	state = State.SHOWN
 
 
-## Another [param seconds] of looking, when it has not lit up yet.
-func look_longer(seconds: float) -> void:
-	_lights_in = maxf(_lights_in, seconds)
-
-
-## Lights up. Its space starts where it is now.
+## The same instant pickup cue for the child and the demonstration.
 func light() -> void:
-	_middle = global_position
+	if _tween:
+		_tween.kill()
 	Events.play(&"ready", global_position)
 	_look(BRIGHT)
-	_body.scale = Vector3.ONE * _size() * 1.25
-	var tween := _body.create_tween()
-	tween.tween_property(_body, ^"scale", Vector3.ONE * _size(), 0.3)
+	_body.scale = Vector3.ONE * _size() * 1.15
+	_tween = create_tween()
+	_tween.tween_property(_body, ^"scale", Vector3.ONE * _size(), 0.18)
 
 
 ## Springs back to its place and waits there again.
@@ -192,6 +196,7 @@ func _wait() -> void:
 func _still() -> void:
 	if _tween:
 		_tween.kill()
+	_body.scale = Vector3.ONE * _size()
 	_hum.stop()
 	_lost_for = 0.0
 	_on_for[&"left"] = 0.0
@@ -214,10 +219,18 @@ func _physics_process(delta: float) -> void:
 		var closed := pointer.hand_closed()
 		var closing := closed and not _closed[side]
 		_closed[side] = closed
-		if state == State.WAITING:
-			_on_for[side] = _on_for[side] + delta if _is_on(pointer) else 0.0
-			if _on_for[side] >= REST_SECONDS or (closing and _on_for[side] > 0.0):
-				_take(pointer)
+		if state != State.WAITING:
+			continue
+		if not _is_on(pointer):
+			_on_for[side] = 0.0
+			continue
+		var palm := pointer.palm().origin
+		if _on_for[side] == 0.0 or palm.distance_to(_rest_at[side]) > REST_RADIUS:
+			_rest_at[side] = palm
+			_on_for[side] = 0.0
+		_on_for[side] += delta
+		if closing or _on_for[side] >= REST_SECONDS:
+			_take(pointer)
 	if held():
 		_follow(delta)
 
@@ -225,20 +238,16 @@ func _physics_process(delta: float) -> void:
 func _is_on(pointer: Pointer) -> bool:
 	if not pointer.can_take():
 		return false
-	var reach := radius() + REACH
-	return [pointer.palm().origin, pointer.grip().origin, pointer.tip()].any(func(at: Vector3) -> bool:
-		return at.distance_to(global_position) <= reach)
+	return within_reach(pointer.palm().origin) or within_reach(pointer.grip().origin) or within_reach(pointer.tip())
 
 
 func _take(pointer: Pointer) -> void:
 	_still()
-	state = State.HELD
+	state = State.ARMED
 	hand = pointer.side
-	_lights_in = LOOK_SECONDS
-	_middle = _home
-	_offset = global_position - pointer.palm().origin
-	_body.scale = Vector3.ONE * _size()
-	Events.play(&"grab", global_position)
+	_palm_start = pointer.palm().origin
+	_offset = global_position - _palm_start
+	light()
 	taken.emit(hand)
 
 
@@ -252,17 +261,10 @@ func _follow(delta: float) -> void:
 	_lost_for = 0.0
 	if _offset.length() > radius():
 		_offset = _offset.move_toward(_offset.limit_length(radius()), SETTLE_SPEED * delta)
-	global_position = pointer.palm().origin + _offset
-	_lights_in -= delta
-	var way := global_position - _middle
-	if state == State.HELD and way.length() > SPACE:
-		spring_home()
-		early.emit(hand)
-	elif state == State.HELD and _lights_in <= 0.0:
-		state = State.ARMED
-		light()
-		armed.emit()
-	elif way.length() > SPACE:
+	var palm := pointer.palm().origin
+	global_position = palm + _offset
+	var way := palm - _palm_start
+	if absf(way.dot(_across)) >= WALL_SPACE or way.length() >= SPACE:
 		state = State.GONE
 		thrown.emit(hand, way)
 

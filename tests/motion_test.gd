@@ -79,9 +79,9 @@ func test_nothing_counts_before_the_ball_is_taken() -> void:
 	await until(_round_is.bind(0))
 	var trial := App.session.trial
 	expect(not trial.get_node(^"Cloud").visible, "no dots yet")
-	var start := App.head().global_position + Vector3(0.0, -0.3, -0.4)
+	var start := _ball().global_position
 	for i in 3: # waving from side to side, through the ball
-		await glide(&"right", start + Vector3.LEFT * 0.3, start + Vector3.RIGHT * 0.3, 0.4)
+		await glide(&"right", start + Vector3.LEFT * 0.3, start + Vector3.RIGHT * 0.3, 1.0)
 		await glide(&"right", start + Vector3.RIGHT * 0.3, start + Vector3.LEFT * 0.3, 0.4)
 	expect(trial.is_running() and trial.tries == 0 and ended.is_empty(), "waving answers nothing")
 	expect_eq(_ball().state, ThrowBall.State.WAITING, "and does not take the ball")
@@ -98,9 +98,49 @@ func test_a_ball_nobody_takes_is_spoken_of() -> void:
 	await wait(MotionTrial.REMIND_GRAB_EVERY + 0.1)
 	expect_eq(said.count([MotionTrial.GRAB_LINE]), 2, "and again when nothing happens")
 	await light_ball(&"right")
-	expect_eq(said.back(), [MotionTrial.THROW_LINE], "then when to throw")
+	expect_eq(said.count([MotionTrial.THROW_LINE]), 0, "pickup leaves time to watch")
+	await wait(MotionTrial.REMIND_THROW_AFTER + 0.1)
+	expect_eq(said.back(), [MotionTrial.THROW_LINE], "a reminder if still holding it")
 	await wait(MotionTrial.REMIND_GRAB_EVERY + 0.1)
 	expect_eq(said.count([MotionTrial.GRAB_LINE]), 2, "not once it is in the hand")
+	expect_eq(said.count([MotionTrial.THROW_LINE]), 1, "only one throw reminder")
+
+
+func test_wall_prompts_follow_the_ball_and_never_start_the_throw() -> void:
+	await boot(plan_of(WALL, 1, false, 0.0, null, RIGHT))
+	var said := record(Events.said)
+	var voice := App.module(&"Voice")
+	App.session.run()
+	await until(_round_is.bind(0))
+	await wait(MotionTrial.REMIND_GRAB_AFTER - 0.2)
+	expect(not said.has([MotionTrial.WALL_GRAB_LINE]), "time to find the humming ball unaided")
+	await wait(0.3)
+	expect_eq(voice.speaking(), MotionTrial.WALL_GRAB_LINE, "where the ball is and what to do")
+	await take_ball(&"left")
+	expect_eq(voice.speaking(), "", "pickup ends the reach prompt")
+	await wait(MotionTrial.WALL_REMIND_AFTER - 0.2)
+	expect(not said.has([MotionTrial.THROW_LINE]) and not said.has([MotionTrial.WALL_PUSH_LINE]), "no start command")
+	await wait(0.3)
+	expect_eq(voice.speaking(), MotionTrial.WALL_PUSH_LINE, "explain the hand movement without giving a side")
+	input.track(&"left", false)
+	await wait(ThrowBall.LOST_SECONDS + ThrowBall.BACK_SECONDS + 0.1)
+	expect_eq(App.session.trial.before_help(), MotionTrial.WALL_GRAB_LINE, "find the returned ball even while the dots remain")
+	await take_ball(&"right")
+	await throw_now(&"right", Vector3.RIGHT)
+	await wait(MotionTrial.WALL_REMIND_AFTER + 0.2)
+	expect_eq(said.count([MotionTrial.WALL_GRAB_LINE]), 1, "no reminder after recovering promptly")
+	expect_eq(said.count([MotionTrial.WALL_PUSH_LINE]), 1, "a quick throw needs no instruction")
+
+
+func test_wall_ball_prompts_are_baked_in_both_languages() -> void:
+	for line: String in [MotionTutorial.HAND_LINE, MotionTutorial.WAY_LINE, MotionTutorial.ANY_LINE,
+			MotionTutorial.FOLLOW_LINE, MotionTrial.WALL_GRAB_LINE, MotionTrial.WALL_PUSH_LINE, MotionTrial.WALL_SIDE_LINE]:
+		expect(BakedSpeech.shown(line, "hi") != line, "no English fallback for %s" % line)
+		for language: String in ["en", "hi"]:
+			var clip := BakedSpeech.stream(line, language)
+			expect(clip != null and clip.get_length() > 0.0, "%s speech for %s" % [language, line])
+			if line == MotionTrial.WALL_PUSH_LINE and clip:
+				expect(MotionTrial.WALL_REMIND_AFTER + clip.get_length() < Trial.REMIND_AFTER, "the %s cue finishes before help" % language)
 
 
 func test_a_resting_hand_takes_the_ball_and_a_closing_one_at_once() -> void:
@@ -128,25 +168,43 @@ func test_a_resting_hand_takes_the_ball_and_a_closing_one_at_once() -> void:
 	expect(ball.held(), "and it stays when the pinch drops")
 
 
-func test_an_early_throw_brings_the_ball_back_and_is_not_wrong() -> void:
+func test_an_immediate_throw_counts_once_without_a_second_grab_or_spoken_cue() -> void:
 	await boot(plan_of(RANDOM, 1, false, 0.0, null, RIGHT))
 	var ended := record(Events.trial_ended)
 	var reports := record(Events.reported)
+	var said := record(Events.said)
 	App.session.run()
 	await until(_round_is.bind(0))
-	var trial := App.session.trial
-	var seed_before: int = trial.condition.value(&"seed")
 	await take_ball(&"right")
-	await throw_now(&"right", Vector3.LEFT)
-	expect_eq(trial.tries, 0, "no try, wrong way as it went")
-	expect_eq(reports.filter(func(args: Array) -> bool: return args[0] == &"motion_early").size(), 1, "logged as early")
-	expect(await until(func() -> bool: return _ball().state == ThrowBall.State.WAITING), "the ball is back")
-	expect(_ball().global_position.distance_to(trial.get("_home")) < 0.001, "at its place")
-	expect(trial.get_node(^"Cloud").visible and trial.condition.value(&"seed") == seed_before, "the same dots go on")
-	await throw_ball(&"right", Vector3.RIGHT)
-	expect(ended.size() == 1 and ended[0][2].first_try, "a first try once it is thrown in time")
-	expect_eq(ended[0][2].early_throws, 1, "the early throw is kept")
-	expect_eq(ended[0][2].fumbles, 1, "as the hands, not an answer")
+	await throw_now(&"right", Vector3.RIGHT)
+	expect_eq(ended.size(), 1, "answered at once")
+	var data: Dictionary = ended[0][2]
+	expect(data.first_try and data.grabs == 1 and data.fumbles == 0, "the first throw counts")
+	expect_eq(data.attempts.size(), 1, "one answer")
+	expect(data.attempts[0].look_seconds < 0.4, "no minimum viewing time")
+	expect(not reports.any(func(args: Array) -> bool: return args[0] == &"motion_early"), "no rejected throw")
+	expect(not said.has([MotionTrial.THROW_LINE]), "no cue after the throw")
+
+
+func test_wall_accepts_a_short_push_from_an_off_centre_pickup() -> void:
+	await boot(plan_of(WALL, 1, false, 0.0, null, RIGHT))
+	var ended := record(Events.trial_ended)
+	App.session.run()
+	await until(_round_is.bind(0))
+	var ball := _ball()
+	var start := ball.global_position + Vector3.LEFT * 0.09
+	expect(App.session.trial.at_hand(start), "pinching here cannot select a button behind the ball")
+	input.set_hand(&"left", Transform3D(Basis.IDENTITY, start))
+	await wait(0.2)
+	expect(ball.held(), "brief steady contact is enough")
+	await glide(&"left", start, start + Vector3.RIGHT * 0.09, 0.2)
+	expect(ball.held(), "small adjustments and settling are free")
+	await glide(&"left", start + Vector3.RIGHT * 0.09, start + Vector3.RIGHT * 0.12, 0.1)
+	await frames(2)
+	expect_eq(ended.size(), 1, "the opposite hand can answer with a 12 cm push")
+	var attempt: Dictionary = ended[0][2].attempts[0]
+	expect(attempt.correct and attempt.direction.is_equal_approx(Vector3.RIGHT), "measured from the palm's start")
+	expect(attempt.distance_metres <= 0.121, "the settling ball did not set the distance")
 
 
 func test_moves_round_the_lit_ball_are_free() -> void:
@@ -164,7 +222,7 @@ func test_moves_round_the_lit_ball_are_free() -> void:
 	expect(ended.size() == 1 and ended[0][2].first_try, "the way it leaves is the answer")
 	var attempt: Dictionary = ended[0][2].attempts[0]
 	expect(attempt.side == &"right" and attempt.hand == &"right", "logged with its side and hand")
-	expect(attempt.look_seconds > attempt.answer_seconds and attempt.look_seconds > ThrowBall.LOOK_SECONDS, "and its times")
+	expect(attempt.look_seconds == attempt.answer_seconds and attempt.look_seconds > 0.3, "timed from pickup")
 
 
 func test_a_wrong_throw_shows_the_way_and_draws_a_new_one() -> void:
@@ -198,12 +256,14 @@ func test_a_wrong_throw_shows_the_way_and_draws_a_new_one() -> void:
 func test_a_throw_to_no_side_is_no_answer() -> void:
 	await boot(plan_of(WALL, 1, false, 0.0))
 	var reports := record(Events.reported)
+	var said := record(Events.said)
 	App.session.run()
 	await until(_round_is.bind(0))
 	var trial := App.session.trial
 	for way: Vector3 in [Vector3.UP, Vector3.DOWN, Vector3.FORWARD]:
 		await throw_ball(&"right", way)
 		expect(trial.is_running() and trial.tries == 0, "%s answers nothing" % way)
+		expect_eq(said.back(), [MotionTrial.WALL_SIDE_LINE], "explain sideways motion without choosing a side")
 	var dropped := reports.filter(func(args: Array) -> bool: return args[0] == &"motion_dropped")
 	expect_eq(dropped.map(func(args: Array) -> StringName: return args[1].reason), [&"no_side", &"no_side", &"no_side"] as Array, "logged")
 
@@ -215,8 +275,8 @@ func test_a_lost_round_is_too_hard_only_for_a_child_who_can_throw() -> void:
 	expect(not _lose(), "never took the ball")
 	await until(_round_is.bind(1))
 	await take_ball(&"right")
-	await throw_now(&"right", Vector3.LEFT)
-	expect(not _lose(), "only threw early")
+	await throw_now(&"right", Vector3.UP)
+	expect(not _lose(), "only dropped the ball")
 	await until(_round_is.bind(2))
 	await light_ball(&"right")
 	expect(_lose(), "had the ball lit and did not throw")
@@ -412,9 +472,8 @@ func test_three_right_throws_break_the_wall() -> void:
 			expect_eq(wall.cracks, 1, "a wrong throw takes no crack away")
 		await light_ball(&"right")
 		if index in [1, 2]:
-			await wait(WallBreak.FADE_SECONDS)
 			var shards := wall.get_node(^"Shards") as MeshInstance3D
-			expect_eq((shards.material_override as ShaderMaterial).get_shader_parameter(&"strength"), 0.0, "the dots are read against a plain wall")
+			expect_eq((shards.material_override as ShaderMaterial).get_shader_parameter(&"strength"), 0.0, "no old crack even on immediate pickup")
 		await throw_now(&"right", Vector3.RIGHT)
 		expect(ended.size() == index + 1 and ended[index][1], "the throw scores while the dots fly")
 		if index in [0, 3]:
@@ -425,7 +484,9 @@ func test_three_right_throws_break_the_wall() -> void:
 		expect_eq(breaks.call(), 1 if index >= 2 else 0, "it breaks on the third")
 		expect_eq(wall.broken, index == 2, "and only then")
 		var target := cloud.to_global(material.get_shader_parameter(&"flight_target"))
-		expect(target.distance_to(wall.global_position) < 0.03, "the dots hit where it cracks")
+		expect(_ball().global_position.distance_to(target) < 0.01, "the ball and the dots arrive together")
+		expect(target.distance_to(wall.impact_point(Vector3.RIGHT)) < 0.03, "the dots hit where it cracks")
+		expect(target.x > wall.global_position.x + 0.5, "the cloud finishes off centre on the thrown side")
 
 
 func test_round_data_is_valid_json() -> void:

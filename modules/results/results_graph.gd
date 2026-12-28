@@ -182,6 +182,14 @@ func _draw_coherence() -> void:
 
 func _header(title: String, subtitle: String) -> void:
 	draw_rect(Rect2(0, 0, SIZE.x, 8), UIStyle.STAFF_HEADER)
+	# Long group names need a separate line, e.g. a dimmed room with the old throw rule.
+	var title_width := _font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 44).x
+	var context_width := _font.get_string_size(context, HORIZONTAL_ALIGNMENT_LEFT, -1, 32).x
+	if title_width + context_width > SIZE.x - 72:
+		_text_right(Vector2(SIZE.x - 24, 38), context, 28, UIStyle.STAFF_HEADER)
+		_text(Vector2(24, 81), title, 40, INK)
+		_text(Vector2(24, 119), subtitle, 28, MUTED)
+		return
 	_text(Vector2(24, 62), title, 44, INK)
 	_text(Vector2(24, 110), subtitle, 30, MUTED)
 	if context != "":

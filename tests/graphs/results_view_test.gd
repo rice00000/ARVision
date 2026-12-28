@@ -1,6 +1,7 @@
 extends TestCase
 ## The dots results on the staff page (modules/results/results_view.gd).
 
+const MotionTrial := preload("res://trials/motion/motion_trial.gd")
 const RANDOM := preload("res://trials/motion/motion.tres")
 const LOGS := "user://test_results/"
 
@@ -88,8 +89,24 @@ func test_dimmed_rounds_never_pool_with_undimmed() -> void:
 	expect_eq(MotionResults.in_group(rounds, "play").size(), 1, "play shows only the undimmed round")
 
 
+func test_wait_for_light_and_immediate_throws_have_separate_graphs_across_visits() -> void:
+	var old := _round(1, 0.9, 0.6)
+	old.data.log_version = 4
+	var now := _round(1, 0.5, 0.6)
+	now.data.attempts[0].look_seconds = 0.75
+	now.data.attempts[0].answer_seconds = 0.25
+	var about := _read({"1": [old], "2": [now]})
+	expect_eq(about.open, "play_dim", "latest visit uses the new rule")
+	expect(not _group(about, "play_dim").coherence, "the older coherence level stays out")
+	expect_eq(_group(about, "play_v4_dim").title, "Play, wait for light, dimmed room", "labelled separately")
+	view.show_graph({kind = "timing", group = "play_dim", scope = "all"})
+	expect_eq(MotionResults.median_first_throw(view.graph().rounds), {median_s = 0.75, n = 1}, "from dot onset")
+	view.show_graph({kind = "timing", group = "play_v4_dim", scope = "all"})
+	expect_eq(MotionResults.median_first_throw(view.graph().rounds), {median_s = 2.0, n = 1}, "old timing still available")
+
+
 static func _round(serial: int, coherence: float, dim := 0.0) -> Dictionary:
-	return {type = "trial_end", success = true, data = {trial = "motion_demo", round = serial, log_version = 4,
+	return {type = "trial_end", success = true, data = {trial = "motion_demo", round = serial, log_version = MotionTrial.LOG_VERSION,
 		session_mode = "play", level_pinned = false, level_source = "fixed", round_serial = serial, heading = "left",
 		coherence_start = coherence, view_dim = dim,
 		attempts = [{correct = true, coherence_shown = coherence, help = 0, look_seconds = 2.0}], first_attempt_correct = true}}

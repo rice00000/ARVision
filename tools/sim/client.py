@@ -25,6 +25,7 @@ TRIALS = {
     "find": "res://trials/find/find.tres",
     "point_real": "res://trials/point_real/point_real.tres",
     "motion": "res://trials/motion/motion.tres",
+    "motion_demo": "res://trials/motion/motion_demo.tres",
     "motion_competing": "res://trials/motion/motion_competing.tres",
     "tidy": "res://trials/tidy/tidy.tres",
     "desk": "res://trials/desk/desk.tres",
