@@ -1,5 +1,5 @@
 {
-  "fingerprint": "7806f7609fbeccfeba54b48cc4815cdb713d834d34747e2067932e503bd2f852",
+  "fingerprint": "648266ef48f9893c7887332e6000491d3521f35fbf8374abc8dcfbb5f4fe3291",
   "clips": {
     "0": "res://content/voice/generated/89e11fe5c6b05d702fe71160.ogg",
     "1": "res://content/voice/generated/e03341765602c2c5374a4524.ogg",
@@ -167,9 +167,11 @@
     "look around the room": "res://content/voice/generated/b7adeae1940e9ddfdfa6226c.ogg",
     "look at the other sandwich start at the bottom what comes next": "res://content/voice/generated/6f24ccde0808e733c4eeab94.ogg",
     "look at the shape up here pinch the same one down there": "res://content/voice/generated/c6026e16e5972043138cec94.ogg",
+    "look at the side of the sandwich copy it from the bottom up": "res://content/voice/generated/05d2afc1e2b13c2fa0cf02ff.ogg",
     "look at the whole shape turn it in your hand": "res://content/voice/generated/0a7b1892385212c6116341fa.ogg",
     "look at what you made": "res://content/voice/generated/c141ad8eb14317b10b97a309.ogg",
     "look for the": "res://content/voice/generated/9cf199d4c70b12dba0f216de.ogg",
+    "look from both sides you can tap the stand to turn it": "res://content/voice/generated/f97be29103f80d8757c9dbb4.ogg",
     "look put it in the yellow box": "res://content/voice/generated/bb46b6d10f584fa1fab1a07f.ogg",
     "look the": "res://content/voice/generated/6a3fa655628419fbec0064dc.ogg",
     "look they went this way let's try again": "res://content/voice/generated/36c67db70dd6ffbe610cc387.ogg",
@@ -797,6 +799,14 @@
         "make the same sandwich start at the bottom": [
           "वैसा ही सैंडविच बनाओ। सबसे नीचे से शुरू करो।",
           "res://content/voice/generated/ba8d48a308710abb6e495f43.ogg"
+        ],
+        "look at the side of the sandwich copy it from the bottom up": [
+          "सैंडविच को बगल से देखो। नीचे से ऊपर तक वैसा ही बनाओ।",
+          "res://content/voice/generated/d63f56a77702889f494f25c0.ogg"
+        ],
+        "look from both sides you can tap the stand to turn it": [
+          "दोनों तरफ़ से देखो। घुमाने के लिए स्टैंड को हल्के से छुओ।",
+          "res://content/voice/generated/0cdb9b54ef75b6a3b904ecb8.ogg"
         ],
         "look at the other sandwich start at the bottom what comes next": [
           "दूसरे सैंडविच को देखो। नीचे से शुरू करो। अब आगे क्या आएगा?",
