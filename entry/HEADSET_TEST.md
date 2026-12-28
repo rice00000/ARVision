@@ -322,14 +322,21 @@ Notes:
 - [ ] You can tell, without a word, that the ball goes the SAME way as the dots. Left / right / unclear.
 - [ ] The ball is easy to see and to reach, seated. Comfortable / too high / too low / too far / too near.
 - [ ] The crack is gentle enough: too much / right / too little.
+- [ ] In the child's chosen language, let them try without an adult pointing. Can they reach the ball after hearing where it is, then send it to either side with an open hand? Record reaching, pickup and sideways movement separately. No reading or naming colours is needed.
+- [ ] On the next pickup, see whether the child moves independently or waits for the voice. If they can move the ball alone but miss the dots, repeat with all dots moving together. Note which part needed another demonstration.
 
 **Your own throws (seated).** Note how many worked:
-- [ ] Rest a hand on the ball, no pinch: it sticks within a second. ______ of 5, each hand.
+- [ ] Rest an open hand on the ball. It lights up and chimes on pickup, almost at once. ______ of 5, each hand.
 - [ ] Close the hand on it: it sticks at once. ______ of 5.
 - [ ] Look for five seconds, moving a little: it stays in the hand and does not fly off. ______ of 5.
-- [ ] Throw left, right, toward you, away, once it lights up: the side you meant. ______ of 5 each.
-- [ ] Throw before it lights up: it springs back, and nothing is wrong.
-- [ ] You notice it light up: by the light / the sound / "Throw!".
+- [ ] Pass a hand through the ball without stopping. Accidental pickups ______ of 5.
+- [ ] With every dot moving together, push the ball left or right before the spoken prompt. Count accepted throws ______ of 5 each way. Record missed pickups separately from a wrong direction.
+- [ ] Try a small push across the body with each hand, about 12 cm. Check that no lean is needed and the ball, dots, crack and fragments stay on the chosen side.
+- [ ] In practice, miss the second side. The first success still counts.
+- [ ] Raise a hand for help, lose tracking and pause during a reach. No stray answer should be scored.
+- [ ] Hold for four seconds in Break the wall. The prompt should describe moving with the dots without choosing a side. Lose tracking and let the ball return. After six seconds the prompt should be about finding the ball. Take it mid-sentence and check that the prompt stops.
+- [ ] With the four-way plan, also throw toward and away. ______ of 5 each.
+- [ ] Ask the child to point out the difficulty and tell whether it went up from 3/7 to 4/7. Can they use the bar heights alone? Can they still see the whole dot cloud? Check at their usual size setting.
 - [ ] After a wrong throw the dots show the true way, then start afresh.
 
 Notes:
