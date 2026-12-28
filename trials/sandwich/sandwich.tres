@@ -10,6 +10,12 @@ name = &"fillings"
 easy = 3.0
 fixed = nan
 
+[sub_resource type="Resource" id="sample"]
+script = ExtResource("3")
+name = &"sample"
+hard = 2.0
+fixed = 0.0
+
 [resource]
 script = ExtResource("1")
 title = "Make a Sandwich"
@@ -17,5 +23,5 @@ scene = ExtResource("2")
 skill = &"sandwich_spatial_order"
 hint_after = 22.0
 time_limit = 0.0
-axes = Array[ExtResource("3")]([SubResource("fillings")])
-notes = "Fillings: layers between the two slices of toast (1 to 3)."
+axes = Array[ExtResource("3")]([SubResource("fillings"), SubResource("sample")])
+notes = "Fillings: 1 to 3. Sample: 0 separated layers, 1 whole, 2 multiple angles."

@@ -21,33 +21,37 @@ help_after = 6.0
 
 [sub_resource type="Resource" id="step_3"]
 script = ExtResource("2")
-label = "2 fillings"
+label = "Whole sandwich, 2 fillings"
 values = Dictionary[StringName, float]({
-&"fillings": 2.0
+&"fillings": 2.0,
+&"sample": 1.0
 })
 help_after = 12.0
 
 [sub_resource type="Resource" id="step_4"]
 script = ExtResource("2")
-label = "2 fillings"
+label = "Multiple angles, 2 fillings"
 values = Dictionary[StringName, float]({
-&"fillings": 2.0
+&"fillings": 2.0,
+&"sample": 2.0
 })
 help_after = 20.0
 
 [sub_resource type="Resource" id="step_5"]
 script = ExtResource("2")
-label = "3 fillings"
+label = "Multiple angles, 3 fillings"
 values = Dictionary[StringName, float]({
-&"fillings": 3.0
+&"fillings": 3.0,
+&"sample": 2.0
 })
 help_after = 22.0
 
 [sub_resource type="Resource" id="step_6"]
 script = ExtResource("2")
-label = "3 fillings"
+label = "Multiple angles, 3 fillings"
 values = Dictionary[StringName, float]({
-&"fillings": 3.0
+&"fillings": 3.0,
+&"sample": 2.0
 })
 help_after = -1.0
 

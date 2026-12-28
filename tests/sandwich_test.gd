@@ -3,6 +3,37 @@ extends TestCase
 const SANDWICH := preload("res://trials/sandwich/sandwich.tres")
 
 
+func test_sandwich_ladder_introduces_the_two_views_without_changing_the_recipe_size() -> void:
+	var ladder := FirstVisit.SHELF_TASK.level_by_id(&"sandwich").ladder()
+	for i in ladder.steps.size():
+		var c := SANDWICH.step_condition(ladder, i + 1, 0, false)
+		expect_eq(c.value(&"sample"), [0, 0, 1, 2, 2, 2][i], "sample at step %d" % (i + 1))
+		expect_eq(c.value(&"fillings"), [1, 2, 2, 2, 3, 3][i], "fillings preserved")
+
+
+func test_side_views_reveal_different_overhangs_and_a_tap_does_not_count_as_a_pick() -> void:
+	var plan := plan_of(SANDWICH, 2, false, 0.0, null, {&"sample": 2.0})
+	plan.blocks[0].ray = false
+	await boot(plan)
+	App.session.play(plan, false, false)
+	await until(func() -> bool: return App.session.trial != null and App.session.trial.is_running())
+	var trial := App.session.trial
+	expect(trial.condition.value(&"sample_demo"), "first time demonstration")
+	var offsets: Array = trial.condition.value(&"sample_offsets_mm")
+	expect(offsets[0] * offsets[1] < 0 and offsets[1] * offsets[2] < 0, "staggered left and right")
+	await wait(4.0)
+	var button: Vector3 = trial.layout().turn_button
+	await _move_tip(button + Vector3.UP * 0.12, &"right")
+	await _move_tip(button, &"right")
+	await frames(4)
+	expect_eq(trial.layout().sample_turns, 1, "physical tap")
+	expect_eq(trial.answers, 0, "no judgement when looking")
+	trial.finish(true)
+	await until(func() -> bool: return trial.is_running())
+	expect(not trial.condition.value(&"sample_demo"), "no repeated demonstration")
+	expect_eq(trial.layout().sample_turns, 0, "no carry-over")
+
+
 func _start() -> Trial:
 	var plan := plan_of(SANDWICH, 1, false, 0.0)
 	plan.blocks[0].ray = false

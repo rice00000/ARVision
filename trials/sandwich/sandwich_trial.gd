@@ -4,6 +4,12 @@ extends Trial
 
 const Visuals := preload("res://trials/sandwich/sandwich_visuals.gd")
 const Serving := preload("res://trials/sandwich/sandwich_serving.gd")
+const Sample := preload("res://trials/sandwich/sandwich_sample.gd")
+const INTRO := [
+	"Make the same sandwich. Start at the bottom.",
+	"Look at the side of the sandwich. Copy it from the bottom up.",
+	"Look from both sides. You can tap the stand to turn it.",
+]
 const PLATE := Vector3(0.167, 0.004, -0.160)
 const SAMPLE := Vector3(0.167, 0.0, -0.369)
 const WELL_POSITIONS: Array[Vector3] = [Vector3(-0.25, 0.005, -0.283), Vector3(-0.087, 0.005, -0.283),
@@ -15,7 +21,9 @@ const DROP_RADIUS := 0.102
 const TAKE_PAUSE := 0.32
 
 var _counter: Node3D
-var _sample: Node3D
+var _sample: Sample
+var _introduced: Array[int] = []
+var _turn_at := 0.0
 var _stack: Node3D
 var _serving: Node3D
 var _recipe: Array[String] = []
@@ -55,11 +63,16 @@ func _setup(round_condition: TrialCondition) -> void:
 	round_condition.set_value(&"recipe", _recipe.duplicate())
 	round_condition.set_value(&"tray_order", tray.duplicate())
 	Visuals.counter(_counter, WELL_POSITIONS.slice(0, tray.size()), PLATE)   # no empty places: they look like something is missing
-	_sample = Node3D.new()
+	var variant := clampi(roundi(round_condition.value(&"sample")), 0, Sample.MODES.size() - 1)
+	var first := variant not in _introduced
+	var show_turn := first and variant > 0 and use_progress and not round_condition.probe
+	round_condition.set_value(&"sample_mode", Sample.MODES[variant])
+	round_condition.set_value(&"sample_demo", show_turn)
+	_sample = Sample.new()
 	_sample.name = "Sample"
 	_counter.add_child(_sample)
 	_sample.position = SAMPLE
-	Visuals.sample(_sample, _recipe)
+	_sample.build(_recipe, round_condition, seat.origin, show_turn)
 	_stack = Node3D.new()
 	_stack.name = "Stack"
 	_counter.add_child(_stack)
@@ -74,7 +87,11 @@ func _setup(round_condition: TrialCondition) -> void:
 	_counter.add_child(_serving)
 	_serving.position = PLATE
 	_serving.completed.connect(_served)
-	instruct("Make the same sandwich. Start at the bottom.")
+	var line: String = INTRO[variant]
+	instruct(line, false)
+	if first:
+		_introduced.append(variant)
+		say(line)
 
 
 func _add_ingredient(key: String, at: Vector3) -> void:
@@ -96,6 +113,20 @@ func _add_ingredient(key: String, at: Vector3) -> void:
 	thing.rotation.y = randf_range(-0.16, 0.16)
 	_things[key] = thing
 	_homes[key] = thing.transform
+
+
+func _on_selected(_hand_id: StringName, target: Target, _from: Vector3, _direction: Vector3) -> void:
+	_try_turn(target)
+
+
+func _on_touched(_hand_id: StringName, target: Target) -> void:
+	_try_turn(target)
+
+
+func _try_turn(target: Target) -> void:
+	if target and target == _sample.button and not _celebrating and _held.is_empty() and seconds() >= _turn_at:
+		_turn_at = seconds() + 0.65
+		_sample.turn()
 
 
 func _on_button(hand: StringName, action: StringName, pressed: bool) -> void:
@@ -142,7 +173,10 @@ func _step_line() -> String:
 
 
 func _physics_process(_delta: float) -> void:
-	if not is_running() or _held.is_empty():
+	if not is_running() or _celebrating:
+		return
+	_sample.observe()
+	if _held.is_empty():
 		return
 	var pointer := App.rig.pointer(_hand)
 	if not pointer.tracked():
@@ -191,6 +225,7 @@ func _drop() -> void:
 	judge(&"good", _stack.to_global(to.origin))
 	if _placed == _recipe.size():
 		_celebrating = true
+		_sample.stop()
 		_assembly_seconds = snappedf(seconds(), 0.01)
 		_hint_at = 0.0
 		say("Look at what you made!")
@@ -255,6 +290,7 @@ func _teardown() -> void:
 	if not _held.is_empty():
 		_return_held()
 	_hop.stop()
+	_sample.stop()
 	_serving.stop()
 
 
@@ -269,6 +305,7 @@ func _clear() -> void:
 	_layers.clear()
 	_placed = 0
 	_take_at = 0.0
+	_turn_at = 0.0
 
 
 func choices() -> int:
@@ -276,7 +313,8 @@ func choices() -> int:
 
 
 func focus_point() -> Vector3:
-	return _counter.to_global(Vector3(0.014, 0.086, -0.24))
+	var height := 0.086 if condition.value(&"sample_mode") == "layered" else 0.135
+	return _counter.to_global(Vector3(0.014, height, -0.24))
 
 
 func layout() -> Dictionary:
@@ -288,4 +326,6 @@ func layout() -> Dictionary:
 			carried = _hand if key == _held else &""})
 	return {things = things, recipe = _recipe.duplicate(), placed = _placed, celebrating = _celebrating,
 		stage = _serving.phase, plate = _stack.to_global(Vector3.UP * (_stack_height + 0.017)),
-		sample = _counter.to_global(SAMPLE + Vector3.UP * 0.147), focus = focus_point(), release_delay = RELEASE_DELAY}
+		sample = _sample.centre(), sample_mode = condition.value(&"sample_mode"), sample_turns = _sample.turns,
+		turn_button = _sample.button.global_position if _sample.button else null,
+		focus = focus_point(), release_delay = RELEASE_DELAY}
