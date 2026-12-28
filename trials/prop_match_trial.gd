@@ -144,6 +144,7 @@ func _physics_process(_delta: float) -> void:
 		var thing := _carried[hand]
 		if not _release_at.has(hand):
 			thing.global_transform = pointer.grip() * _offsets[hand]
+			carrying(hand, thing.global_position)
 		elif seconds() >= _release_at[hand]:
 			_put(hand)
 

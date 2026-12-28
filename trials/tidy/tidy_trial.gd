@@ -427,6 +427,7 @@ func _physics_process(_delta: float) -> void:
 			continue
 		if not _release_at.has(hand):
 			thing.global_transform = pointer.grip() * _grip_offset[hand]
+			carrying(hand, thing.global_position)
 		if seconds() >= _release_at.get(hand, INF):
 			var cell := _cell_at(thing.global_position)
 			if cell >= 0:

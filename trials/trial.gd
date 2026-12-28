@@ -28,6 +28,7 @@ const GROUP := &"trial"
 const SpokenCue := preload("res://core/spoken_cue.gd")
 const REPEAT_AFTER := 6.0
 const SHOW_AFTER := 12.0
+const CARRY_TRAVEL := 0.04   # metres, so small tracking fluctuations do not count
 ## Earliest time to mention optional help. Give the action reminder priority.
 const REMIND_AFTER := 8.0
 ## Help that shows from the start waits for the things to land.
@@ -77,6 +78,7 @@ var _cue := SpokenCue.new()
 var _waiting := 0.0
 var _repeated := false
 var _demonstrated := false
+var _carry_at: Dictionary[StringName, Vector3] = {}
 ## The teaching hand plays and the round's clock stands still.
 var _tutorial_active := false:
 	set(on):
@@ -242,10 +244,20 @@ func instruct(text: String, announce := true) -> void:
 ## Only a change in the task resets these clocks. Never reset the hint or round clock here.
 func step_changed() -> void:
 	_cue.cancel()
+	_carry_at.clear()
 	_could_answer_at = _elapsed
 	_waiting = 0.0
 	_repeated = false
 	_demonstrated = false
+
+
+## Slow, deliberate travel still counts as progress. An empty hand waving does not.
+func carrying(hand: StringName, at: Vector3) -> void:
+	if not _carry_at.has(hand):
+		_carry_at[hand] = at
+	elif at.distance_to(_carry_at[hand]) >= CARRY_TRAVEL:
+		step_changed()
+		_carry_at[hand] = at
 
 
 func _step_line() -> String:

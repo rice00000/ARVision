@@ -56,6 +56,7 @@ var _slow_for := 0.0
 var _net: ButterflyNet
 var _swarm: ButterflySwarm
 var _demo := NetDemo.new()
+var _reach := DemoHand.new()
 var _windups := 0
 
 
@@ -68,6 +69,7 @@ func _ready() -> void:
 	_swarm.name = "Swarm"
 	add_child(_swarm)
 	add_child(_demo)
+	add_child(_reach)
 
 
 func _setup(round_condition: TrialCondition) -> void:
@@ -192,9 +194,15 @@ func _step_line() -> String:
 	return _instruction if _net.held() else "Pick up the net in front of you."
 
 
+func _show_action() -> void:
+	if not _net.held():
+		_reach.pinch_lift(_net.grip, true)
+
+
 func _on_touched(hand: StringName, target: Target) -> void:
 	if target == _net.grip and not _net.held():
 		step_changed()
+		_reach.stop()
 		_net.hold(hand)
 		Events.play(&"grab", _net.grip.global_position)
 		Events.trajectory_marker.emit(&"net_taken", {object_id = &"net_hoop", hand = hand,
@@ -240,6 +248,7 @@ func _notification(what: int) -> void:
 
 
 func _teardown() -> void:
+	_reach.stop()
 	_demo.stop()
 	_swarm.release_after(KEEP)
 
@@ -444,6 +453,7 @@ func maybe_luck() -> bool:
 
 ## Help: the swing is shown, catch them all slows everyone; the swarm all flies with the flow.
 func _hint(_level: int) -> void:
+	_reach.stop()
 	judge(&"hint", focus_point())
 	_demo.play(_swing_to_show)
 	if not swarm:

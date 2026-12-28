@@ -46,7 +46,20 @@ func test_the_target_returns_once_after_quiet_and_leaves_the_score_untouched() -
 	expect(not ended.is_empty() and ended[0][2].first_try, "still a first try")
 
 
-func test_a_probe_never_adds_guidance_and_a_restart_cancels_the_old_step() -> void:
+func test_carrying_resets_the_reminder_without_changing_the_hint_deadline() -> void:
+	var trial := await _start(TIDY)
+	var due := trial._hint_at
+	var voice := App.module(&"Voice")
+	trial.carrying(&"left", Vector3.ZERO)
+	expect(trial.repeat_instruction(), "a stationary hand can hear the instruction")
+	trial.carrying(&"left", Vector3.RIGHT * 0.005)
+	expect(not voice.speaking().is_empty(), "tracking jitter")
+	trial.carrying(&"left", Vector3.RIGHT * 0.05)
+	expect_eq(voice.speaking(), "", "moving the object ends the prompt")
+	expect_eq(trial._hint_at, due, "hints keep the same deadline")
+
+
+func test_a_probe_never_adds_guidance_and_abandoning_cancels_the_old_step() -> void:
 	var trial := await _start(FIND, {}, true)
 	var said := record(Events.said)
 	await wait(Trial.SHOW_AFTER + 1.0)
@@ -93,9 +106,12 @@ func test_motion_cues_change_with_the_ball_and_never_reveal_the_flow() -> void:
 func test_pickup_and_swing_have_different_prompts() -> void:
 	var trial := await _start(BUTTERFLY)
 	var voice := App.module(&"Voice")
+	await wait(Trial.SHOW_AFTER + 4.0)
+	expect_eq(trial._reach._mode, DemoHand.Mode.PINCH_LIFT, "show the handle, not a flight direction")
 	expect(trial.repeat_instruction(), "net on the table")
 	expect_eq(voice.speaking(), "Pick up the net in front of you.", "just pickup")
 	trial._on_touched(&"right", trial._net.grip)
+	expect_eq(trial._reach._mode, DemoHand.Mode.NONE, "no hand once the net is taken")
 	expect_eq(voice.speaking(), "", "stop on contact")
 	expect(trial.repeat_instruction(), "net in hand")
 	expect_eq(voice.speaking(), "Catch the butterflies! Swing your net to meet them.", "just the swing")

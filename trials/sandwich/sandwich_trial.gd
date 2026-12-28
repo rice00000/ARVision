@@ -150,6 +150,7 @@ func _physics_process(_delta: float) -> void:
 		_return_held()
 	elif _release_at < 0.0:
 		_things[_held].global_position = pointer.grip().origin + _offset
+		carrying(_hand, _things[_held].global_position)
 	elif seconds() >= _release_at:
 		_drop()
 
