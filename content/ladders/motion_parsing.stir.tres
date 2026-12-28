@@ -5,7 +5,7 @@
 
 [sub_resource type="Resource" id="step_1"]
 script = ExtResource("2")
-label = "2 shapes, big sway"
+label = "2 toys, open view"
 values = Dictionary[StringName, float]({
 &"things": 2.0,
 &"sway": 0.035
@@ -14,7 +14,7 @@ help_after = 0.0
 
 [sub_resource type="Resource" id="step_2"]
 script = ExtResource("2")
-label = "2 shapes, big sway"
+label = "2 toys, open view"
 values = Dictionary[StringName, float]({
 &"things": 2.0,
 &"sway": 0.035
@@ -23,7 +23,7 @@ help_after = 8.0
 
 [sub_resource type="Resource" id="step_3"]
 script = ExtResource("2")
-label = "3 shapes, big sway"
+label = "3 toys, open view"
 values = Dictionary[StringName, float]({
 &"things": 3.0,
 &"sway": 0.035
@@ -32,7 +32,7 @@ help_after = 8.0
 
 [sub_resource type="Resource" id="step_4"]
 script = ExtResource("2")
-label = "3 shapes, middle sway"
+label = "3 toys, some overlap"
 values = Dictionary[StringName, float]({
 &"things": 3.0,
 &"sway": 0.02
@@ -41,7 +41,7 @@ help_after = 8.0
 
 [sub_resource type="Resource" id="step_5"]
 script = ExtResource("2")
-label = "4 shapes, middle sway"
+label = "4 toys, some overlap"
 values = Dictionary[StringName, float]({
 &"things": 4.0,
 &"sway": 0.02
@@ -49,7 +49,7 @@ values = Dictionary[StringName, float]({
 
 [sub_resource type="Resource" id="step_6"]
 script = ExtResource("2")
-label = "4 shapes, small sway"
+label = "4 toys, more overlap"
 values = Dictionary[StringName, float]({
 &"things": 4.0,
 &"sway": 0.01
@@ -57,7 +57,7 @@ values = Dictionary[StringName, float]({
 
 [sub_resource type="Resource" id="step_7"]
 script = ExtResource("2")
-label = "5 shapes, small sway"
+label = "5 toys, more overlap"
 values = Dictionary[StringName, float]({
 &"things": 5.0,
 &"sway": 0.01
@@ -65,7 +65,7 @@ values = Dictionary[StringName, float]({
 
 [sub_resource type="Resource" id="step_8"]
 script = ExtResource("2")
-label = "5 shapes, tiny sway"
+label = "5 toys, most overlap"
 values = Dictionary[StringName, float]({
 &"things": 5.0,
 &"sway": 0.004
@@ -73,7 +73,7 @@ values = Dictionary[StringName, float]({
 
 [sub_resource type="Resource" id="step_9"]
 script = ExtResource("2")
-label = "5 shapes, tiny sway"
+label = "5 toys, most overlap"
 values = Dictionary[StringName, float]({
 &"things": 5.0,
 &"sway": 0.004

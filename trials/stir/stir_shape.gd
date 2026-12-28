@@ -1,132 +1,195 @@
 class_name StirShape
 extends Node3D
-## One flat see-through shape: a tint that darkens what is under it, and a dark edge. Where two lie over each other
-## the crossing looks like a third thing, which is what newly sighted children see too. Its middle is the node's
-## origin and it faces +Z.
+## A solid toy, one draw, front towards +Z. The example and the playable pieces share
+## their unit meshes. Their colours can change independently during play.
 
 const NAMES: Array[StringName] = [&"circle", &"square", &"triangle", &"star", &"heart", &"moon"]
-const EDGE := Color(0.10, 0.13, 0.22)
-## The edge's width, in shape sizes.
-const EDGE_WIDTH := 0.055
+const HALF_DEPTH := {&"circle": 0.5, &"square": 0.44, &"triangle": 0.31, &"star": 0.23, &"heart": 0.31, &"moon": 0.48}
+const RINGS := 26
+const ENAMEL := """
+shader_type spatial;
+render_mode unshaded, shadows_disabled, fog_disabled;
+uniform vec4 paint : source_color;
+
+void fragment() {
+	// A soft window above the player and a strip light on the other side. These
+	// slide over the rounded edges as the child moves, even in an unlit room.
+	vec3 n = normalize(NORMAL);
+	float facing = clamp(dot(n, VIEW), 0.0, 1.0);
+	float light = smoothstep(-0.72, 0.96, dot(n, vec3(-0.46, 0.75, 0.47)));
+	vec3 body = paint.rgb * mix(vec3(0.24, 0.20, 0.31), vec3(1.15, 1.11, 1.05), light);
+	body += vec3(0.009, 0.012, 0.034) + vec3(0.048, 0.066, 0.1) * (1.0 - facing);
+	vec3 reflection = reflect(-VIEW, n);
+	float window = dot(reflection, vec3(-0.52, 0.73, 0.44));
+	float strip = dot(reflection, vec3(0.93, 0.23, -0.285));
+	body += vec3(1.0, 0.94, 0.80) * (0.16 * smoothstep(0.66, 1.0, window)
+			+ 0.73 * smoothstep(0.93, 0.982, window));
+	body += vec3(0.56, 0.82, 1.0) * 0.38 * smoothstep(0.90, 0.98, strip);
+	ALBEDO = mix(vec3(0.012, 0.007, 0.042), body, smoothstep(0.17, 0.43, facing));
+}
+"""
+
+static var _shader: Shader
+static var _meshes: Dictionary[StringName, ArrayMesh] = {}
+static var _outlines: Dictionary[StringName, PackedVector2Array] = {}
+static var _sections: Dictionary[StringName, PackedVector2Array] = {}
 
 var kind: StringName
-var size := 0.0
-## Its outline in metres, round the origin.
-var outline: PackedVector2Array
-
-var _fill := MeshInstance3D.new()
-var _tint := StandardMaterial3D.new()
+var size: float
+var _paint := ShaderMaterial.new()
 
 
 func _init(shape: StringName, metres: float, colour: Color) -> void:
 	kind = shape
 	size = metres
 	name = String(shape)
-	outline = Transform2D().scaled(Vector2.ONE * metres) * _points(shape)
-	_tint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_tint.cull_mode = BaseMaterial3D.CULL_DISABLED
-	_tint.blend_mode = BaseMaterial3D.BLEND_MODE_MUL
-	_tint.albedo_color = colour
-	_fill.mesh = _mesh(outline, Geometry2D.triangulate_polygon(outline))
-	_fill.material_override = _tint
-	add_child(_fill)
-	var ink := StandardMaterial3D.new()
-	ink.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	ink.cull_mode = BaseMaterial3D.CULL_DISABLED
-	ink.albedo_color = EDGE
-	var edge := MeshInstance3D.new()
-	edge.mesh = _edge(outline, metres * EDGE_WIDTH)
-	edge.material_override = ink
-	edge.position.z = 0.0004
-	add_child(edge)
+	if _shader == null:
+		_shader = Shader.new()
+		_shader.code = ENAMEL
+	if not _meshes.has(kind):
+		_outlines[kind] = _outline(kind)
+		_sections[kind] = _meridian(kind)
+		_meshes[kind] = _solid(kind, _outlines[kind], _sections[kind])
+	_paint.shader = _shader
+	set_colour(colour)
+	var toy := MeshInstance3D.new()
+	toy.mesh = _meshes[kind]
+	toy.scale = Vector3.ONE * metres
+	toy.material_override = _paint
+	toy.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(toy)
 
 
-## Solid [param colour] and in front of the others, so the whole of it is seen.
-func stand_out(colour: Color) -> void:
-	var solid := StandardMaterial3D.new()
-	solid.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	solid.cull_mode = BaseMaterial3D.CULL_DISABLED
-	solid.albedo_color = colour
-	_fill.material_override = solid
-	position.z = 0.012
+func set_colour(colour: Color) -> void:
+	_paint.set_shader_parameter(&"paint", colour)
 
 
-## See-through again, back at [param depth].
-func lie_down(depth: float) -> void:
-	_fill.material_override = _tint
-	position.z = depth
-
-
-## Its outline where it lies on the board.
-func outline_on_board() -> PackedVector2Array:
-	return Transform2D(0.0, Vector2(position.x, position.y)) * outline
-
-
-## How far [param point] (metres, from its middle) is outside its edge. 0 inside.
-func gap(point: Vector2) -> float:
-	if Geometry2D.is_point_in_polygon(point, outline):
-		return 0.0
+## Distance outside the toy, in metres. Work in the actual pose, including the
+## animated scale. Approximate the nearest surface in the pinch's radial section.
+func gap_at(world: Vector3) -> float:
+	var stretch := global_basis.get_scale()
+	var unit := size * stretch[stretch.min_axis_index()]
+	if unit <= 0.0:
+		return INF
+	var p := to_local(world) / size
+	if kind == &"circle":
+		return maxf(0.0, p.length() - 0.5) * unit
+	if kind == &"moon":
+		# Undo the bend in the ellipsoid. The hollow side stays open for pinches.
+		p.x -= _bend(clampf(p.y / HALF_DEPTH[kind], -1.0, 1.0))
+		p.y *= 0.5
+		return maxf(0.0, p.length() - 0.24) * unit
+	var xy := Vector2(p.x, p.y)
+	var depth: float = HALF_DEPTH[kind]
+	if xy.is_zero_approx():
+		return maxf(0.0, absf(p.z) - depth) * unit
+	var silhouette := _outlines[kind]
+	var edge := 0.0
+	for i in silhouette.size():
+		var a := silhouette[i - 1]
+		var b := silhouette[i]
+		if a.cross(xy) >= 0.0 and xy.cross(b) >= 0.0:
+			edge = a.cross(b) / maxf(0.000001, xy.normalized().cross(b - a))
+			break
+	var at := Vector2(xy.length(), absf(p.z))
+	var last := Vector2(edge, 0.0)
 	var nearest := INF
-	for i in outline.size():
-		nearest = minf(nearest, point.distance_to(
-				Geometry2D.get_closest_point_to_segment(point, outline[i], outline[(i + 1) % outline.size()])))
-	return nearest
+	var profile := _sections[kind]
+	for i in range(RINGS / 2 + 1, RINGS + 1):
+		var point := profile[i] * Vector2(edge, depth)
+		if (point - last).cross(at - last) < 0.0:
+			nearest = minf(nearest, at.distance_to(Geometry2D.get_closest_point_to_segment(at, last, point)))
+		last = point
+	return 0.0 if nearest == INF else nearest * unit
 
 
-## The shape about one unit across, round its middle.
-static func _points(shape: StringName) -> PackedVector2Array:
+## The equator, counterclockwise. Round the points as well as the edges.
+static func _outline(shape: StringName) -> PackedVector2Array:
+	var points := PackedVector2Array()
 	match shape:
 		&"square":
-			return [Vector2(-0.43, -0.43), Vector2(0.43, -0.43), Vector2(0.43, 0.43), Vector2(-0.43, 0.43)]
+			points = [Vector2(0.44, 0.44), Vector2(-0.44, 0.44), Vector2(-0.44, -0.44), Vector2(0.44, -0.44)]
 		&"triangle":
-			return [Vector2(-0.52, -0.4), Vector2(0.52, -0.4), Vector2(0.0, 0.5)]
+			points = [Vector2(0, 0.57), Vector2(-0.56, -0.40), Vector2(0.56, -0.40)]
 		&"star":
-			return _round(10, func(i: int, angle: float) -> Vector2: return Vector2.from_angle(angle) * (0.56 if i % 2 == 0 else 0.25))
+			for i in 10:
+				points.append(Vector2.from_angle(PI * 0.5 + i * TAU / 10) * (0.59 if i % 2 == 0 else 0.245))
 		&"heart":
-			return _round(48, func(_i: int, angle: float) -> Vector2:
-				var t := angle - PI * 0.5
-				return Vector2(16.0 * pow(sin(t), 3), 13.0 * cos(t) - 5.0 * cos(2.0 * t) - 2.0 * cos(3.0 * t) - cos(4.0 * t) + 2.5) / 31.0)
-		&"moon":
-			var bite := Transform2D(0.0, Vector2(0.27, 0.0)) * _round(48, func(_i: int, angle: float) -> Vector2: return Vector2.from_angle(angle) * 0.42)
-			return Transform2D(0.0, Vector2(0.12, 0.0)) * Geometry2D.clip_polygons(_points(&"circle"), bite)[0]
+			var top := Vector2(0.0, 0.245)
+			var side := Vector2(-0.49, 0.18)
+			var bottom := Vector2(0.0, -0.47)
+			for i in 16:
+				points.append(top.bezier_interpolate(Vector2(-0.15, 0.59), Vector2(-0.49, 0.44), side, i / 16.0))
+			for i in 17:
+				points.append(side.bezier_interpolate(Vector2(-0.49, -0.11), Vector2(-0.06, -0.47), bottom, i / 16.0))
+			for i in range(points.size() - 2, 0, -1):
+				points.append(points[i] * Vector2(-1, 1))
+			return points
 		_:
-			return _round(48, func(_i: int, angle: float) -> Vector2: return Vector2.from_angle(angle) * 0.5)
+			for i in 48:
+				points.append(Vector2.from_angle(i * TAU / 48) * (0.24 if shape == &"moon" else 0.5))
+			return points
+	var amount := 0.23 if shape == &"star" else 0.15
+	var rounded := PackedVector2Array()
+	for i in points.size():
+		var corner := points[i]
+		var start := corner.lerp(points[i - 1], amount)
+		var end := corner.lerp(points[(i + 1) % points.size()], amount)
+		for j in 9:
+			var t := j / 8.0
+			rounded.append(start.lerp(corner, t).lerp(corner.lerp(end, t), t))
+	return rounded
 
 
-## [param count] points round the middle from the top.
-static func _round(count: int, at: Callable) -> PackedVector2Array:
-	var points := PackedVector2Array()
-	for i in count:
-		points.append(at.call(i, PI * 0.5 + TAU * i / count))
-	return points
+## A meridian from the back pole to the front. The cube and triangle have
+## broader faces, with a continuous bevel wrapping around their edges.
+static func _meridian(shape: StringName) -> PackedVector2Array:
+	var curve := PackedVector2Array([Vector2.UP])
+	for ring in range(1, RINGS):
+		var p := Vector2.from_angle(PI * (float(ring) / RINGS - 0.5))
+		if shape == &"square" or shape == &"triangle":
+			p /= sqrt((p * p).length())
+		curve.append(p)
+	curve.append(Vector2.DOWN)
+	return curve
 
 
-static func _mesh(points: PackedVector2Array, indices: PackedInt32Array) -> ArrayMesh:
-	var corners := PackedVector3Array()
-	for point in points:
-		corners.append(Vector3(point.x, point.y, 0.0))
+static func _bend(height: float) -> float:
+	return -0.11 + 0.4 * height * height
+
+
+static func _solid(shape: StringName, equator: PackedVector2Array, profile: PackedVector2Array) -> ArrayMesh:
+	var vertices := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var indices := PackedInt32Array()
+	var count := equator.size()
+	for section in profile:
+		for point in equator:
+			var p := Vector3(point.x * section.x, point.y * section.x, HALF_DEPTH[shape] * section.y)
+			if shape == &"moon":
+				p = Vector3(p.x + _bend(section.y), p.z, -p.y)
+			vertices.append(p)
+	for ring in RINGS + 1:
+		for i in count:
+			var here := ring * count + i
+			var next := ring * count + (i + 1) % count
+			var prev := ring * count + posmod(i - 1, count)
+			if ring == 0 or ring == RINGS:
+				var axis := Vector3.UP if shape == &"moon" else Vector3.BACK
+				normals.append(axis if ring == RINGS else -axis)
+			else:
+				var tangent := (vertices[here] - vertices[prev]).normalized() + (vertices[next] - vertices[here]).normalized()
+				normals.append(tangent.cross(vertices[here + count] - vertices[here - count]).normalized())
+			if ring < RINGS:
+				if ring > 0:
+					indices.append_array([here, here + count, next])
+				if ring < RINGS - 1:
+					indices.append_array([next, here + count, next + count])
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = corners
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_NORMAL] = normals
 	arrays[Mesh.ARRAY_INDEX] = indices
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	return mesh
-
-
-## A line [param width] wide along [param points], round at the corners.
-static func _edge(points: PackedVector2Array, width: float) -> ArrayMesh:
-	const CORNER := 8
-	var band := PackedVector2Array()
-	var indices := PackedInt32Array()
-	for i in points.size():
-		var next := points[(i + 1) % points.size()]
-		var side := (next - points[i]).orthogonal().normalized() * width * 0.5
-		var first := band.size()
-		band.append_array([points[i] - side, next - side, next + side, points[i] + side])
-		indices.append_array([first, first + 1, first + 2, first, first + 2, first + 3])
-		for corner in CORNER:
-			band.append(points[i] + Vector2.from_angle(TAU * corner / CORNER) * width * 0.5)
-			if corner > 1:
-				indices.append_array([first + 4, first + 3 + corner, first + 4 + corner])
-	return _mesh(band, indices)

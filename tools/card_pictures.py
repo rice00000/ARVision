@@ -157,7 +157,13 @@ cup = f'<path d="M150 70 h72 l-10 110 h-52 Z" fill="{SIL}" transform="rotate(14 
 cup += f'<path d="M44 92 h72 l-10 110 h-52 Z" fill="{ORANGE}" stroke="{INK}" stroke-width="5"/><ellipse cx="80" cy="92" rx="36" ry="10" fill="#c8641f" stroke="{INK}" stroke-width="5"/>'
 cup += f'<path d="M62 52 a40 40 0 0 1 56 6" fill="none" stroke="{INK}" stroke-width="8"/><path d="M122 46 l2 22 l-20 -6 Z" fill="{INK}"/>'
 svg("turn_to_fit", cup)
-svg("hidden_shapes", f'<circle cx="98" cy="104" r="62" fill="#6aa8ee" fill-opacity=".6" stroke="{INK}" stroke-width="7"/>'
-    + f'<rect x="104" y="106" width="104" height="104" fill="#6aa8ee" fill-opacity=".6" stroke="{INK}" stroke-width="7"/>'
-    + arrow(150, 52, 224, 52))
+svg("hidden_shapes",
+    f'<ellipse cx="128" cy="186" rx="100" ry="36" fill="#177487" stroke="{INK}" stroke-width="6"/>'
+    '<ellipse cx="128" cy="174" rx="99" ry="34" fill="#202d56" stroke="#ffbf46" stroke-width="9"/>'
+    + ball(73, 117, 37, "#fa5264")
+    + f'<path d="M143 83l60 11v60l-60-11z" fill="#47dec2" stroke="{INK}" stroke-width="5" stroke-linejoin="round"/>'
+    + f'<path d="M143 83l19-16 60 11-19 16z" fill="#a0fdea" stroke="{INK}" stroke-width="5" stroke-linejoin="round"/>'
+    + f'<path d="M203 94l19-16v60l-19 16z" fill="#108794" stroke="{INK}" stroke-width="5" stroke-linejoin="round"/>'
+    + f'<path d="M120 74l16 36 40 5-30 27 8 41-34-21-35 21 8-41-30-27 40-5z" fill="#ffcf40" stroke="{INK}" stroke-width="6" stroke-linejoin="round"/>'
+    + f'<path d="M55 62q34-36 83-18m-10-19 13 20-25 7" fill="none" stroke="{INK}" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>')
 print("\n".join(sorted(p.name for p in OUT.glob("*.svg"))))

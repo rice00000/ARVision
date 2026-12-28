@@ -21,10 +21,10 @@ fixed = nan
 [sub_resource type="Resource" id="size"]
 script = ExtResource("2_axis")
 name = &"size"
-easy = 0.125
+easy = 0.104
 fixed = nan
 scaled_by = &"size"
-scaled_max = 0.13
+scaled_max = 0.116
 
 [resource]
 script = ExtResource("1_def")
@@ -32,4 +32,4 @@ title = "Hidden Shapes"
 scene = ExtResource("3_scene")
 skill = &"motion_parsing"
 axes = Array[ExtResource("2_axis")]([SubResource("things"), SubResource("sway"), SubResource("size")])
-notes = "Telling whole shapes apart where they cross. A wave moves one whole shape; how far it moves is the driven axis. The log's waves says how many it took: 0 = found while still."
+notes = "Find the matching solid on a carousel. Wave either way to turn one slot, then pinch. Sway controls the height separation of the rows. Smaller values increase occlusion. Only the player's turns count as waves."

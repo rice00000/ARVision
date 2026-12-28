@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="SessionPlan" format=3]
+
+[ext_resource type="Script" path="res://trials/session_plan.gd" id="1_plan"]
+[ext_resource type="Script" path="res://trials/block.gd" id="2_block"]
+[ext_resource type="Resource" path="res://trials/stir/stir.tres" id="3_stir"]
+[ext_resource type="Resource" path="res://content/ladders/motion_parsing.stir.tres" id="4_ladder"]
+
+[sub_resource type="Resource" id="block"]
+script = ExtResource("2_block")
+trial = ExtResource("3_stir")
+rounds = 6
+ladder = ExtResource("4_ladder")
+ray = false
+
+[resource]
+script = ExtResource("1_plan")
+title = "Hidden Shapes"
+greeting = ""
+farewell = ""
+blocks = Array[ExtResource("2_block")]([SubResource("block")])

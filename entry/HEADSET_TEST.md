@@ -341,9 +341,11 @@ Notes:
 - [ ] The three bubbles are in easy reach and read clearly against a real wall.
 - [ ] One pinch on the big one starts the game. Nothing else has to be chosen.
 - [ ] Pause: ▶ and ✕ rise over the cauldron in view, and wait.
-- [ ] Hidden Shapes: the whole board and its card are in view and in reach; the table does not cut into it.
-- [ ] A small wave moves one shape. Reaching to pinch does not set off a wave by itself.
-- [ ] Subtitles stay off the card.
+- [ ] The turntable rests on the table, with the pale sample visible in the ring above the toys. Subtitles clear the ring.
+- [ ] Lean slightly to either side. The toys stay at the table and reveal different parts of the ones behind them.
+- [ ] A sideways sweep turns one slot in either direction. Reaching for a toy does not turn the carousel.
+- [ ] Every toy comes within easy seated reach at the front. Pinch in front of a toy, then inside it. Only the second counts.
+- [ ] A wrong toy wobbles and stays in play. A raised hand brings the match forward. Catch it and watch it fly into the ring.
 
 ## At the end
 

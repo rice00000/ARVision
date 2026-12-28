@@ -1,15 +1,26 @@
 # Hidden Shapes
 
-`trials/stir/`. See-through shapes of one colour lie across each other. A card shows one of them alone. The child finds it in the heap and pinches it.
+Match a solid toy to the pale example in the ring above a tabletop carousel. Look around the toys, wave sideways to rotate them one place, then pinch the match. Every toy comes to the front. A quick pinch works. The caught toy follows a short pull before spinning up into the ring. A wrong pick wobbles and can be tried again.
 
-**Why:** people who have just gained sight see the bits that crossing shapes make, not the shapes. Moving things is what joins the bits up ([Ostrovsky et al. 2009](https://doi.org/10.1111/j.1467-9280.2009.02471.x), Project Prakash).
+## Play
 
-- **Wave:** one whole shape sways, a different one each time.
-- **Steps:** 2 → 5 shapes, and the sway shrinks from 3.5 cm to 4 mm, until the child must see the shape almost still.
-- **Shown:** up to step 3, in the first round without help, a pale hand waves twice and one shape goes with it (`v_taught`; these are not in `waves`).
-- **Card:** a pinch on it is no answer; the guide says to look below.
-- **Help:** it waits while the child moves each shape once. The asked shape sways by itself, then also turns gold.
-- **Wrong pick:** the whole of what was picked shows in grey.
-- **Log:** `waves` is how many waves the round took (0 = found while still), `picks` the shapes pinched, `shapes` what was there.
+- Choose **Hidden Shapes** in the workshop. The same six rounds run directly with `-- --plan=res://content/sessions/stir.tres`.
+- On a PC, use right drag to look down and A/D to peek sideways. Drag left or right with the left button from empty space to turn. Click a toy to pinch it. H asks for help.
+- The first unaided round up through step 3 shows a short sweep. It leaves the original layout in place. Pinching the example prompts the player to look below and counts as a fumble.
+- The first hint brings the target to the front and makes it bob. The next turns it gold. Probes have no teaching hand, hover response or hints.
+- The nine steps add toys from two to five and increase occlusion. The existing `sway` axis now sets the relative heights of front and back toys. Their height offset in metres is `(0.023 - sway) * cos(angle)`. All toys turn by one slot regardless of the setting.
 
-Pictures: `tools/stir_shots.tscn`. Tests: `tests/stir_test.gd`, `tests/sim/test_stir.py` (every body reaches the whole heap).
+## Data
+
+The game keeps the `stir` ID, `motion_parsing` skill and ladder so existing saves still work. Use `v_format = carousel_3d` to separate this version in exports. Scores and difficulty steps have different meanings in the old data.
+
+- Each round records the shape order, colours, target, initial angle, orbit radius and rise. Colour is randomized independently of shape. The example has a neutral finish.
+- `waves` counts player turns, excluding demonstrations and hints. Zero means the player made no turns. It says nothing about head movement or automatic help. `stir_wave` records direction and hand. The first answer captures the turn count and whether a turn was in progress.
+- `picks` holds the chosen shapes in order. A pinch uses distance to the rotated solid in three dimensions, with 22 mm of tolerance. The same rule applies to every toy.
+- [Trajectory recording](trajectory.md) stores the example pose, the individual toy poses and a marker per pick.
+
+## Checks
+
+Run `python tools/test.py --only stir`. Use [the headset checklist](../entry/HEADSET_TEST.md#11-the-workshop-menu-and-hidden-shapes) for visibility, gesture control and reach. Synthetic body profiles only check the assumed geometry.
+
+For a rendered walkthrough, run `godot --xr-mode off --path . res://tools/stir_shots.tscn -- --profile=test_stir_shots --mode=play --step=7`. Screenshots go to `build/stir/`.

@@ -234,11 +234,23 @@ class Child:
                          tuple(layout["plate"]), layout["release_delay"])
 
     def stir(self, name, side=None):
-        """A wave that moves one shape, then a pinch on the asked one (right) or another."""
-        self.actor.sweep(side or "right", self.actor.body.direction((1, 0, 0)))
+        """Turn the carousel until the chosen toy is within reach at the front."""
         layout = self.actor.observe()["stimuli"]["layout"]
-        things = [thing for thing in layout["things"] if (thing["key"] == layout["asked"]) == (name != "wrong")]
-        self.actor.pinch(side or "right", tuple(self.policy.rng.choice(things)["clear"]))
+        choices = [t["key"] for t in layout["things"] if (t["key"] == layout["asked"]) == (name != "wrong")]
+        chosen = self.policy.rng.choice(choices)
+        for _ in range(len(layout["things"]) + 1):
+            if layout["turning"]:
+                self.actor.wait(0.7)
+                layout = self.actor.observe()["stimuli"]["layout"]
+            toy = next(t for t in layout["things"] if t["key"] == chosen)
+            if toy["front"]:
+                point = tuple(toy["clear"])
+                near = "left" if self.actor.body.local(point)[0] < 0 else "right"
+                self.actor.pinch(side or near, point)
+                return
+            self.actor.sweep(side or "right", self.actor.body.direction((1, 0, 0)), length=0.20)
+            layout = self.actor.observe()["stimuli"]["layout"]
+        raise AssertionError(f"{chosen} never came to the front: {layout}")
 
     def toys(self, started, observation):
         """The named toy (None if the child did not hear or see which) and the others."""
