@@ -1,5 +1,5 @@
 {
-  "fingerprint": "648266ef48f9893c7887332e6000491d3521f35fbf8374abc8dcfbb5f4fe3291",
+  "fingerprint": "e81613197475b87792e200622558132a3d77ca385da803b082bcf13426eeea53",
   "clips": {
     "0": "res://content/voice/generated/89e11fe5c6b05d702fe71160.ogg",
     "1": "res://content/voice/generated/e03341765602c2c5374a4524.ogg",
@@ -236,6 +236,7 @@
     "on your": "res://content/voice/generated/56095db4fe7e520890129ecd.ogg",
     "one of your pet's blocks has a different colour can you find it": "res://content/voice/generated/465735b63a9ec0ba34a08460.ogg",
     "open the staff tools": "res://content/voice/generated/a890e45ceff0f4991b386ec6.ogg",
+    "open your fingers over the picture": "res://content/voice/generated/4cf5adf063ea7a51531d8554.ogg",
     "open your hand and your pet will hop on": "res://content/voice/generated/2239d6bfe75435dda72c7f96.ogg",
     "orange": "res://content/voice/generated/afdbef2217e3fd42e4d3808a.ogg",
     "oven": "res://content/voice/generated/b0932dfd222c83e2f9bdc315.ogg",
@@ -372,6 +373,7 @@
     "two colours are the same which one is different": "res://content/voice/generated/e52f4a6208c87ce6300e33de.ogg",
     "umbrella": "res://content/voice/generated/8c42ce7e15318ff2e32a554c.ogg",
     "vase": "res://content/voice/generated/f01dfccf297b64fae033034c.ogg",
+    "watch me i pinch the notebook move it to its picture and let go": "res://content/voice/generated/8ca13552b204c216f564c6e8.ogg",
     "watch which way they go": "res://content/voice/generated/41f6d56a4707e40009c6f1b1.ogg",
     "wave your hand to move them": "res://content/voice/generated/b4d18603ab3df0b92461dab5.ogg",
     "we can come back to these": "res://content/voice/generated/5abcab4b57ae222c0565b163.ogg",
@@ -416,6 +418,7 @@
     "your pet's shapes are all mixed up can you find the right ones": "res://content/voice/generated/27d84d6289373430a3b9504c.ogg",
     "your pet's toys are home again": "res://content/voice/generated/0d13f3e64095f1af3e8e84c5.ogg",
     "your pet's toys are on the table can you put them away": "res://content/voice/generated/186c31c71a111e2f66b98cff.ogg",
+    "your turn pinch the notebook and move it to its picture": "res://content/voice/generated/f280c541ba8db251ad785a56.ogg",
     "yum your pet loves it": "res://content/voice/generated/33f81d7dc4dcacb1a699b10d.ogg",
     "zebra": "res://content/voice/generated/fcc8f345056f8e71b2fdc5b2.ogg",
     "zones": "res://content/voice/generated/a6b24ba364f23a2af293192c.ogg"
@@ -775,6 +778,18 @@
         "can you get the desk ready": [
           "उसकी मेज़ तैयार कर दो!",
           "res://content/voice/generated/d97f0c787cc48947e4fa8f5e.ogg"
+        ],
+        "watch me i pinch the notebook move it to its picture and let go": [
+          "देखो, मैं कॉपी पकड़ती हूँ, तस्वीर पर ले जाती हूँ और छोड़ देती हूँ।",
+          "res://content/voice/generated/08d4ffb916d8f89a0176f038.ogg"
+        ],
+        "your turn pinch the notebook and move it to its picture": [
+          "अब तुम्हारी बारी। कॉपी को अँगूठे और उँगली से पकड़कर उसकी तस्वीर पर ले जाओ।",
+          "res://content/voice/generated/223d0d6150e2d033b110ab1a.ogg"
+        ],
+        "open your fingers over the picture": [
+          "तस्वीर के ऊपर उँगलियाँ खोल दो।",
+          "res://content/voice/generated/b64ea108d11cb45ee5d30cf4.ogg"
         ],
         "put each thing on its picture pinch it move it open your fingers": [
           "हर चीज़ को उसकी तस्वीर पर रखो। अँगूठे और उँगली से पकड़ो, ले जाओ, फिर उँगलियाँ खोल दो।",

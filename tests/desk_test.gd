@@ -77,6 +77,7 @@ func test_the_first_step_shows_a_hand_carrying_until_one_thing_is_home() -> void
 	plan.blocks[0].ladder = TASK.level_by_id(&"outline").plan.blocks[0].ladder
 	plan.blocks[0].ray = false
 	await boot(plan)
+	Ladders.hold(plan.blocks[0].ladder, true)  # The regular two-object step, after the introductory single notebook.
 	App.session.run()
 	await until(func() -> bool: return App.session.trial != null and App.session.trial.is_running())
 	var trial := App.session.trial

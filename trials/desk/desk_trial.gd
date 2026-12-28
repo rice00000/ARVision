@@ -3,6 +3,8 @@ extends "res://trials/prop_match_trial.gd"
 
 const Visuals := preload("res://trials/desk/desk_visuals.gd")
 const StudyEnding := preload("res://trials/desk/study_ending.gd")
+const Lesson := preload("res://entry/desk_lesson.gd")
+const LESSON_SCALE := 1.35
 const TOP := 0.008
 ## Where each kind of thing goes (Props.KINDS).
 const SPOTS := {
@@ -25,6 +27,7 @@ const PAPER_X := 0.17
 
 var _ending: Node3D
 var _pictures_mirrored := false
+var _lesson: Lesson
 
 
 func _setup(round_condition: TrialCondition) -> void:
@@ -36,12 +39,25 @@ func _setup(round_condition: TrialCondition) -> void:
 	var setback := clampf(0.4 * (height - 1.0), 0.01, 0.07)
 	_start_layout("Desk", seat.translated_local(Vector3(0, -below, -setback)).scaled_local(Vector3.ONE * reach_scale))
 	Visuals.build_table(_board)
+	_ending = StudyEnding.new()
+	_board.add_child(_ending)
+	_ending.completed.connect(_study_finished)
+	if use_progress and Lesson.needed(round_condition):
+		_teach_notebook(round_condition)
+		return
 
 	# Mirror the packed tray between rounds; the narrow pieces never hide beneath a bigger prop.
 	# Fewer props are easier; the notebook and pencil always come, for the ending.
 	var extras := ["car", "headphones", "plant"]
 	extras.shuffle()
 	var count := roundi(round_condition.value(&"props"))
+	if _lesson:
+		# Even a head start from other matching games introduces just one more object here.
+		_lesson = null
+		if round_condition.round_index == 1 and not Ladders.held(App.session.block.ladder):
+			count = 2
+			round_condition.set_value(&"props", count)
+			say("Put each thing on its picture. Pinch it, move it, open your fingers.")
 	var order: Array = ["notebook", "pencil"] + extras.slice(0, count - 2).map(Props.one_of)
 	order.shuffle()
 	var mirror := randf() < 0.5
@@ -61,14 +77,42 @@ func _setup(round_condition: TrialCondition) -> void:
 		_board.add_child(line)
 		_guides[key] = line
 		_spots[key] = Transform3D(Basis.IDENTITY, _picture(key) + Vector3.UP * Props.size_of(key).y * 0.5)
-	_ending = StudyEnding.new()
-	_board.add_child(_ending)
-	_ending.completed.connect(_study_finished)
 	instruct("Put each thing on its picture. Pinch it, move it, open your fingers.")
+
+
+## The hand carries the real model, so a child can take it at any point in the demonstration.
+func _teach_notebook(round_condition: TrialCondition) -> void:
+	_lesson = Lesson.new()
+	round_condition.set_value(&"desk_lesson", true)
+	round_condition.set_value(&"props", 1)
+	round_condition.set_value(&"prop_scale", LESSON_SCALE)
+	round_condition.set_value(&"tray_order", "notebook")
+	round_condition.help_after = 0.0
+	var y := TOP + Props.size_of("notebook").y * LESSON_SCALE * 0.5
+	_add_thing("notebook", Transform3D(Basis.IDENTITY, Vector3(-0.15, y, -0.22)), LESSON_SCALE)
+	_spots["notebook"] = Transform3D(Basis.IDENTITY, Vector3(0.15, y, -0.22))
+	var line := Visuals.outline("notebook", LESSON_SCALE)
+	line.position = _picture("notebook")
+	_board.add_child(line)
+	_guides["notebook"] = line
+	instruct(Lesson.TURN, false)
+	_lesson.watch(_things[0].get_node(^"Model"))
+
+
+func _step_line() -> String:
+	return Lesson.RELEASE if _lesson and not _carried.is_empty() else super._step_line()
+
+
+func _on_button(hand: StringName, action: StringName, pressed: bool) -> void:
+	super._on_button(hand, action, pressed)
+	if _lesson and pressed and _carried.has(hand):
+		_lesson.taken()
 
 
 ## Where the outline of [param key] lies this round.
 func _picture(key: String) -> Vector3:
+	if _lesson:
+		return Vector3(0.15, TOP, -0.22)
 	var at: Vector3 = SPOTS[Props.kind_of(key)]
 	return Vector3(2.0 * PAPER_X - at.x, at.y, at.z) if _pictures_mirrored else at
 
@@ -81,7 +125,7 @@ func _slot_at(point: Vector3) -> String:
 		if not _guides[key].visible:
 			continue
 		var delta: Vector3 = point - _picture(key)
-		var size := Props.size_of(key)
+		var size := Props.size_of(key) * (LESSON_SCALE if _lesson else 1.0)
 		var half := Vector2(size.x, size.z) * 0.5 + Vector2.ONE * 0.025
 		if absf(delta.x) > half.x or absf(delta.z) > half.y or delta.y < -0.025 or delta.y > 0.17:
 			continue
@@ -95,6 +139,10 @@ func _slot_at(point: Vector3) -> String:
 func _all_placed() -> void:
 	_celebrating = true
 	_hint_at = 0.0
+	if _lesson:
+		_lesson.cheer()
+		finish(true, {puts = _puts.duplicate(), ending = "notebook"})
+		return
 	say("All tidy! Now a friend can study here.")
 	_ending.start(_keys)
 
@@ -106,13 +154,15 @@ func _study_finished() -> void:
 
 ## The mat under the outline.
 func _backdrop(key: String) -> AABB:
-	var size := Props.size_of(key)
+	var size := Props.size_of(key) * (LESSON_SCALE if _lesson else 1.0)
 	var patch := Vector3(size.x + 0.03, 0.003, size.z + 0.03)
 	return AABB(_picture(key) - Vector3(patch.x * 0.5, 0.006, patch.z * 0.5), patch)
 
 
 func _teardown() -> void:
 	super._teardown()
+	if _lesson:
+		_lesson.stop()
 	_ending.stop()
 
 

@@ -31,11 +31,11 @@ static func build_table(parent: Node3D) -> void:
 	parent.add_child(SURFACES.instantiate())   # quiet and contrasting; no labels or colours give away matches
 
 
-static func outline(key: String) -> MeshInstance3D:
+static func outline(key: String, factor := 1.0) -> MeshInstance3D:
 	var decal := MeshInstance3D.new()
 	decal.name = "Outline_" + key
 	var quad := QuadMesh.new()
-	var size := Props.size_of(key)
+	var size := Props.size_of(key) * factor
 	quad.size = Vector2(size.x, size.z) + Vector2.ONE * 0.016
 	decal.mesh = quad
 	decal.rotation.x = -PI / 2.0
