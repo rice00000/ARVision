@@ -106,6 +106,23 @@ img { display: block; width: 100%; height: auto; background: #2b303d; aspect-rat
 #pair { min-height: 90vh; display: grid; align-content: center; gap: 16px; max-width: 360px; }
 #code { font-size: 2.4rem; letter-spacing: .4em; text-align: center; min-height: 80px; padding-left: calc(12px + .4em); }
 
+#cast summary { min-height: 64px; font-weight: 600; }
+#castStatus { font-size: .875rem; font-weight: 500; }
+#castStatus.live { color: var(--go); }
+#castView { display: grid; gap: 10px; }
+#castFrame { width: 100%; height: auto; max-height: calc(100dvh - 164px); object-fit: contain; background: #101414; }
+#castView:fullscreen { grid-template-rows: minmax(0, 1fr) auto; padding-bottom: 12px; background: #101414; }
+#castView:fullscreen canvas { height: 100%; max-height: none; }
+#castView:fullscreen .wrap { justify-content: center; }
+@media (min-width: 960px) {
+  #app.withCast {
+    max-width: 1600px; display: grid; grid-template-columns: minmax(0, 1fr) clamp(416px, 39vw, 560px);
+    align-items: start; gap: clamp(24px, 3vw, 48px);
+  }
+  #cast { position: sticky; top: 0; }
+  #cast summary { min-height: 88px; }
+}
+
 .save { display: grid; grid-template-columns: 1fr 52px; }
 .save > button:first-child { border-right: 0; }
 .save > button:last-child { justify-content: center; }
@@ -135,6 +152,18 @@ progress { width: 100%; height: 6px; accent-color: var(--go); }
 </form>
 
 <div id="app" hidden>
+<details id="cast" hidden open>
+  <summary>Headset view<span id="castStatus" role="status"></span></summary>
+  <div id="castView">
+    <p id="castHint" class="quiet"></p>
+    <canvas id="castFrame" width="768" height="432" aria-label="Live view from the headset" hidden></canvas>
+    <div class="wrap">
+      <button id="castToggle">Start preview</button>
+      <button id="castExpand" hidden>Full screen</button>
+    </div>
+  </div>
+</details>
+<div>
 <div id="top">
   <header id="link" role="status">
     <h2 id="child"></h2>
@@ -319,6 +348,7 @@ progress { width: 100%; height: 6px; accent-color: var(--go); }
   </section>
 </fieldset>
 </div>
+</div>
 
 <script>
 const $ = id => document.getElementById(id);
@@ -343,6 +373,7 @@ async function ask(path, body) {
 // --- the code ---
 
 function pair(status) {
+  preview.disconnect();
   $("app").hidden = true;
   if ($("pair").hidden) { $("pair").hidden = false; $("code").value = ""; $("code").focus(); }
   if (status === 429) $("pair_text").textContent = "Too many tries. Wait a minute";
@@ -368,6 +399,7 @@ document.onvisibilitychange = () => { if (!document.hidden && code) ask("/state"
 
 function offline(e) {
   if (e instanceof Refused) return;
+  preview.disconnect();
   research.offline();
   $("link").className = "off";
   $("pause").hidden = true;
@@ -400,6 +432,7 @@ function show(s) {
     : "Save error. Check headset storage and the active player before continuing.");
   const g = s.game;
   $("call").hidden = !(g && g.asked);
+  preview.show(s);
   if (research.show(s)) return;
   text("place", g ? g.title : s.place);
   const now = s.off ? ["Headset off"] : s.away ? ["Headset menu open"] : [];
@@ -474,6 +507,144 @@ function marks(rounds) {
   $("rounds").innerHTML = rounds.map(r => `<svg class="${r}" viewBox="0 0 18 18"><title>${MARKS[r][0]}</title>${MARKS[r][1]}</svg>`).join("");
   $("rounds").setAttribute("aria-label", "Last rounds: " + rounds.map(r => MARKS[r][0]).join(", "));
 }
+
+// One viewer per tab. Only the first paired visit may open the headset's consent
+// prompt automatically. A reconnect probes the same session without asking again.
+const preview = (() => {
+  const panel = $("cast"), view = $("castView"), frame = $("castFrame");
+  const toggle = $("castToggle"), expand = $("castExpand");
+  const viewer = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, "0")).join("");
+  let first = true, online = false, action = "", busy = false, timer, lost = 0;
+  const visible = () => online && panel.open && !panel.hidden && !document.hidden;
+  const hints = {
+    pending: "Allow screen sharing in the headset to see the game here.",
+    denied: "Screen sharing was declined in the headset.",
+    stopped: "Start preview to request screen sharing in the headset.",
+    unavailable: "Screen sharing is unavailable on this headset.",
+    busy: "Another viewer is connected. Wait for them to stop sharing.",
+    error: "Could not load the headset view. Try again."
+  };
+
+  function status(label, hint = "") {
+    text("castStatus", label);
+    $("castStatus").className = frame.hidden ? "" : "live";
+    text("castHint", hint);
+    $("castHint").hidden = !hint;
+    expand.hidden = frame.hidden || !document.fullscreenEnabled;
+    text("castToggle", action ? "Stop preview" : "Start preview");
+    toggle.disabled = !online || action === "stop";
+  }
+  function clear(label, hint) {
+    if (document.fullscreenElement === view) document.exitFullscreen().catch(() => {});
+    if (!frame.hidden) {
+      frame.hidden = true;
+      frame.getContext("2d").clearRect(0, 0, frame.width, frame.height);
+    }
+    status(label, hint);
+  }
+  function finish(reason) {
+    action = "";
+    clear(reason === "stopped" ? "Off" : "Unavailable", hints[reason] || hints.error);
+  }
+  function schedule(delay = 0) {
+    if (!busy && !timer && action && (visible() || action === "stop")) timer = setTimeout(request, delay);
+  }
+  async function request() {
+    timer = null;
+    if (!action || (!visible() && action !== "stop")) return;
+    busy = true;
+    const sent = action, start = performance.now();
+    let delay = 100;
+    try {
+      const reply = await ask("/cast", {action: sent, viewer});
+      if (sent !== action) return;
+      if (sent === "stop") return finish("stopped");
+      if (reply.headers.get("Content-Type")?.startsWith("image/jpeg")) {
+        const picture = await createImageBitmap(await reply.blob());
+        try {
+          if (!visible() || action !== sent) return;
+          if (picture.width !== frame.width || picture.height !== frame.height) {
+            frame.width = picture.width;
+            frame.height = picture.height;
+          }
+          frame.getContext("2d").drawImage(picture, 0, 0);
+          frame.hidden = false;
+          status("Live");
+        } finally { picture.close(); }
+      } else {
+        const {status: result} = await reply.json();
+        if (sent !== action) return;
+        if (result === "pending") {
+          delay = 500;
+          clear("Waiting for permission", hints.pending);
+        } else if (result !== "live") return finish(result);
+        else if (frame.hidden) status("Connecting…");
+      }
+      lost = 0;
+      action = "frame";
+    } catch (e) {
+      if (sent !== action) return;
+      // The headset can suspend the game briefly during system consent.
+      if (sent === "stop" || e instanceof Refused || ++lost >= 3) return finish("error");
+      action = "frame";
+      delay = 500;
+      clear("Reconnecting…");
+    } finally {
+      busy = false;
+      schedule(action === "stop" ? 0 : Math.ceil(delay - (performance.now() - start)));
+    }
+  }
+  function change(next) {
+    clearTimeout(timer);
+    timer = null;
+    lost = 0;
+    action = next;
+    clear(next === "stop" ? "Stopping…" : "Connecting…");
+    schedule();
+  }
+  toggle.onclick = () => change(action ? "stop" : "start");
+  expand.onclick = async () => {
+    if (document.fullscreenElement === view) await document.exitFullscreen();
+    else await view.requestFullscreen();
+  };
+  document.addEventListener("fullscreenchange", () =>
+    text("castExpand", document.fullscreenElement === view ? "Exit full screen" : "Full screen"));
+  function visibility() {
+    if (!action) return;
+    if (visible()) schedule();
+    else clear("Preview paused");
+  }
+  panel.ontoggle = visibility;
+  document.addEventListener("visibilitychange", visibility);
+  window.addEventListener("pagehide", e => {
+    if (!e.persisted && action && code) fetch("/cast", {
+      method: "POST", keepalive: true, headers: {"X-Code": code},
+      body: JSON.stringify({action: "stop", viewer})
+    }).catch(() => {});
+  });
+  return {
+    disconnect() {
+      online = false;
+      if (action) clear("Disconnected");
+    },
+    show(s) {
+      panel.hidden = !s.cast;
+      $("app").classList.toggle("withCast", !!s.cast);
+      online = !!s.cast;
+      if (!online) {
+        if (action) finish("stopped");
+        return;
+      }
+      if (first && visible()) {
+        first = false;
+        if (s.research && s.research.phase !== "off") finish("stopped");
+        else change("start");
+      }
+      toggle.disabled = action === "stop";
+      schedule();
+    }
+  };
+})();
 
 // --- pages ---
 
