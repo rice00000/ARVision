@@ -324,7 +324,8 @@ func _after_throw() -> void:
 		_deliver()
 		return
 	phase = Phase.OVER
-	finish(_caught_on > 0, {caught_on = _caught_on})
+	condition.set_value(&"caught_on", _caught_on)
+	finish(_caught_on > 0)
 
 
 func _then(seconds_from_now: float, what: Callable) -> void:

@@ -71,6 +71,7 @@ func test_the_child_starts_then_catches_and_topples_stones() -> void:
 	await _throw()
 	expect(await until(func() -> bool: return ended.size() == 1, 6.0), "the round ends after the throw")
 	expect(ended[0][1] and ended[0][2].first_try and ended[0][2].answers == 1, "a catch at the first ball is a right answer")
+	expect_eq(ended[0][2].values.caught_on, 1, "and the data says which ball it was")
 	expect_eq(_at().standing, 3, "two more stones fell")
 	expect(await _catch(), "the next ball comes by itself")
 	await _throw()
@@ -159,6 +160,14 @@ func test_the_ladders_change_only_size_side_and_speed() -> void:
 	await _throw()
 	await until(func() -> bool: return _at().phase == "CATCH")
 	expect(await until(func() -> bool: return _at().ring, 2.0), "the first step shows where the ball will arrive")
+
+
+func test_staff_choose_from_the_colours_and_patterns_the_ball_has() -> void:
+	for field: Array in [["colour", PlayBall.COLOURS.keys()], ["pattern", PlayBall.PATTERNS]]:
+		for i in field[1].size():
+			var chosen := BallSettings.changed(BallSettings.defaults(), {field[0]: field[1][i]})
+			expect_eq(BallSettings.pins(chosen), {StringName(field[0]): float(i)}, "%s is number %d" % [field[1][i], i])
+	expect_eq(BallSettings.pins(BallSettings.defaults()), {}, "by itself the game decides everything")
 
 
 func _staff(asked: Dictionary) -> Dictionary:
