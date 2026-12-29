@@ -6,6 +6,7 @@ also follow a script of steps, for exact scenarios:
     right, wrong, touch    answer (touch: reach for the named toy instead of pointing; tidy: one put)
     right:left             answer with the left hand
     early, drop            throw on pickup, or move the ball up out of play (motion)
+    right, wrong, wide     Play Ball: catch the ball and throw it at the stones, let it go by, or throw it past them
     help                   press B / Y
     wait:<seconds>         do nothing for a while
     freeze                 never answer: the round runs out of time
@@ -125,7 +126,7 @@ class Child:
             cloud = observation["stimuli"]["cloud"]
             values = trial["condition"]["values"]
             return self.policy.motion_odds(cloud["signal_count"] / cloud["dot_count"], values["plane"], cloud["competing"])
-        if kind == "butterfly":
+        if kind in ("butterfly", "ball"):
             return self.policy.perception.accuracy
         if kind == "butterfly_swarm":
             return self.policy.motion_odds(started["condition"]["values"]["coherence"], "lateral", False)
@@ -155,6 +156,8 @@ class Child:
             self.stir(name, arg)
         elif kind.startswith("motion"):
             self.motion(started, name, arg or ("right" if started["condition"]["round"] % 2 == 0 else "left"))
+        elif kind == "ball":
+            self.play_ball(started, name, arg)
         elif kind == "butterfly":
             self.butterfly(started, name, arg or "right")
         elif kind == "butterfly_swarm":
@@ -320,6 +323,54 @@ class Child:
                 return layout
             self.actor.wait(0.05)
         raise AssertionError(f"the ball never came to be {states}: {layout}")
+
+    def play_ball(self, started, name, side=None):
+        """Play Ball, one ball: takes the one lying there or catches the one that comes, and throws it.
+        `wrong` lets a coming ball go by, `wide` throws past the stones."""
+        court = self.court(started, "TAKE", "CATCH", "THROW")
+        if court is None:
+            return
+        self.actor.face(tuple(court["stones"]))
+        if court["phase"] == "CATCH" and name == "wrong":
+            self.actor.rest("left")
+            self.actor.rest("right")
+            self.court(started, "WATCH", "TAKE")
+            return
+        if court["phase"] != "THROW":
+            coming = court["phase"] == "CATCH"
+            while not coming and court["state"] != "RESTING":  # a ball given to the child rolls up first
+                self.actor.wait(0.05)
+                court = self.actor.observe()["stimuli"]["layout"]
+            at, ahead, radius = tuple(court["to"] if coming else court["ball"]), tuple(court["ahead"]), court["radius"]
+            side = side or ("left" if self.actor.body.local(at)[0] < 0 else "right")
+            # On its near side and a little over it, never into the table.
+            hand = add(sub(at, mul(ahead, radius * 0.75)), (0.0, max(radius * 0.6, 0.055 - radius), 0.0))
+            self.actor.move_hand(side, hand, at=add(hand, ahead))
+            court = self.court(started, "THROW", "WATCH")
+            if court is None or court["phase"] == "WATCH":
+                return
+        side = side or ("left" if court["held"] == "left" else "right")
+        self.actor.wait(0.5)
+        court = self.actor.observe()["stimuli"]["layout"]
+        way = sub(tuple(court["stones"]), tuple(court["ball"]))
+        way = unit((way[0], 0.0, way[2]))
+        if name == "wide":
+            way = unit(add(way, mul(self.actor.body.direction((1, 0, 0)), 1.2)))
+        self.actor.throw(side, mul(tuple(court["ahead"]), -0.06), seconds=0.3)  # draws it in, then pushes it away
+        self.actor.throw(side, add(mul(way, 0.15), (0.0, 0.04, 0.0)), seconds=0.22)
+        self.actor.wait(0.2)
+        self.actor.rest(side)
+
+    def court(self, started, *phases):
+        """Waits until Play Ball is in one of `phases`; None once the round is over."""
+        for _ in range(400):
+            if self.result(started) is not None:
+                return None
+            layout = self.actor.observe()["stimuli"]["layout"]
+            if layout["phase"] in phases:
+                return layout
+            self.actor.wait(0.05)
+        raise AssertionError(f"Play Ball never came to {phases}: {layout}")
 
     @staticmethod
     def world(frame, local):

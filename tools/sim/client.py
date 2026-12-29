@@ -33,6 +33,7 @@ TRIALS = {
     "sandwich": "res://trials/sandwich/sandwich.tres",
     "stir": "res://trials/stir/stir.tres",
     "butterfly": "res://trials/butterfly/butterfly.tres",
+    "ball": "res://trials/ball/ball.tres",
     "butterfly_swarm": "res://trials/butterfly/butterfly_swarm.tres",
 }
 VIEWS = ["normal", "high_contrast", "greyscale", "black_white", "edges", "dim", "spotlight"]
