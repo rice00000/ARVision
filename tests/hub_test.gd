@@ -462,3 +462,14 @@ func test_the_menu_opens_facing_the_child_and_follows_them_calmly_round_the_caul
 	var front := ring.impressions[0]
 	var to_eye := (App.head().global_position - front.global_position).normalized()
 	expect(front.global_basis.z.normalized().dot(to_eye) > 0.95, "the bubbles turn to the child's eyes, never edge-on")
+
+
+func test_every_game_has_a_coloured_model_in_its_bubble() -> void:
+	for kind in Impression.PIECES:
+		var model := Impression.PIECES[kind].instantiate()
+		var meshes := model.find_children("*", "MeshInstance3D", true, false)
+		expect(not meshes.is_empty(), "%s has a model" % kind)
+		for mesh: MeshInstance3D in meshes:
+			var look := mesh.mesh.surface_get_material(0)
+			expect_eq(look.resource_path if look else "", "res://content/pets/soft.tres", "%s: its import uses the material that shows its colours" % kind)
+		model.free()

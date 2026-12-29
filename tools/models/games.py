@@ -139,17 +139,32 @@ def stir():
     return {"Shapes": [plate(square, 0.016, BLUE, 0.004, (0.024, 0.01, -0.018)), plate(outer + inner, 0.016, YELLOW, 0.004, (-0.012, -0.012, 0.014))]}
 
 
+def beach_ball(r, colours, slices=6):
+    """A ball of slices from pole to pole, in turn in each of the colours."""
+    made, wide, high = [], 8, 24
+    for i in range(slices):
+        shape = bmesh.new()
+        grid = []
+        for row in range(high + 1):
+            up = math.pi * (row / high - 0.5)
+            ring = [2 * math.pi * (i + k / wide) / slices for k in range(wide + 1)] if 0 < row < high else [0.0]
+            grid.append([shape.verts.new((r * math.cos(up) * math.cos(t), r * math.cos(up) * math.sin(t), r * math.sin(up))) for t in ring])
+        for one, two in zip(grid, grid[1:]):
+            for k in range(wide):
+                shape.faces.new(dict.fromkeys((one[k % len(one)], one[(k + 1) % len(one)], two[(k + 1) % len(two)], two[k % len(two)])))
+        made.append(solid("slice", shape))
+        paint(made[-1], linear(colours[i % len(colours)]))
+    return made
+
+
 def play_ball():
-    """The ball before the seven stones it is thrown at."""
-    r, navy = 0.041, "17233b"
-    arc = lambda a, b, out: [((r + out) * math.cos(math.radians(t)), (r + out) * math.sin(math.radians(t))) for t in range(a, b + 1, 10 if b - a > 60 else 5)]
-    ball = [turned(arc(-90, 90, 0.0), YELLOW, sides=40), turned(arc(-15, 15, 0.0006), navy, sides=40)]
-    ball += [turned(arc(60, 90, 0.0006), navy, sides=40), turned(arc(-90, -60, 0.0006), navy, sides=40)]
+    """The ball before the seven stones it is thrown at. Red and yellow both stand out from the bubble's white."""
+    ball = beach_ball(0.0415, [RED, YELLOW])
     stones = []
     for i in range(7):
         wide = 0.04 - 0.003 * i
         stones.append(turned(rounded([(0, i * 0.0165), (wide, i * 0.0165), (wide, (i + 1) * 0.0165), (0, (i + 1) * 0.0165)], 0.0072, 3), "41559c" if i % 2 else CREAM, sides=28))
-    return {"Ball": [place(ball, (-0.029, -0.026, -0.021), (0.5, 0.65, 0))], "Stones": [place(stones, (0.034, 0.012, -0.062))]}
+    return {"Ball": [place(ball, (-0.029, -0.026, -0.021), (0.75, 0.45, 0.2))], "Stones": [place(stones, (0.034, 0.012, -0.062))]}
 
 
 def swept(corners, radius):
