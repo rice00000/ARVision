@@ -42,7 +42,8 @@ const HOP_HEIGHT := 0.09
 ## A bouncing ball's first two bounces. It is met at the top of the third.
 const BOUNCE_HEIGHTS: Array[float] = [0.2, 0.13]
 const AIR_HEIGHT := 0.26
-## Gone past the child this far along its way (1 = where it should have been met).
+## Missed after this much of its time (1 = when it should have been met). It slows to a stop meanwhile, short of hands
+## that rest at the table's edge.
 const PAST := 1.15
 ## How dark its shadow is on the runner, and the height at which it is gone, metres. It shows where the ball is.
 const SHADOW := preload("res://core/contact_shadow.gdshader")
@@ -51,6 +52,8 @@ const SHADOW_GONE := 0.6
 ## A second hand this near its surface holds it too; one this far from it has let go, metres.
 const SECOND_HAND := 0.07
 const LET_GO := 0.17
+## Two hands this much farther apart than when they took it: the one that moved has it. The other only lay there.
+const APART := 0.06
 ## It slides into the palm this fast, m/s.
 const SETTLE_SPEED := 0.9
 ## How long it waits for a hand that tracking has lost, seconds. A hand found again within MISSED_SECONDS moved on
@@ -66,6 +69,20 @@ const SLOWING := 0.75
 ## Meeting the ball often carries the hand on: that is no throw yet.
 const HOLD_FIRST := 0.3
 const SMOOTHING := 0.05
+
+
+## What one hand that has it is doing.
+class Move:
+	var taken_at := Vector3.INF
+	var last := Vector3.INF
+	var velocity := Vector3.ZERO
+	## Going away from the body: since here, this far so far, at most this fast.
+	var going := false
+	var from := Vector3.ZERO
+	var farthest := Vector3.ZERO
+	var travel := 0.0
+	var peak := 0.0
+
 
 var state := State.AWAY
 var radius := 0.12
@@ -92,11 +109,7 @@ var _nearest := {}
 var _offset := Vector3.ZERO
 var _held_for := 0.0
 var _lost_for := 0.0
-var _last := Vector3.INF
-var _velocity := Vector3.ZERO
-var _stroke := false
-var _stroke_from := Vector3.ZERO
-var _peak := 0.0
+var _moves: Dictionary[StringName, Move] = {}
 var _arc := 0.0
 var _landed := Callable()
 var _was := Vector3.ZERO
@@ -210,6 +223,8 @@ func _get_ready() -> void:
 	global_position = _from
 	_was = _from
 	_body.show()
+	for side: StringName in [&"left", &"right"]:   # a hand can go where it will arrive before it sets off
+		_start_at[side] = _palm(side)
 	state = State.READY
 
 
@@ -264,7 +279,8 @@ func pose() -> Transform3D:
 
 ## Where it is after [param share] of its way.
 func path(share: float) -> Vector3:
-	var at := _from.lerp(_to, share)
+	var late := maxf(share - 1.0, 0.0)
+	var at := _from.lerp(_to, share - late * late * 0.5 / (PAST - 1.0) if late < PAST - 1.0 else (1.0 + PAST) * 0.5)
 	var ground := floor_y + radius
 	match _way:
 		"bounce":
@@ -335,8 +351,6 @@ func _hop_in_place(delta: float) -> void:
 	_time = 0.0
 	_touched = 0
 	_nearest = {gap_m = INF, hands = "none", late_seconds = 0.0}
-	for side: StringName in [&"left", &"right"]:
-		_start_at[side] = App.rig.pointer(side).palm().origin
 
 
 func _come(delta: float) -> void:
@@ -374,6 +388,7 @@ func _take(side: StringName) -> void:
 	var coming := state == State.COMING
 	state = State.HELD
 	hands = [side]
+	_moves[side] = Move.new()
 	_held_for = 0.0
 	_lost_for = 0.0
 	_grip()
@@ -390,13 +405,16 @@ func holding() -> String:
 	return "both" if hands.size() == 2 else String(hands[0]) if hands else "none"
 
 
-## Starts holding it afresh, with the hands it has now.
+## The hands that have it are others now.
 func _grip() -> void:
-	_last = Vector3.INF
-	_velocity = Vector3.ZERO
-	_stroke = false
 	var point := _carry_point()
 	_offset = global_position - point if point.is_finite() else Vector3.ZERO
+	for side in hands:
+		_moves[side].taken_at = _palm(side)
+
+
+func _palm(side: StringName) -> Vector3:
+	return App.rig.pointer(side).palm().origin
 
 
 ## The middle of the palms that hold it; infinite while one of them is not seen.
@@ -413,10 +431,18 @@ func _join() -> void:
 		var space := _hand_gap(side)
 		if side not in hands and space <= SECOND_HAND:
 			hands.append(side)
+			_moves[side] = Move.new()
 			_grip()
 		elif hands.size() == 2 and space > LET_GO:
 			hands.erase(side)
 			_grip()
+	if hands.size() < 2:
+		return
+	var one := _moves[hands[0]].taken_at
+	var other := _moves[hands[1]].taken_at
+	if _palm(hands[0]).distance_to(_palm(hands[1])) > one.distance_to(other) + APART:
+		hands.remove_at(0 if _palm(hands[0]).distance_to(one) < _palm(hands[1]).distance_to(other) else 1)
+		_grip()
 
 
 func _follow(delta: float) -> void:
@@ -430,37 +456,52 @@ func _follow(delta: float) -> void:
 		return
 	var since := delta + _lost_for   # since the hand was last seen
 	_lost_for = 0.0
-	if since > MISSED_SECONDS:
-		_last = Vector3.INF
-		_stroke = false
 	var rest := Vector3.ZERO
 	if hands.size() == 1:   # in the palm
 		rest = App.rig.pointer(hands[0]).palm().basis.z.normalized() * radius
 	_offset = _offset.move_toward(rest, SETTLE_SPEED * delta)
 	global_position = point + _offset
 	global_position.y = maxf(global_position.y, floor_y + radius)
-	if _last.is_finite():
-		_velocity = _velocity.lerp((point - _last) / since, minf(1.0, since / SMOOTHING))
-		_watch_for_throw(point)
-	_last = point
+	for side in hands:
+		_watch(side, since)
+	for side in hands:
+		if _throws(_moves[side]):
+			return
 
 
-func _watch_for_throw(point: Vector3) -> void:
-	var away := _velocity.dot(ahead)
-	if away < STROKE and not _stroke or _held_for < HOLD_FIRST:
-		return
-	if not _stroke:
-		_stroke = true
-		_stroke_from = point
-		_peak = 0.0
-	_peak = maxf(_peak, away)
-	var travel := (point - _stroke_from).dot(ahead)
-	if travel >= TRAVEL_FULL or (travel >= TRAVEL and away < _peak * SLOWING):
-		state = State.IDLE
-		thrown.emit({way = point - _stroke_from, hands = holding(), speed_mps = _peak, travel_m = travel,
-			held_seconds = _held_for})
-	elif away < STROKE * 0.5:
-		_stroke = false
+func _watch(side: StringName, since: float) -> void:
+	var move := _moves[side]
+	var palm := _palm(side)
+	if since > MISSED_SECONDS:
+		move.going = false
+	elif move.last.is_finite():
+		move.velocity = move.velocity.lerp((palm - move.last) / since, minf(1.0, since / SMOOTHING))
+		var away := move.velocity.dot(ahead)
+		if not move.going and away >= STROKE and _held_for >= HOLD_FIRST:
+			move.going = true
+			move.from = palm
+			move.farthest = palm
+			move.travel = 0.0
+			move.peak = 0.0
+		if move.going and (palm - move.from).dot(ahead) > move.travel:   # a hand can be far back again by the next look
+			move.travel = (palm - move.from).dot(ahead)
+			move.farthest = palm
+		if away < STROKE * 0.5 and move.travel < TRAVEL:
+			move.going = false
+		move.peak = maxf(move.peak, away)
+	move.last = palm
+
+
+func _throws(move: Move) -> bool:
+	if not move.going:
+		return false
+	if move.travel < TRAVEL_FULL and (move.travel < TRAVEL or move.velocity.dot(ahead) >= move.peak * SLOWING):
+		return false
+	var together := hands.all(func(side: StringName) -> bool: return _moves[side].going)
+	state = State.IDLE
+	thrown.emit({way = move.farthest - move.from, hands = holding() if together else String(_moves.find_key(move)),
+		speed_mps = move.peak, travel_m = move.travel, held_seconds = _held_for})
+	return true
 
 
 func _slip() -> void:

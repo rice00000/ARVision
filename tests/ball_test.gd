@@ -18,6 +18,8 @@ func _start(rounds: int, pins := {}, ladder: Ladder = null) -> void:
 	var plan := plan_of(BALL, rounds, false, 0.0, null, pins)
 	plan.blocks[0].ladder = ladder
 	await boot(plan)
+	_park(&"left")
+	_park()
 	App.session.run()
 	await until(func() -> bool: return App.session.trial != null and App.session.trial.is_running())
 
@@ -198,3 +200,29 @@ func test_a_colour_alone_still_counts_and_ends_with_the_child() -> void:
 	expect_eq(Ladders.step(ROLL), before + 1, "the step still follows the child")
 	Events.profile_closing.emit()
 	expect(not Session.staff_pins.has(&"ball"), "the next child gets the game's own ball")
+
+
+func test_a_ball_that_runs_into_a_resting_hand_is_caught_but_moves_no_step() -> void:
+	await _start(2, {&"way": 0.0}, ROLL)
+	await _take()
+	await _throw()
+	await until(func() -> bool: return _at().phase == "WATCH")
+	_hand_to(_at().home)   # lies where the first step's balls arrive
+	var reports := record(Events.reported)
+	expect(await until(func() -> bool: return _at().phase == "THROW", 9.0), "the ball stops at the hand")
+	await _throw()
+	await until(func() -> bool: return _trial().condition.round_index == 1, 6.0)
+	expect_eq(Ladders.step(ROLL), 1, "but the child stays on this step")
+	var came := reports.filter(func(event: Array) -> bool: return event[0] == &"ball_came")
+	expect(came[0][1].caught and came[0][1].hand_travel_m < 0.04, "the data tells such a catch by how little the hand moved")
+
+
+func test_one_hand_throws_while_the_other_lies_beside_the_ball() -> void:
+	var reports := record(Events.reported)
+	await _start(1, {&"seconds": 1.0})
+	await _take()
+	_hand_to(_at().ball + Vector3(-_at().radius - 0.03, 0.0, 0.0), &"left")
+	expect(await until(func() -> bool: return _at().held == "both"), "both hands are at the ball")
+	await _throw()
+	var thrown := reports.filter(func(event: Array) -> bool: return event[0] == &"ball_thrown")
+	expect(thrown.size() == 1 and thrown[0][1].hands == "right" and thrown[0][1].hit, "the hand that moved threw it: %s" % [thrown])

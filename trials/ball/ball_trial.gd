@@ -31,6 +31,8 @@ const GIFT_LINE := "Here is the ball. Take it!"
 const ALL_LINE := "Wow! All seven stones!"
 const RING_LINE := "Put your hand in the ring."
 const RING_COLOUR := Color("#ffe9a8")
+## A hand that moved less than this since the ball hopped did not go to meet it, metres.
+const STILL := 0.04
 
 enum Phase { OVER, TAKE, CATCH, THROW, WATCH }
 
@@ -55,6 +57,7 @@ var _balls := 0
 var _kind := "delivery"
 var _missed := 0
 var _caught_on := 0
+var _came_by_itself := false
 var _thrown_from := Vector3.INF
 var _head_off := 0.0
 var _head_ticks := 0
@@ -177,9 +180,9 @@ func _draw(what: StringName, from: Array) -> Variant:
 	return bag.pop_back()
 
 
-## A big ball is met a little farther out, so it never comes at the face.
+## A big ball is met farther out, so it never comes at the face, nor by itself into hands resting at the table's edge.
 func _home_z() -> float:
-	return -maxf(0.3, 0.26 + _ball.radius * 0.6)
+	return -maxf(0.3, 0.23 + _ball.radius)
 
 
 func _home() -> Vector3:
@@ -208,10 +211,10 @@ func _deliver() -> void:
 	if not _greeted:
 		_greeted = true
 		say(COMES_LINE)
-	if _missed == 0:
-		wait_for_help(condition.help_after)
-	elif help_level > 0:
+	if help_level > 0:
 		_show_ring()
+	elif _missed == 0:
+		wait_for_help(condition.help_after)
 
 
 func _enter(new_phase: Phase) -> void:
@@ -230,6 +233,7 @@ func _on_caught(how: Dictionary) -> void:
 	instruct(THROW_LINE, false)
 	if delivered:
 		_caught_on = _missed + 1
+		_came_by_itself = how.hand_travel_m < STILL
 		Events.trajectory_marker.emit(&"ball_caught", {object_id = &"play_ball", hands = how.hands})
 		judge(&"good", how.at)
 		_hint_at = 0.0
@@ -352,8 +356,19 @@ func _physics_process(delta: float) -> void:
 			carrying(side, _ball.global_position)
 
 
+## A ball that ran into a hand lying there is caught, but says nothing about the child's step.
+func maybe_luck() -> bool:
+	return _came_by_itself
+
+
+## The ring is for a ball that comes.
+func before_help() -> String:
+	return "" if phase == Phase.CATCH else _step_line()
+
+
 func _hint(_level: int) -> void:
-	if phase != Phase.CATCH:
+	if phase != Phase.CATCH:   # staff asked for it
+		_show_action()
 		return
 	_show_ring()
 	if not condition.help_shown():
