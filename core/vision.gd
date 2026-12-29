@@ -8,7 +8,7 @@ extends Node
 ##               world and the intro. A block's own view still wins (filter A/B).
 ## size_scale    times every axis tagged scaled_by = &"size" (TrialAxis)
 ## help_scale    times the wait for help: 0.5 = twice as soon
-## time_scale    times TrialDef.time_limit
+## time_scale    times TrialDef.time_limit and every trial axis tagged scaled_by "time"
 ## language      what the guide speaks: "en", or a translation in content/voice/
 ## [/codeblock]
 ##
@@ -60,7 +60,12 @@ func to_log() -> Dictionary:
 
 ## How much axes tagged [param kind] grow for this child; 1 for any other kind.
 func scale(kind: StringName) -> float:
-	return size_scale if kind == &"size" else 1.0
+	match kind:
+		&"size":
+			return size_scale
+		&"time":
+			return time_scale
+	return 1.0
 
 
 ## Takes [param chosen]'s filter and scales.

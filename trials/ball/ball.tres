@@ -1,0 +1,58 @@
+[gd_resource type="Resource" script_class="TrialDef" format=3]
+
+[ext_resource type="Script" path="res://trials/trial_def.gd" id="1"]
+[ext_resource type="Script" path="res://trials/trial_axis.gd" id="3"]
+[ext_resource type="PackedScene" path="res://trials/ball/ball.tscn" id="2"]
+
+[sub_resource type="Resource" id="way"]
+script = ExtResource("3")
+name = &"way"
+hard = 2.0
+
+[sub_resource type="Resource" id="size"]
+script = ExtResource("3")
+name = &"size"
+easy = 0.24
+hard = 0.07
+scaled_by = &"size"
+scaled_max = 0.3
+
+[sub_resource type="Resource" id="seconds"]
+script = ExtResource("3")
+name = &"seconds"
+easy = 3.0
+hard = 0.9
+scaled_by = &"time"
+scaled_max = 4.5
+
+[sub_resource type="Resource" id="aside"]
+script = ExtResource("3")
+name = &"aside"
+hard = 0.22
+
+[sub_resource type="Resource" id="colour"]
+script = ExtResource("3")
+name = &"colour"
+easy = -1.0
+hard = 7.0
+
+[sub_resource type="Resource" id="pattern"]
+script = ExtResource("3")
+name = &"pattern"
+easy = -1.0
+
+[sub_resource type="Resource" id="rattle"]
+script = ExtResource("3")
+name = &"rattle"
+easy = 1.0
+hard = 0.0
+
+[resource]
+script = ExtResource("1")
+title = "Play Ball"
+scene = ExtResource("2")
+skill = &"ball_catch"
+hint_after = 12.0
+max_hint = 1
+axes = Array[ExtResource("3")]([SubResource("way"), SubResource("size"), SubResource("seconds"), SubResource("aside"), SubResource("colour"), SubResource("pattern"), SubResource("rattle")])
+notes = "Way: 0 rolls over the table, 1 bounces, 2 flies. Size: the ball across, metres. Seconds: from where it sets off to the child. Aside: how far to either side it arrives, metres. Colour: -1 a new one each ball, else PlayBall.COLOURS in order. Pattern: -1 changes, 0 plain, 1 stripes. Rattle: 1 beads in the ball are heard as it moves. Steps change size, side and speed only."

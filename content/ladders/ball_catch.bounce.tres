@@ -1,0 +1,90 @@
+[gd_resource type="Resource" script_class="Ladder" format=3]
+
+[ext_resource type="Script" path="res://trials/ladder.gd" id="1"]
+[ext_resource type="Script" path="res://trials/ladder_step.gd" id="2"]
+
+[sub_resource type="Resource" id="step_1"]
+script = ExtResource("2")
+label = "Big, slow, to the middle"
+values = Dictionary[StringName, float]({
+&"size": 0.24,
+&"seconds": 3.0,
+&"aside": 0.0
+})
+help_after = 0.0
+
+[sub_resource type="Resource" id="step_2"]
+script = ExtResource("2")
+label = "Big, to either side"
+values = Dictionary[StringName, float]({
+&"size": 0.24,
+&"seconds": 3.0,
+&"aside": 0.17
+})
+help_after = 10.0
+
+[sub_resource type="Resource" id="step_3"]
+script = ExtResource("2")
+label = "Medium"
+values = Dictionary[StringName, float]({
+&"size": 0.16,
+&"seconds": 3.0,
+&"aside": 0.17
+})
+help_after = 12.0
+
+[sub_resource type="Resource" id="step_4"]
+script = ExtResource("2")
+label = "Medium, faster"
+values = Dictionary[StringName, float]({
+&"size": 0.16,
+&"seconds": 2.2,
+&"aside": 0.17
+})
+help_after = 12.0
+
+[sub_resource type="Resource" id="step_5"]
+script = ExtResource("2")
+label = "Small"
+values = Dictionary[StringName, float]({
+&"size": 0.1,
+&"seconds": 2.2,
+&"aside": 0.17
+})
+help_after = 15.0
+
+[sub_resource type="Resource" id="step_6"]
+script = ExtResource("2")
+label = "Small, faster"
+values = Dictionary[StringName, float]({
+&"size": 0.1,
+&"seconds": 1.6,
+&"aside": 0.17
+})
+help_after = 15.0
+
+[sub_resource type="Resource" id="step_7"]
+script = ExtResource("2")
+label = "Tennis ball"
+values = Dictionary[StringName, float]({
+&"size": 0.07,
+&"seconds": 1.6,
+&"aside": 0.17
+})
+help_after = 18.0
+
+[sub_resource type="Resource" id="step_8"]
+script = ExtResource("2")
+label = "Tennis ball, fast"
+values = Dictionary[StringName, float]({
+&"size": 0.07,
+&"seconds": 1.2,
+&"aside": 0.17
+})
+help_after = -1.0
+
+[resource]
+script = ExtResource("1")
+label = "Bouncing Ball"
+group = &"ball"
+steps = Array[ExtResource("2")]([SubResource("step_1"), SubResource("step_2"), SubResource("step_3"), SubResource("step_4"), SubResource("step_5"), SubResource("step_6"), SubResource("step_7"), SubResource("step_8")])

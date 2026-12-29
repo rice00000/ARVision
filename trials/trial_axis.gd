@@ -16,7 +16,8 @@ extends Resource
 @export var driven := false
 ## Value while not driven. NAN = [member easy].
 @export var fixed := NAN
-## Grows with the child's vision profile: &"size" = times [member Vision.size_scale].
+## Grows with the child's vision profile: &"size" = times [member Vision.size_scale],
+## &"time" = times [member Vision.time_scale].
 ## Pinned values are taken as they are.
 @export var scaled_by: StringName = &""
 ## Highest value scaling may reach (the thing must still fit its place); INF = none.

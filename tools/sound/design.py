@@ -562,8 +562,81 @@ def hub():
         hub_out(y, f'impression_{kind}', -25.0)
 
 
+# ---- Play Ball (trials/ball) ----------------------------------------------------------------------
+
+def play_ball():
+    """A hollow plastic ball with steel beads in it, as blind cricketers use: how it rolls (a loop, louder as it goes
+    faster), bounces and lands in a hand. The seven stones are a stone marimba, Sa Re Ga Ma Pa Dha Ni on C.
+    All synthesised."""
+    shell = [(1, 1.0), (1.72, 0.7), (2.45, 0.5), (3.6, 0.35), (5.1, 0.2)]
+
+    def bead(seed, hard=1.0):
+        """One steel bead against the shell."""
+        rng = np.random.default_rng(seed)
+        t = np.arange(int(0.03 * SR)) / SR
+        f = rng.uniform(900, 1350)
+        y = sum(a * np.sin(2 * np.pi * f * r * rng.uniform(0.97, 1.03) * t) * np.exp(-t * (190 + 90 * r)) for r, a in shell)
+        y += 0.5 * rng.standard_normal(len(t)) * np.exp(-t * 900)
+        return y * np.minimum(1, t / 0.0004) * hard
+
+    def beads(seconds, rate, seed, dying=0.0, loop=False):
+        """Many beads, [rate] hits a second at first."""
+        rng = np.random.default_rng(seed)
+        n = int(seconds * SR)
+        y, t, i = np.zeros(n + SR), 0.0, 0
+        while t < seconds:
+            hit = bead(seed * 1000 + i, rng.uniform(0.15, 1.0) ** 1.6 * np.exp(-dying * t))
+            a = int(t * SR)
+            y[a:a + len(hit)] += hit
+            t += rng.exponential(1.0 / rate) * (1 + 0.5 * dying * t)
+            i += 1
+        if loop:
+            y[:SR] += y[n:n + SR]
+        y = y[:n]
+        return np.repeat((y / np.abs(y).max())[:, None], 2, 1)
+
+    seconds = 3.0
+    t = np.arange(int(seconds * SR)) / SR
+    surge = 0.72 + 0.28 * np.sin(2 * np.pi * 3 / seconds * t) * np.sin(2 * np.pi * 8 / seconds * t + 1.0)   # the beads slosh round
+    roll = lp(beads(seconds, 85, 3, loop=True), 7000) * surge[:, None]
+    export(level(roll, -27.0), out('trials/ball/sounds/rattle.ogg'), channels=1, fade_end=0)
+
+    for i in range(3):
+        t = np.arange(int(0.18 * SR)) / SR
+        f = 150 + 10 * i + 170 * np.exp(-t * 70)
+        body = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.minimum(1, t / 0.0015) * np.exp(-t * 32)
+        y = mix((np.repeat(body[:, None], 2, 1), 0, 0), (struck(640 + 25 * i, [1, 1.72, 2.45], 60, 0.1, 0.7, 2600, 70 + i), 0, -7),
+                (beads(0.16, 90, 20 + i, dying=9), 0.004, -8))
+        cue(length(verb(y, 0.2, 0.07, ring=0.15), 0.34, 0.12), f'ball_bounce_{i + 1}', -21.0)
+    for i in range(2):
+        t = np.arange(int(0.16 * SR)) / SR
+        f = 105 + 8 * i + 90 * np.exp(-t * 90)
+        palm = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.minimum(1, t / 0.003) * np.exp(-t * 30)
+        y = mix((np.repeat(palm[:, None], 2, 1), 0, 0), (lp(rustle(0.12, 200, 1800, 1, 80 + i), 1800), 0, -8),
+                (lp(beads(0.22, 70, 30 + i, dying=8), 5000), 0.012, -9))
+        cue(length(verb(y, 0.2, 0.06, ring=0.15), 0.4, 0.15), f'ball_catch_{i + 1}', -21.0)
+
+    for i, note in enumerate(['C5', 'D5', 'E5', 'F5', 'G5', 'A5', 'B5']):
+        f = note_hz(note)
+        bar = struck(f, [1, 2.74, 5.38, 8.8], 7.0, 1.1, 0.55, 5200, 90 + i)
+        under = lp(marimba(f / 2, 0.8, seed=i), 1200)
+        y = mix((bar, 0, 0), (under, 0, -9), (struck(f * 4.07, [1, 1.3], 150, 0.05, 0.9, 7000, 97 + i), 0, -13))
+        y = length(trim(verb(y, 0.35, 0.14, damp=0.6, ring=0.4), -60), 1.2, fout=0.45)
+        export(level(y, -20.0), out(f'trials/ball/sounds/stone_{i + 1}.ogg'), channels=1)
+    # All seven stand again: Sa, Pa and the high Sa ring together.
+    y = mix((celesta('C5', 1.4, seed=1), 0, 0), (celesta('G5', 1.4, seed=2), 0.06, -1), (celesta('C6', 1.6, seed=3), 0.12, 0),
+            (glass('E6', 1.4, seed=4), 0.18, -12), (lp(marimba('C4', 1.0, seed=5), 1200), 0, -8))
+    y = length(trim(verb(y, 0.45, 0.18, ring=0.6), -60), 1.8, fout=0.7)
+    export(level(y, -21.0), out('trials/ball/sounds/tower_up.ogg'), channels=1)
+    # Its bubble in the workshop: tok, tok, and two stones.
+    tok = struck(640, [1, 1.72, 2.45], 60, 0.1, 0.7, 2600, 71)
+    y = mix((tok, 0, -5), (tok, 0.12, -8), (struck(note_hz('G5'), [1, 2.74, 5.38], 9, 0.5, 0.4, 5200, 91), 0.2, -2),
+            (struck(note_hz('C6'), [1, 2.74, 5.38], 9, 0.5, 0.4, 5200, 92), 0.28, 0))
+    hub_out(length(verb(y, 0.3, 0.12, ring=0.35), 0.75, 0.35), 'impression_play_ball', -25.0)
+
+
 RECIPES = {f.__name__: f for f in [good, bad, hint, win, ui, menu, transition, handling, butterflies, sweep, ball,
-                                    rewards, magic, pets, presents, opening, hub]}
+                                    rewards, magic, pets, presents, opening, hub, play_ball]}
 
 if __name__ == '__main__':
     names = sys.argv[1:] or list(RECIPES)

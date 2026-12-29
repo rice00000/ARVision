@@ -26,6 +26,8 @@ const CUES := {
 	ready = [preload("cues/ready.ogg")],
 	sweep = [preload("cues/sweep_1.ogg"), preload("cues/sweep_2.ogg"), preload("cues/sweep_3.ogg")],
 	stone = [preload("cues/stone.ogg")],
+	ball_bounce = [preload("cues/ball_bounce_1.ogg"), preload("cues/ball_bounce_2.ogg"), preload("cues/ball_bounce_3.ogg")],
+	ball_catch = [preload("cues/ball_catch_1.ogg"), preload("cues/ball_catch_2.ogg")],
 	appear = [preload("cues/appear.ogg")],
 	vanish = [preload("cues/vanish.ogg")],
 	hop = [preload("cues/hop.ogg")],
@@ -48,7 +50,7 @@ const CUES := {
 }
 ## Handled things vary in pitch by up to this fraction; tuned cues never do.
 const JITTER := {grab = 0.06, place = 0.05, slide = 0.05, drop = 0.08, swish = 0.06, catch = 0.04, sweep = 0.05,
-	hop = 0.08}
+	hop = 0.08, ball_bounce = 0.04, ball_catch = 0.05}
 ## The shortest time between two plays of a cue, s: a ray sliding over a row of buttons or a
 ## swarm flying off stays one gentle sound.
 const GAP := {ui_hover = 0.06, catch = 0.15, swish = 0.22, sweep = 0.3, flutter_away = 0.6, hop = 0.2}
