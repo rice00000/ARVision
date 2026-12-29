@@ -108,3 +108,40 @@ func test_full_recording_splits_on_both_scope_changes() -> void:
 	expect(not zip.read_file("movement.csv").get_string_from_utf8().contains(id), "no research samples in ordinary play")
 	expect(zip.read_file("research/movement.csv").get_string_from_utf8().contains(id), "recording linked to round")
 	_close(zip)
+
+
+func _ball(id: String) -> void:
+	Log.write({type = "trial_start", trial = "ball", condition = {round_id = id, trial = "ball", probe = false, round = 0, step = 2,
+		ladder = "ball_catch.roll", view = {title = "Normal"}, values = {set_by_staff = "size"}}})
+	Events.report(&"ball_came", {round_id = id, ball = 1, kind = "delivery", caught = false, size_m = 0.16, colour = "red", distance_m = 1.1})
+	Events.report(&"ball_came", {round_id = id, ball = 2, kind = "delivery", caught = true, size_m = 0.16, colour = "red", hands = "both"})
+	Events.report(&"ball_thrown", {round_id = id, ball = 2, hit = true, hands = "right", stones_left = 5})
+
+
+func test_every_ball_is_a_row_with_its_throw() -> void:
+	_ball("ordinary")
+	Log.begin_research("study")
+	Events.report(&"research_group", {group = 1})
+	_ball("assigned")
+	Events.report(&"research_finished", {status = "completed"})
+	Log.end_research()
+	for kind: StringName in [&"results", &"movement", &"everything"]:
+		var zip := _zip(kind)
+		for table: String in ["balls.csv", "research/balls.csv"]:
+			var lines := zip.read_file(table).get_string_from_utf8().trim_prefix("\uFEFF").split("\r\n", false)
+			var names := lines[0].split(",")
+			var rows := Array(lines.slice(1)).map(func(line: String) -> Dictionary:
+				var cells := line.split(",")
+				var row := {}
+				for i in names.size():
+					row[names[i]] = cells[i]
+				return row)
+			expect_eq(rows.map(func(row: Dictionary) -> String: return row.round_id), ["assigned", "assigned"] if table.begins_with("research")
+				else ["ordinary", "ordinary"], "%s has its own balls" % table)
+			expect_eq([rows[0].caught, rows[0].throw_hit, rows[0].distance_m], ["0", "", "1.1"], "a missed ball was not thrown")
+			expect_eq([rows[1].caught, rows[1].hands, rows[1].throw_hit, rows[1].throw_hands, rows[1].throw_stones_left],
+				["1", "both", "1", "right", "5"], "a caught one has its throw beside it")
+			expect_eq([rows[1].step, rows[1].ladder, rows[1].set_by_staff], ["2", "ball_catch.roll", "size"], "and the step it was played on")
+			if table.begins_with("research"):
+				expect_eq([rows[0].run, rows[0].status, rows[0].group], ["study", "completed", "1"], "and its group")
+		_close(zip)

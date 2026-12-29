@@ -6,7 +6,7 @@ extends RefCounted
 ##   sessions.csv   one row per visit
 ##   picks.csv      one row per pick (Trial.pick)
 ##   README.md      what the columns mean (docs/data.md)
-## A scope with sandwich observations also has sandwich_views.csv in every download.
+## A scope with sandwich observations also has sandwich_views.csv in every download, one with Play Ball balls.csv.
 ## Research mode has its own tables under research/, joined by run and round_id.
 ##
 ## and with [member kind] "movement" movement.csv (head and hands during rounds), with "everything" raw/<save>/, that
@@ -30,6 +30,11 @@ const PICK: Array[String] = ["child", "save", "time", "trial", "ladder", "step",
 	"choices", "help", "seconds", "layer", "layer_try", "layer_first_attempt", "layer_errors"]
 const SANDWICH_VIEW: Array[String] = ["child", "save", "time", "unix_seconds", "round_id", "seconds", "event", "answer",
 	"sample_mode", "observation_mode", "source", "yaw_deg", "pitch_deg", "goal_deg", "x_m", "y_m", "z_m", "qx", "qy", "qz", "qw"]
+## One ball that came to the child, and what they threw it at (the throw_ columns).
+const BALL: Array[String] = ["child", "save", "time", "unix_seconds", "ladder", "step", "round_id", "ball", "kind", "attempt", "way",
+	"size_m", "colour", "pattern", "rattle", "set_by_staff", "flight_seconds", "distance_m", "from_x_m", "to_x_m", "to_height_m", "ring",
+	"caught", "hands", "late_seconds", "gap_m", "hand_travel_m", "head_off_deg", "throw_hands", "throw_held_seconds",
+	"throw_speed_mps", "throw_travel_m", "throw_aim_off_deg", "throw_allowed_deg", "throw_distance_m", "throw_hit", "throw_stones_left"]
 ## These measure the entire round, including time spent inspecting the sample after a first answer.
 const SANDWICH_TOTALS: Array[String] = ["sample_turns", "sample_view_min_deg", "sample_view_max_deg"]
 ## Column -> what the log calls it (Trial._measures).
@@ -52,6 +57,7 @@ var rounds: Array[Dictionary] = []
 var sessions: Array[Dictionary] = []
 var picks: Array[Dictionary] = []
 var sandwich_views: Array[Dictionary] = []
+var balls: Array[Dictionary] = []
 
 var _zip := ZIPPacker.new()
 var _error := OK
@@ -107,6 +113,8 @@ func _add_tables(data: DataExport, prefix := "") -> void:
 	_add(prefix + "picks.csv", _csv(group + PICK, data.picks))
 	if data.sandwich_views:
 		_add(prefix + "sandwich_views.csv", _csv(group + SANDWICH_VIEW, data.sandwich_views))
+	if data.balls:
+		_add(prefix + "balls.csv", _csv(group + BALL, data.balls))
 	if kind == &"movement":
 		_add_movement(data.saves, prefix)
 
@@ -254,6 +262,7 @@ func _read(save: Dictionary, study := false) -> void:
 		same.merge(who)
 		var played := rounds_in(lines, ongoing)
 		_read_sandwich_views(lines, who, zone)
+		_read_balls(lines, who, zone)
 		for pick in picks_in(lines, played):
 			pick.time = _clock(pick.time + zone)
 			pick.merge(who)
@@ -312,6 +321,34 @@ func _read_sandwich_views(lines: Array[Dictionary], who: Dictionary, zone: float
 				row.merge(who)
 				row.merge(line.data)
 				sandwich_views.append(row)
+
+
+## The log has a ball when it was caught or missed, and its throw later.
+func _read_balls(lines: Array[Dictionary], who: Dictionary, zone: float) -> void:
+	var group := 0
+	var playing := {}
+	var last := {}
+	for line in lines:
+		if line.type == "trial_start":
+			playing = line.condition
+			last = {}
+		match line.get("what"):
+			"research_group":
+				group = int(line.data.group)
+			"ball_came":
+				last = {time = _clock(line.time + zone), unix_seconds = line.time}
+				if group > 0:
+					last.group = group
+				if playing.get("round_id") == line.data.get("round_id"):
+					last.merge({ladder = playing.get("ladder"), step = playing.get("step"),
+						set_by_staff = playing.get("values", {}).get("set_by_staff")})
+				last.merge(who)
+				last.merge(line.data)
+				balls.append(last)
+			"ball_thrown":
+				if last and last.get("round_id") == line.data.get("round_id") and last.get("ball") == line.data.get("ball"):
+					for key: String in line.data:
+						last.get_or_add("throw_" + key, line.data[key])
 
 
 ## One row per visit of one log file: the app can stay open from one visit to the next. A visit's minutes end with its
