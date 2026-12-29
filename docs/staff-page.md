@@ -12,6 +12,16 @@ The address belongs to the Wi-Fi. If the router gives the headset another one, t
 
 If the phone goes away, play goes on. A staff pause can be ended in the headset too (**Continue**).
 
+## Headset view on Quest
+
+Use a trusted local network. The staff page and its images travel over HTTP. Keep the pairing code and bookmarked link private. The computer needs only a browser.
+
+1. Open the game and pair the browser as above. Before starting a research session, keep the page visible and accept the system screen-sharing prompt **inside the headset**. The view may include the room and system overlays.
+2. Look for **Live** beside **Headset view**. Choose **Full screen** to enlarge it or **Stop preview** to end sharing. Declining leaves the controls available. Use **Start preview** to try again, or if you opened the page during research.
+3. Stop the preview before changing participants. Only the requesting tab receives images. Closing the page ends sharing. If the connection drops or the tab stays hidden, an active projection expires after 15 seconds without a frame request. A new projection needs fresh approval.
+
+The preview is silent and targets 10 frames per second. ARVision keeps the latest frame in memory and excludes it from saves and exports. Keep the staff tab visible during research. Preview traffic alone cannot prevent a disconnect pause.
+
 ## What is on it
 
 On every page: the child, Pause, "Asked for help", and **Still P07?** while the headset asks who is playing ([handover](pet.md#whose-turn-is-it)).
