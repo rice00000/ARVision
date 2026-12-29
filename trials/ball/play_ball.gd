@@ -21,14 +21,14 @@ const LOOK := preload("res://trials/ball/ball_look.gdshader")
 const RATTLE := preload("res://trials/ball/sounds/rattle.ogg")
 const WAYS: Array[String] = ["roll", "bounce", "air"]
 const PATTERNS: Array[String] = ["plain", "stripes"]
-## Name -> its colour and the stripes' other colour (dark on a light ball, light on a dark one).
+## Name -> its colour and the stripes' other colour. Neither is dark: a dark stripe is lost on the dark runner.
 const COLOURS: Dictionary[String, Array] = {
-	"yellow": [Color("#ffd21f"), Color("#17233b")],
-	"white": [Color("#f7f5ee"), Color("#17233b")],
-	"orange": [Color("#ff8a1f"), Color("#17233b")],
+	"yellow": [Color("#ffd21f"), Color("#2f7bff")],
+	"white": [Color("#f7f5ee"), Color("#0b8f8f")],
+	"orange": [Color("#ff8a1f"), Color("#fff3dc")],
 	"red": [Color("#e8302a"), Color("#fff3dc")],
-	"pink": [Color("#ff5fa8"), Color("#17233b")],
-	"green": [Color("#2fbf4a"), Color("#17233b")],
+	"pink": [Color("#ff5fa8"), Color("#fff3dc")],
+	"green": [Color("#2fbf4a"), Color("#fff3dc")],
 	"blue": [Color("#2f7bff"), Color("#fff3dc")],
 	"purple": [Color("#8e4fe0"), Color("#fff3dc")],
 }

@@ -3,7 +3,7 @@ render_mode unshaded, shadows_disabled, fog_disabled;
 // The dark runner the ball plays on: whatever the real table looks like, every ball stands out on it.
 
 uniform vec2 size = vec2(0.6, 1.5);
-uniform vec3 cloth : source_color = vec3(0.118, 0.184, 0.37);
+uniform vec3 cloth : source_color = vec3(0.07, 0.1, 0.21);
 uniform vec3 thread : source_color = vec3(0.93, 0.86, 0.7);
 uniform float corner = 0.06;
 

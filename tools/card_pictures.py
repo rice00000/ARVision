@@ -166,9 +166,12 @@ def stones(x, base, s):
 
 
 def striped_ball(x, y, r, c, turn=0):
-    return (f'<g transform="rotate({turn} {x} {y})"><circle cx="{x}" cy="{y}" r="{r}" fill="{c}" stroke="{INK}" stroke-width="6"/>'
-            f'<path d="M{x} {y - r} Q{x - r * .95} {y} {x} {y + r} Q{x - r * .3} {y} {x} {y - r} Z" fill="#17233b"/>'
-            f'<path d="M{x} {y - r} Q{x + r * .95} {y} {x} {y + r} Q{x + r * .3} {y} {x} {y - r} Z" fill="#17233b"/></g>')
+    """As in the game: its stripes are as light as the ball, never dark (PlayBall.COLOURS)."""
+    other = "#2f7bff" if c == YELLOW else "#fff3dc"
+    slices = "".join(f'<path d="M{x} {y - r} Q{x + side * r * 1.25:.1f} {y} {x} {y + r} Q{x + side * r * .35:.1f} {y} {x} {y - r} Z" fill="{other}" '
+                     f'stroke="{INK}" stroke-width="3" stroke-linejoin="round"/>' for side in (-1, 1))
+    return (f'<g transform="rotate({turn} {x} {y})"><circle cx="{x}" cy="{y}" r="{r}" fill="{c}"/>{slices}'
+            f'<circle cx="{x}" cy="{y}" r="{r}" fill="none" stroke="{INK}" stroke-width="6"/></g>')
 
 
 def path_dots(points):
