@@ -6,6 +6,7 @@ extends Node
 const Tidy := preload("res://trials/tidy/tidy_trial.gd")
 const SHELF_TASK := preload("res://content/tasks/tidy_shelf.tres")
 const SHAPES_TASK := preload("res://content/tasks/hidden_shapes.tres")
+const BALL_TASK := preload("res://content/tasks/play_ball.tres")
 const TUTORIAL_LEVEL := &"shadow"
 
 ## DEV jumps (single use): &"motion" starts straight at the dots, &"real_life" at the desk (no hub
@@ -68,7 +69,8 @@ func run() -> void:
 static func games(motion: MotionVisit = null) -> Array[Summonable]:
 	var everyday := TaskActivity.new(&"real_life", SHELF_TASK, SHELF_TASK.play_ids, null)
 	var stir := TaskActivity.new(&"stir", SHAPES_TASK, [&"stir"], null)
-	return [everyday, DotsActivity.new(motion), stir, ButterflyActivity.new(), TurnToFitActivity.new()]
+	var ball := TaskActivity.new(&"play_ball", BALL_TASK, [&"ball_roll", &"ball_bounce", &"ball_air"], null)
+	return [everyday, DotsActivity.new(motion), stir, ButterflyActivity.new(), ball, TurnToFitActivity.new()]
 
 
 ## The shelf activity, once: [param level] (the hub's pick). Shadow Match with Onion's tutorial until this child

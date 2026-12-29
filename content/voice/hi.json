@@ -225,6 +225,29 @@
       }
     },
     {
+      "title": "Play ball",
+      "about": "A ball rolls, bounces or flies to the child, who catches it and throws it at a tower of seven flat stones (lagori, pithu).",
+      "lines": {
+        "Listen. There's a ball in here, and it wants to play.": "सुनो! यहाँ एक गेंद है। वह खेलना चाहती है।",
+        "Your pet found a ball! Will you play?": "नन्हे दोस्त को एक गेंद मिली है! खेलोगे?",
+        "This ball loves to bounce. Can you catch it?": "यह गेंद टप्पे खाती है। इसे पकड़ो!",
+        "Now the ball flies! Can you catch it?": "अब गेंद हवा में उड़कर आएगी! इसे पकड़ो!",
+        "A ball rolls to you. Catch it, then throw it at the stones!": "गेंद लुढ़ककर तुम्हारे पास आएगी। उसे पकड़ो, फिर पत्थरों पर फेंको!",
+        "A ball bounces to you. Catch it, then throw it at the stones!": "गेंद टप्पे खाकर तुम्हारे पास आएगी। उसे पकड़ो, फिर पत्थरों पर फेंको!",
+        "A ball flies to you. Catch it, then throw it at the stones!": "गेंद हवा में तुम्हारे पास आएगी। उसे पकड़ो, फिर पत्थरों पर फेंको!",
+        "Take the ball. Throw it at the stones!": "गेंद उठाओ। पत्थरों पर फेंको!",
+        "Here it comes. Catch it!": "लो, गेंद आ रही है। पकड़ो!",
+        "Throw it at the stones!": "पत्थरों पर फेंको!",
+        "It is coming back!": "गेंद फिर आ रही है!",
+        "Here is the ball. Take it!": "यह लो गेंद। इसे पकड़ो!",
+        "Put your hand in the ring.": "गोले में हाथ रखो।",
+        "Wow! All seven stones!": "शाबाश! सातों पत्थर गिर गए!",
+        "Your pet loved the rolling ball.": "नन्हे दोस्त को गेंद बहुत पसंद आई।",
+        "Now your pet wants to bounce too.": "अब नन्हा दोस्त भी उछलना चाहता है।",
+        "What a catch! Your pet is so happy.": "क्या कैच पकड़ा! नन्हा दोस्त बहुत खुश है।"
+      }
+    },
+    {
       "title": "Magic dots: throw the ball the way they go",
       "about": "Dots drift across a wall. The child throws a ball in the direction most of them move, and the wall breaks. The direction words matter most here.",
       "lines": {
@@ -348,6 +371,14 @@
         "Catch the butterflies, level 2": "तितलियाँ पकड़ो, दूसरा भाग",
         "Catch the butterflies, level 3": "तितलियाँ पकड़ो, तीसरा भाग",
         "Catch the butterflies, level 4": "तितलियाँ पकड़ो, चौथा भाग",
+        "Play Ball": "गेंद खेलो",
+        "Play ball": "गेंद खेलो",
+        "Play ball, level 1": "गेंद खेलो, पहला भाग",
+        "Play ball, level 2": "गेंद खेलो, दूसरा भाग",
+        "Play ball, level 3": "गेंद खेलो, तीसरा भाग",
+        "Rolling Ball": "लुढ़कती गेंद",
+        "Bouncing Ball": "टप्पे वाली गेंद",
+        "Flying Ball": "उड़ती गेंद",
         "Break the spell wall": "जादुई दीवार तोड़ो",
         "Break the wall, level 1": "दीवार तोड़ो, पहला भाग",
         "Break the wall, level 2": "दीवार तोड़ो, दूसरा भाग"

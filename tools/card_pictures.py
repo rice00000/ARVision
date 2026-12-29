@@ -153,6 +153,34 @@ svg("swarm", ring_path(128, 128, 88, True) + on_ring(128, 128, 88, 10, True, 22,
     + on_ring(128, 128, 54, 6, True, 18, ORANGE, start=30), SKY)
 svg("busy_swarm", ring_path(128, 128, 88, True) + on_ring(128, 128, 92, 14, True, 18, ORANGE, start=5, jitter=.45, rng=rng)
     + on_ring(128, 128, 56, 9, True, 16, ORANGE, start=20, jitter=.45, rng=rng), SKY)
+
+def stones(x, base, s):
+    """The seven stones of lagori, seen from the front."""
+    out = ""
+    for i in range(7):
+        w = s * (1.0 - .072 * i)
+        y = base - s * .2 * (i + 1)
+        out += (f'<rect x="{x - w / 2:.1f}" y="{y:.1f}" width="{w:.1f}" height="{s * .2:.1f}" rx="{s * .095:.1f}" '
+                f'fill="{"#f3e3c3" if i % 2 == 0 else "#41559c"}" stroke="{INK}" stroke-width="4"/>')
+    return out
+
+
+def striped_ball(x, y, r, c, turn=0):
+    return (f'<g transform="rotate({turn} {x} {y})"><circle cx="{x}" cy="{y}" r="{r}" fill="{c}" stroke="{INK}" stroke-width="6"/>'
+            f'<path d="M{x} {y - r} Q{x - r * .95} {y} {x} {y + r} Q{x - r * .3} {y} {x} {y - r} Z" fill="#17233b"/>'
+            f'<path d="M{x} {y - r} Q{x + r * .95} {y} {x} {y + r} Q{x + r * .3} {y} {x} {y - r} Z" fill="#17233b"/></g>')
+
+
+def path_dots(points):
+    return "".join(f'<circle cx="{x}" cy="{y}" r="5.5" fill="{INK}"/>' for x, y in points)
+
+
+# How the ball comes: along the ground, in two bounces, through the air.
+GROUND = f'<line x1="26" y1="206" x2="230" y2="206" stroke="{INK}" stroke-width="7" stroke-linecap="round"/>'
+svg("ball_roll", GROUND + stones(194, 203, 58) + path_dots([(126, 172), (144, 172)]) + striped_ball(72, 160, 43, YELLOW, 28), SKY)
+svg("ball_bounce", GROUND + stones(194, 203, 58) + path_dots([(157, 190), (150, 164), (138, 150), (126, 162), (119, 188), (112, 166), (106, 142)])
+    + striped_ball(68, 102, 40, ORANGE, -20), SKY)
+svg("ball_air", GROUND + stones(194, 203, 58) + path_dots([(176, 66), (157, 52), (136, 48), (115, 54)]) + striped_ball(70, 88, 40, "#ff5fa8", 40), SKY)
 cup = f'<path d="M150 70 h72 l-10 110 h-52 Z" fill="{SIL}" transform="rotate(14 186 125)"/>'
 cup += f'<path d="M44 92 h72 l-10 110 h-52 Z" fill="{ORANGE}" stroke="{INK}" stroke-width="5"/><ellipse cx="80" cy="92" rx="36" ry="10" fill="#c8641f" stroke="{INK}" stroke-width="5"/>'
 cup += f'<path d="M62 52 a40 40 0 0 1 56 6" fill="none" stroke="{INK}" stroke-width="8"/><path d="M122 46 l2 22 l-20 -6 Z" fill="{INK}"/>'

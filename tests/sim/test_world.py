@@ -143,7 +143,7 @@ class Adventure(SimCase):
                         next_menu = sim.observe()["world"]["menu"]
                         self.assertEqual(next_menu["first_row"], menu["first_row"] + 1, "one row per pinch")
                         menu = next_menu
-                    self.assertEqual(len(reached), 3 if scene == "find_object" else 7)
+                    self.assertEqual(len(reached), 3 if scene == "find_object" else 10)
                     if scene == "find_object":
                         self.assertEqual(reached, {"task_tidy_shelf_outline", "task_tidy_shelf_bookshelf",
                                                    "task_tidy_shelf_sandwich"})

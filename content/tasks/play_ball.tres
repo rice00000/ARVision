@@ -1,0 +1,108 @@
+[gd_resource type="Resource" script_class="Task" format=3]
+
+[ext_resource type="Script" path="res://world/task.gd" id="1_task"]
+[ext_resource type="Script" path="res://trials/session_plan.gd" id="2_plan"]
+[ext_resource type="Script" path="res://trials/block.gd" id="3_block"]
+[ext_resource type="Resource" path="res://trials/ball/ball.tres" id="4_ball"]
+[ext_resource type="Script" path="res://world/task_level.gd" id="5_level"]
+[ext_resource type="Texture2D" path="res://content/tasks/pictures/ball_roll.svg" id="pic_ball_roll"]
+[ext_resource type="Texture2D" path="res://content/tasks/pictures/ball_bounce.svg" id="pic_ball_bounce"]
+[ext_resource type="Texture2D" path="res://content/tasks/pictures/ball_air.svg" id="pic_ball_air"]
+[ext_resource type="Resource" path="res://content/ladders/ball_catch.roll.tres" id="ladder_ball_roll"]
+[ext_resource type="Resource" path="res://content/ladders/ball_catch.bounce.tres" id="ladder_ball_bounce"]
+[ext_resource type="Resource" path="res://content/ladders/ball_catch.air.tres" id="ladder_ball_air"]
+
+[sub_resource type="Resource" id="block_1"]
+script = ExtResource("3_block")
+trial = ExtResource("4_ball")
+rounds = 8
+ladder = ExtResource("ladder_ball_roll")
+pins = Dictionary[StringName, float]({
+&"way": 0.0
+})
+intro = "A ball rolls to you. Catch it, then throw it at the stones!"
+ray = false
+pause_between = 0.5
+pause_after = 1.5
+
+[sub_resource type="Resource" id="plan_1"]
+script = ExtResource("2_plan")
+title = "Play ball, level 1"
+greeting = ""
+farewell = ""
+blocks = Array[ExtResource("3_block")]([SubResource("block_1")])
+
+[sub_resource type="Resource" id="ball_roll"]
+script = ExtResource("5_level")
+id = &"ball_roll"
+project = &"play_ball"
+title = "Rolling Ball"
+wish = "Your pet found a ball! Will you play?"
+thanks = "Your pet loved the rolling ball."
+picture = ExtResource("pic_ball_roll")
+plan = SubResource("plan_1")
+
+[sub_resource type="Resource" id="block_2"]
+script = ExtResource("3_block")
+trial = ExtResource("4_ball")
+rounds = 8
+ladder = ExtResource("ladder_ball_bounce")
+pins = Dictionary[StringName, float]({
+&"way": 1.0
+})
+intro = "A ball bounces to you. Catch it, then throw it at the stones!"
+ray = false
+pause_between = 0.5
+pause_after = 1.5
+
+[sub_resource type="Resource" id="plan_2"]
+script = ExtResource("2_plan")
+title = "Play ball, level 2"
+greeting = ""
+farewell = ""
+blocks = Array[ExtResource("3_block")]([SubResource("block_2")])
+
+[sub_resource type="Resource" id="ball_bounce"]
+script = ExtResource("5_level")
+id = &"ball_bounce"
+project = &"play_ball"
+title = "Bouncing Ball"
+wish = "This ball loves to bounce. Can you catch it?"
+thanks = "Now your pet wants to bounce too."
+picture = ExtResource("pic_ball_bounce")
+plan = SubResource("plan_2")
+
+[sub_resource type="Resource" id="block_3"]
+script = ExtResource("3_block")
+trial = ExtResource("4_ball")
+rounds = 8
+ladder = ExtResource("ladder_ball_air")
+pins = Dictionary[StringName, float]({
+&"way": 2.0
+})
+intro = "A ball flies to you. Catch it, then throw it at the stones!"
+ray = false
+pause_between = 0.5
+pause_after = 1.5
+
+[sub_resource type="Resource" id="plan_3"]
+script = ExtResource("2_plan")
+title = "Play ball, level 3"
+greeting = ""
+farewell = ""
+blocks = Array[ExtResource("3_block")]([SubResource("block_3")])
+
+[sub_resource type="Resource" id="ball_air"]
+script = ExtResource("5_level")
+id = &"ball_air"
+project = &"play_ball"
+title = "Flying Ball"
+wish = "Now the ball flies! Can you catch it?"
+thanks = "What a catch! Your pet is so happy."
+picture = ExtResource("pic_ball_air")
+plan = SubResource("plan_3")
+
+[resource]
+script = ExtResource("1_task")
+title = "Play ball"
+levels = Array[ExtResource("5_level")]([SubResource("ball_roll"), SubResource("ball_bounce"), SubResource("ball_air")])

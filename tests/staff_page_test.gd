@@ -62,7 +62,7 @@ func test_a_phone_opens_the_page_and_steers_play() -> void:
 	answer = await _ask("GET", "/more")
 	var catalog: Dictionary = JSON.parse_string(answer[2])
 	expect_eq(catalog.games.map(func(game: Dictionary) -> String: return game.id),
-		["real_life", "dots", "stir", "butterflies", "turn_to_fit"], "ordinary games")
+		["real_life", "dots", "stir", "butterflies", "play_ball", "turn_to_fit"], "ordinary games")
 	expect_eq(catalog.games[0].next, "outline", "a new child's first game is Ready to Study")
 	expect_eq(catalog.games[0].levels.map(func(level: Dictionary) -> String: return level.id),
 		["outline", "bookshelf", "sandwich"], "daily tasks only")

@@ -3,7 +3,7 @@ extends Node
 ##   godot --xr-mode off --path . res://tools/game_shots.tscn -- --profile=test_games --mode=play [--only=one_way] [--part=0/2] [--step=9] [--at=1.5,4]
 ## --only: one game (its level id). --step: the ladder's step (1 = first). --part: a share of the games, so parts can run side by side (own profile each).
 
-const TASKS: Array[String] = ["tidy_shelf", "hidden_shapes", "break_wall", "catch_butterflies"]
+const TASKS: Array[String] = ["tidy_shelf", "hidden_shapes", "break_wall", "catch_butterflies", "play_ball"]
 
 var _out := ProjectSettings.globalize_path("res://build/games")
 

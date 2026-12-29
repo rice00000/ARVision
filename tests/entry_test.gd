@@ -625,7 +625,7 @@ func test_the_staff_page_starts_the_workshops_games() -> void:
 	await _to_setup_panel()
 	var games: Array = App.module(&"Facilitator").more().games
 	expect_eq(games.map(func(game: Dictionary) -> StringName: return game.id),
-		[&"real_life", &"dots", &"stir", &"butterflies", &"turn_to_fit"], "every game")
+		[&"real_life", &"dots", &"stir", &"butterflies", &"play_ball", &"turn_to_fit"], "every game")
 	for game: Dictionary in games:
 		expect(game.id in Entry.HUB_JUMPS, "%s can be gone to" % game.title)
 	await staff("play", {game = "butterflies"})

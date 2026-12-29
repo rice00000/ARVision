@@ -12,7 +12,7 @@ const KEYS: Array[StringName] = [&"pre_rattle", &"rattle_soft", &"device_rattle"
 	&"gear_land", &"reveal", &"power_up", &"glint", &"hover_tink", &"bubble_pop", &"chosen_chime",
 	&"unlock", &"brew_rise", &"brew_sink", &"gear_lift",
 	&"impression_shelf", &"impression_dots", &"impression_turn_to_fit",
-	&"impression_butterflies", &"impression_real_life", &"impression_odd_color", &"impression_stir", &"impression_resume",
+	&"impression_butterflies", &"impression_real_life", &"impression_odd_color", &"impression_stir", &"impression_play_ball", &"impression_resume",
 	&"impression_stop"]
 ## Moments that share a file: "found its place" is the seating click, quieter; the gear set down away from the
 ## socket is gear_land (never the click: a drop must not sound like success).

@@ -46,6 +46,7 @@ const AWAKE: Dictionary[StringName, String] = {
 	&"dots": "Oh! Looks like we've woken another one!",
 	&"stir": "Some shapes are hiding in here. Can you find them?",
 	&"butterflies": "The butterflies have returned. I wonder where they've been.",
+	&"play_ball": "Listen. There's a ball in here, and it wants to play.",
 	&"turn_to_fit": "This one's a little different. We'll need something from your world.",
 }
 ## The dots' second line, when there is no pet to ask for them.
@@ -91,7 +92,8 @@ const PLAY_AFTER := {
 	&"dots": [&"real_life"],
 	&"stir": [&"dots"],
 	&"butterflies": [&"stir"],
-	&"turn_to_fit": [&"butterflies"],
+	&"play_ball": [&"butterflies"],
+	&"turn_to_fit": [&"play_ball"],
 }
 ## Games that stand where the gear's socket is: it fades while they play.
 const BENCH_GAMES: Array[StringName] = [&"real_life", &"stir"]

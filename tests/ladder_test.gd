@@ -8,7 +8,8 @@ const DESK := preload("res://trials/desk/desk.tres")
 const BOOKSHELF := preload("res://trials/bookshelf/bookshelf.tres")
 const SANDWICH := preload("res://trials/sandwich/sandwich.tres")
 const TASKS: Array[Task] = [preload("res://content/tasks/tidy_shelf.tres"), preload("res://content/tasks/break_wall.tres"),
-	preload("res://content/tasks/catch_butterflies.tres"), preload("res://content/tasks/hidden_shapes.tres")]
+	preload("res://content/tasks/catch_butterflies.tres"), preload("res://content/tasks/hidden_shapes.tres"),
+	preload("res://content/tasks/play_ball.tres")]
 
 
 func _levels() -> Array[TaskLevel]:

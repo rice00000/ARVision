@@ -14,7 +14,7 @@ const PIECES: Dictionary[StringName, PackedScene] = {
 	&"shelf": preload("res://content/games/shelf.glb"), &"dots": preload("res://content/games/dots.glb"),
 	&"turn_to_fit": preload("res://content/games/turn_to_fit.glb"), &"butterflies": preload("res://content/games/butterflies.glb"),
 	&"real_life": preload("res://content/games/real_life.glb"), &"odd_color": preload("res://content/games/odd_color.glb"),
-	&"stir": preload("res://content/games/stir.glb"),
+	&"stir": preload("res://content/games/stir.glb"), &"play_ball": preload("res://content/games/play_ball.glb"),
 	&"stop": preload("res://content/games/stop.glb"), &"resume": preload("res://content/games/resume.glb"),
 }
 
@@ -188,7 +188,7 @@ const POP_DROPS := 7
 const ITEM_SIZE := 0.145             # a pet's or a present's longest side
 ## What the chosen bubble's title says (and the sound label).
 const TITLES := {&"shelf": "Find Objects", &"dots": "The Dots", &"turn_to_fit": "Turn to Fit", &"butterflies": "Butterflies",
-		&"real_life": "Everyday Objects", &"odd_color": "Odd Color", &"stir": "Hidden Shapes",
+		&"real_life": "Everyday Objects", &"odd_color": "Odd Color", &"stir": "Hidden Shapes", &"play_ball": "Play Ball",
 		&"stop": "Stop", &"resume": "Keep playing"}
 const INK := Color(0.114, 0.114, 0.133)   # #1D1D22 (design chat, Nov 18)
 
