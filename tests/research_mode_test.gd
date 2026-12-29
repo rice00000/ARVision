@@ -231,3 +231,28 @@ func test_each_assignment_opens_and_can_be_stopped() -> void:
 	expect(titles.has("Hidden Shapes") and titles.has("Steady Flow"), "core assignments available")
 	_do("finish")
 	_do("exit")
+
+
+func test_a_ball_group_plays_the_ball_that_staff_describe() -> void:
+	await _enter()
+	var args := {game = "ball_catch.bounce", step = 3, rounds = 2}
+	for wrong: Variant in [{size = "900"}, {weight = "7"}, "big"]:
+		expect_eq(_do("send", args.merged({ball = wrong})).group, 0, "reject what the ball does not have")
+	var sent := _do("send", args.merged({ball = {size = "10", colour = "green", pattern = "plain", speed = "3", sound = "off"}}))
+	expect_eq([sent.ball.size, sent.ball.sound], ["10", "off"], "shown to staff")
+	expect(await until(_ready_for_round), "the ball is ready")
+	var condition := App.session.trial.condition
+	expect_eq([condition.value(&"size"), condition.value(&"seconds"), condition.value(&"colour_name"), condition.value(&"pattern_name"),
+		condition.value(&"rattle"), condition.value(&"way_name")], [0.1, 3.0, "green", "plain", 0.0, "bounce"], "exactly as described")
+	expect_eq(condition.value(&"set_by_staff", ""), "", "an assignment, not a change to ordinary play")
+	_do("step", {step = 8})
+	App.session.trial.finish(true)
+	expect(await until(func() -> bool: return _ready_for_round() and App.session.trial.condition.round_index == 1), "second round")
+	expect_eq(App.session.trial.condition.value(&"size"), 0.1, "a new step leaves the size alone")
+	_do("stop")
+	_do("send", args)
+	expect(await until(_ready_for_round), "without a description")
+	expect(App.session.trial.condition.value(&"size") != 0.1, "the size follows the step again")
+	expect_eq(Ladders.rounds(load("res://content/ladders/ball_catch.bounce.tres")), 0, "ordinary progress is untouched")
+	_do("finish")
+	_do("exit")

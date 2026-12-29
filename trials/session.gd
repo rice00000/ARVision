@@ -18,6 +18,9 @@ extends Node
 ## Said before the last round of a level with more than two rounds and a pause between them.
 const LAST_ROUND := "Last one!"
 
+## Axes staff fixed for ordinary play, by trial id, from the next round on. The staff page sets them for one child.
+static var staff_pins: Dictionary[StringName, Dictionary] = {}
+
 @export var plan: SessionPlan
 ## How the real world looks in blocks without their own [member Block.view]:
 ## the child's own filter (Vision).
@@ -189,6 +192,7 @@ func _run_block(announce_plan: bool, show_round_dots: bool) -> void:
 	var scored := 0
 	while not _skip and (block.rounds < 0 or round_index < block.rounds):
 		var condition := block.condition(round_index, pinned)
+		var off_step := block.off_step()   # staff can free the ball again before this round ends
 		condition.view = App.reality.view.to_log()
 		trial.begin(condition)
 		if _dots:
@@ -202,7 +206,7 @@ func _run_block(announce_plan: bool, show_round_dots: bool) -> void:
 		if block.ladder == null: # a game is finished when half its rounds are solved (below)
 			won = won and result[0] and result[1] and not block.probe
 		var moved := on_ladder() and condition.step != Ladders.step(block.ladder)   # by staff, during this round
-		if result[1] and adapts() and not moved and (result[0] or trial.too_hard()):
+		if result[1] and adapts() and not moved and not off_step and (result[0] or trial.too_hard()):
 			_adapt(result[0])
 		if _dots:
 			_dots.finish_round(round_index, result[0] and result[1])

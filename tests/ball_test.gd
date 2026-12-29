@@ -157,3 +157,44 @@ func test_the_ladders_change_only_size_side_and_speed() -> void:
 	await _throw()
 	await until(func() -> bool: return _at().phase == "CATCH")
 	expect(await until(func() -> bool: return _at().ring, 2.0), "the first step shows where the ball will arrive")
+
+
+func _staff(asked: Dictionary) -> Dictionary:
+	return App.module(&"Facilitator").act(JSON.parse_string(JSON.stringify(asked.merged({do = "ball"}))))
+
+
+func test_staff_choose_the_ball_and_the_step_waits() -> void:
+	await _start(3, {&"way": 0.0}, ROLL)
+	var shown: Dictionary = _staff({set = {size = "13", colour = "blue"}}).game
+	expect_eq([shown.ball.size, shown.ball.colour, shown.ball.pattern], ["13", "blue", "any"], "the page shows the choice")
+	expect(is_equal_approx(_at().radius * 2.0, 0.24), "the ball in play stays as it is")
+	_trial().finish(true)
+	await until(func() -> bool: return _trial().condition.round_index == 1 and _trial().is_running())
+	var step := Ladders.step(ROLL)
+	expect_eq(step, 2, "a round on the child's own step counts")
+	expect(is_equal_approx(_at().radius * 2.0, 0.13), "the next ball has the size asked for")
+	expect_eq(_trial().condition.value(&"colour_name"), "blue", "and the colour")
+	expect_eq(_trial().condition.value(&"set_by_staff"), "size colour", "the log says who chose them")
+	for wrong: Dictionary in [{size = "900"}, {weight = "5"}, {colour = 3}, {size = null}]:
+		expect_eq(_staff({set = wrong}).game.ball.size, "13", "nothing the ball does not have")
+	_staff({})
+	_trial().finish(true)
+	await until(func() -> bool: return _trial().condition.round_index == 2 and _trial().is_running())
+	expect_eq(Ladders.step(ROLL), step, "a round at a size staff chose does not move the child")
+	expect(is_equal_approx(_at().radius * 2.0, 0.24), "the game decides again")
+	expect_eq(_trial().condition.value(&"set_by_staff", ""), "", "and the log says so")
+
+
+func test_a_colour_alone_still_counts_and_ends_with_the_child() -> void:
+	await _start(2, {&"way": 0.0}, ROLL)
+	_staff({set = {colour = "red", pattern = "stripes", sound = "off"}})
+	_trial().finish(true)
+	await until(func() -> bool: return _trial().condition.round_index == 1 and _trial().is_running())
+	expect_eq([_trial().condition.value(&"colour_name"), _trial().condition.value(&"pattern_name"), _trial().condition.value(&"rattle")],
+		["red", "stripes", 0.0], "colour, pattern and sound are set")
+	var before := Ladders.step(ROLL)
+	_trial().finish(true)
+	await until(func() -> bool: return App.session.block == null)
+	expect_eq(Ladders.step(ROLL), before + 1, "the step still follows the child")
+	Events.profile_closing.emit()
+	expect(not Session.staff_pins.has(&"ball"), "the next child gets the game's own ball")

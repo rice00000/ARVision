@@ -47,6 +47,8 @@ var _games: Array[Dictionary] = []
 var _play_ladders: Array[Ladder] = []
 ## The rounds since the game began, newest last: &"right", &"helped" or &"wrong".
 var _rounds: Array[StringName] = []
+## What staff fixed about the ball (BallSettings), for this child until another one plays.
+var _ball := BallSettings.defaults()
 var _child_name := ""
 var _reached := false
 var _hands: FlatHands
@@ -66,7 +68,7 @@ var _actions: Dictionary[StringName, Callable] = {
 	&"child": _child, &"new_child": _new_child, &"rename": _rename, &"remove": _remove, &"restore": _restore,
 	&"same_child": _same_child, &"shared": _shared, &"pet": _pet,
 	&"goodbye": _goodbye, &"check_in": _check_in,
-	&"ladder": _ladder, &"ladder_stay": _ladder_stay,
+	&"ladder": _ladder, &"ladder_stay": _ladder_stay, &"ball": _set_ball,
 	&"trajectory": _trajectory, &"mode": _mode, &"jump": _jump, &"zones": _zones,
 	&"cup_setup": _cup_setup, &"end": _end,
 }
@@ -100,7 +102,8 @@ func _ready() -> void:
 	Events.profile_closing.connect(func() -> void:
 		_child_name = ""
 		_rounds.clear()
-		_hands = null)
+		_hands = null
+		_free_ball())
 	Events.trial_ended.connect(_on_round)
 	Events.scene_changing.connect(func() -> void: _step_left = 0.0)
 	if not PlayMode.testing_now():
@@ -118,6 +121,7 @@ func tell_staff() -> void:
 
 
 func _exit_tree() -> void:
+	_free_ball()
 	App.hold_pause(&"facilitator", false)
 
 
@@ -262,6 +266,10 @@ func _game() -> Variant:
 	else:
 		game.merge({step = roundi(session.level() * 10.0), steps = 10, about = "set by hand" if not is_nan(session.pinned)
 			else "adapting", held = not is_nan(session.pinned)})
+	if session.block.trial.id == BallSettings.TRIAL and not session.block.probe:
+		game.ball = _ball
+		if session.block.off_step():
+			game.about = "Size or speed set by staff. The step waits."
 	var trial := session.trial
 	if trial and trial.condition:
 		game.merge({round = trial.condition.round_index + 1, seconds = int(trial.seconds()), tries = trial.tries,
@@ -282,7 +290,7 @@ func more() -> Dictionary:
 	var trajectory := App.module(&"Trajectory")
 	var check_ins := App.module(&"CheckIns") as CheckIns
 	var companion := App.module(&"Companion") as Companion
-	return {games = _games.map(_game_card), research_games = research.games,
+	return {games = _games.map(_game_card), research_games = research.games, ball = BallSettings.options(),
 		look = _look_card(), children = _children(), removed = _cards(Profile.removed()), shared = Profile.shared(),
 		pet = {on = companion.on} if companion else null,
 		ladders = _play_ladders.map(_ladder_card), skills = _skills(check_ins),
@@ -585,6 +593,19 @@ func _ladder_stay(asked: Dictionary) -> void:
 	for ladder: Ladder in _play_ladders:
 		if ladder.id == StringName(str(asked.get("id", ""))):
 			Ladders.hold(ladder, bool(asked.get("on", true)))
+
+
+## The ball from the next round on: {"set": {"size": "16", "colour": "red"}}. Without "set", as the game has it.
+func _set_ball(asked: Dictionary) -> void:
+	var chosen := BallSettings.changed(_ball if asked.has("set") else BallSettings.defaults(), asked.get("set", {}))
+	if chosen:
+		_ball = chosen
+		Session.staff_pins[BallSettings.TRIAL] = BallSettings.pins(chosen)
+
+
+func _free_ball() -> void:
+	_ball = BallSettings.defaults()
+	Session.staff_pins.erase(BallSettings.TRIAL)
 
 
 func _check_in() -> void:

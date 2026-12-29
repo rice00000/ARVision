@@ -41,9 +41,26 @@ func level() -> float:
 	return difficulty if difficulty >= 0.0 else Profile.level(trial.skill)
 
 
+## What staff fixed about this trial for ordinary play. A research group and a check-in never see it.
+func staff_pins() -> Dictionary:
+	return {} if fixed_step > 0 or probe else Session.staff_pins.get(trial.id, {})
+
+
+## Whether staff fixed something the ladder's steps change, so a round says nothing about the child's step.
+func off_step() -> bool:
+	return ladder != null and staff_pins().keys().any(func(axis: StringName) -> bool:
+		return ladder.steps.any(func(step: LadderStep) -> bool: return step.values.has(axis)))
+
+
 ## The settings of round [param round_index] for this child; [param pinned] is a level staff fixed (NAN = none).
 func condition(round_index := 0, pinned := NAN) -> TrialCondition:
+	var by_staff := staff_pins()
+	var all := pins.merged(by_staff, true)
+	var made: TrialCondition
 	if ladder and is_nan(pinned):
-		var step := fixed_step if fixed_step > 0 else Ladders.step(ladder)
-		return trial.step_condition(ladder, step, round_index, probe, pins)
-	return trial.condition(level() if is_nan(pinned) else pinned, round_index, probe, pins)
+		made = trial.step_condition(ladder, fixed_step if fixed_step > 0 else Ladders.step(ladder), round_index, probe, all)
+	else:
+		made = trial.condition(level() if is_nan(pinned) else pinned, round_index, probe, all)
+	if by_staff:
+		made.set_value(&"set_by_staff", " ".join(by_staff.keys()))
+	return made

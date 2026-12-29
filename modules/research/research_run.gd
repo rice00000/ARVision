@@ -11,6 +11,7 @@ const TASKS: Array[Task] = [
 	preload("res://content/tasks/break_wall.tres"),
 	preload("res://content/tasks/tidy_shelf.tres"),
 	preload("res://content/tasks/catch_butterflies.tres"),
+	preload("res://content/tasks/play_ball.tres"),
 ]
 
 var games: Array[Dictionary] = []
@@ -23,6 +24,7 @@ var _completed := 0
 var _game := ""
 var _sample := ""
 var _observation := ""
+var _ball := {}
 var _block: Block
 var _error := ""
 
@@ -63,7 +65,7 @@ func state() -> Dictionary:
 	var next := _block.fixed_step if _block else 1
 	var trial := App.session.trial if _live() else null
 	return {phase = _phase, run = _run, group = _group, completed = _completed,
-		game = _game, sample = _sample, observation = _observation,
+		game = _game, sample = _sample, observation = _observation, ball = _ball,
 		step = trial.condition.step if trial and trial.condition else next,
 		next = next, rounds = _block.rounds if _block else 0, error = _error}
 
@@ -146,6 +148,7 @@ func _reset() -> void:
 	_game = ""
 	_sample = ""
 	_observation = ""
+	_ball = {}
 	_block = null
 	_error = ""
 
@@ -187,6 +190,13 @@ func _send(request: Dictionary) -> void:
 		block.pins = block.pins.duplicate()
 		block.pins[&"sample"] = float(Sandwich.MODES.find(sample))
 		block.pins[&"observation"] = float(Sandwich.OBSERVATIONS.find(observation))
+	elif block.trial.id == BallSettings.TRIAL:
+		var ball := BallSettings.changed(BallSettings.defaults(), request.get("ball", {}))
+		if ball.is_empty():
+			_error = "Choose the ball from the lists."
+			return
+		assignment.ball = ball
+		block.pins = block.pins.merged(BallSettings.pins(ball))
 	Events.report(&"research_group", assignment)
 	if Log.failed():
 		_error = "Recording failed. Check headset storage before trying again."
@@ -195,6 +205,7 @@ func _send(request: Dictionary) -> void:
 	_game = game
 	_sample = assignment.get("sample", "")
 	_observation = assignment.get("observation", "")
+	_ball = assignment.get("ball", {})
 	_group += 1
 	_completed = 0
 	_block = block
