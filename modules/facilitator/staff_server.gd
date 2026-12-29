@@ -10,6 +10,7 @@ extends Node
 ##   GET  /graph?...    one results graph, a PNG
 ##   GET  /export?...   packs research data ([DataExport]), then says how far it is
 ##   GET  /file?id=     what was packed, a ZIP
+##   POST /cast         request/stop sharing or read one frame from an approved session
 ##   POST /do           {"do": "pause", ...}: one action; answers like /state
 ##
 ## Everything but the page needs the code shown in the headset (the "X-Code" header), so nobody else on the
@@ -187,7 +188,7 @@ func _serve(request: Request) -> void:
 	if first[0] == "GET" and route == "/":
 		_send(request, 200, "text/html; charset=utf-8", FileAccess.get_file_as_bytes(PAGE))
 		return
-	var refusal := _refuse(request.peer.get_connected_host(), _header(head, "x-code"))
+	var refusal := _refuse(request.peer.get_connected_host(), _header(head, "x-code"), route != "/cast")
 	if refusal != 0:
 		_send(request, refusal)
 		return
@@ -201,7 +202,7 @@ func _serve(request: Request) -> void:
 			asked[pair.get_slice("=", 0)] = pair.get_slice("=", 1).uri_decode()
 	var result: Variant = await answer.call(first[0] + " " + route, asked)
 	if result is PackedByteArray:
-		_send(request, 200, "image/png", result)
+		_send(request, 200, "image/jpeg" if route == "/cast" else "image/png", result)
 	elif result is FileAccess:
 		request.file = result
 		_send(request, 200, "application/zip")
@@ -212,13 +213,15 @@ func _serve(request: Request) -> void:
 
 
 ## 0 when [param given] is the code; else the status to answer: 401, or 429 after too many wrong ones.
-func _refuse(device: String, given: String) -> int:
+func _refuse(device: String, given: String, heartbeat := true) -> int:
 	var now := Time.get_ticks_msec()
 	var before: Array = _wrong.get(device, [0, 0])
 	if before[0] >= TRIES and now - before[1] < LOCKED_MS:
 		return 429
 	if given == code:
 		_wrong.erase(device)
+		if not heartbeat:   # Images alone cannot keep a research session running.
+			return 0
 		if last_seen == 0:   # the first time since the app started
 			reached_at = address()
 			_keep()

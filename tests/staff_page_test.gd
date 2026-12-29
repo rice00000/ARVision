@@ -8,6 +8,25 @@ var page: Facilitator
 var server: StaffServer
 
 
+class FakeCast:
+	var state := "stopped"
+	var starts := 0
+
+	func startCast() -> String:
+		starts += 1
+		state = "pending"
+		return state
+
+	func castStatus() -> String:
+		return state
+
+	func castFrame() -> PackedByteArray:
+		return PackedByteArray([255, 216, 255, 217]) if state == "live" else PackedByteArray()
+
+	func stopCast() -> void:
+		state = "stopped"
+
+
 func _boot(plan: SessionPlan = null, scene := &"find_object") -> void:
 	await boot(plan, scene)
 	page = App.module(&"Facilitator")
@@ -85,6 +104,39 @@ func test_without_the_code_nothing_is_told_or_done() -> void:
 	expect_eq((await _ask("GET", "/state"))[0], 429, "after five wrong ones even the right one waits")
 	server.set("_wrong", {"127.0.0.1": [StaffServer.TRIES, Time.get_ticks_msec() - StaffServer.LOCKED_MS]} as Dictionary[String, Array])
 	expect_eq((await _ask("GET", "/state"))[0], 200, "a minute")
+
+
+func test_cast_needs_pairing_consent_and_the_requesting_tab() -> void:
+	await _serve()
+	var viewer := "abc0123456789def".repeat(2)
+	var start := JSON.stringify({action = "start", viewer = viewer})
+	var frame := JSON.stringify({action = "frame", viewer = viewer})
+	var stop := JSON.stringify({action = "stop", viewer = viewer})
+	expect_eq(page.state().cast, false, "no projection plugin on desktop")
+	var cast := FakeCast.new()
+	page.preview.plugin = cast
+	expect_eq(page.state().cast, true, "headset can share")
+	expect_eq((await _ask("POST", "/cast", "", start))[0], 401, "no pairing, no prompt")
+	expect_eq(cast.starts, 0, "no permission dialog yet")
+	for i in 2:
+		var pending := await _ask("POST", "/cast", server.code, start)
+		expect_eq(JSON.parse_string(pending[2]).status, "pending", "wait for the user")
+	expect_eq(cast.starts, 1, "one system prompt")
+	cast.state = "denied"
+	var refused := await _ask("POST", "/cast", server.code, frame)
+	expect_eq(JSON.parse_string(refused[2]).status, "denied", "no automatic retry on denial")
+	await _ask("POST", "/cast", server.code, start)
+	cast.state = "live"
+	for request in [start, frame, stop]:
+		var other := await _ask("POST", "/cast", server.code, request.replace(viewer, "f".repeat(32)))
+		expect_eq(JSON.parse_string(other[2]).status, "busy", "another tab cannot inherit access")
+	var image := await _ask_bytes("POST", "/cast", server.code, frame)
+	expect_eq([image[0], image[1], image[2]], [200, "image/jpeg", cast.castFrame()], "exact JPEG bytes")
+	expect_eq(server.last_seen, 0, "preview cannot suppress the research disconnect pause")
+	await _ask("POST", "/cast", server.code, stop)
+	expect_eq(cast.state, "stopped", "stop releases the projection")
+	var after := await _ask("POST", "/cast", server.code, frame)
+	expect_eq(JSON.parse_string(after[2]).status, "stopped", "no stale frames")
 
 
 ## What the page does: ask, wait until it is packed, fetch it once.

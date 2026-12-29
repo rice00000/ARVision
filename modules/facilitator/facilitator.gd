@@ -39,6 +39,7 @@ const CREDITS := "Study desk: wood by Rob Tuytel (Poly Haven), CC0."
 const UNCLAIMED_USEC := 600_000_000
 
 var server := StaffServer.new()
+var preview := preload("res://modules/facilitator/staff_cast.gd").new()
 var card := StaffCard.new()
 var research := preload("res://modules/research/research_run.gd").new()
 
@@ -121,6 +122,7 @@ func tell_staff() -> void:
 
 
 func _exit_tree() -> void:
+	preview.stop()
 	_free_ball()
 	App.hold_pause(&"facilitator", false)
 
@@ -166,6 +168,8 @@ func _answer(route: String, asked: Dictionary) -> Variant:
 			return _export(asked)
 		"GET /file":
 			return _file(asked)
+		"POST /cast":
+			return preview.handle(asked)
 		"POST /do":
 			return act(asked)
 	return null
@@ -225,7 +229,7 @@ func state() -> Dictionary:
 	var handover := App.module(&"Handover") as Handover
 	return {child = _child_name, place = _place(), done = hub != null and hub.state == &"closed",
 		profile = Profile.id, save_failed = Save.failed() or Profile.index_failed() or Profile.open_failed,
-		read_only = Save.read_only(),
+		read_only = Save.read_only(), cast = preview.plugin != null,
 		asking = handover != null and handover.asking, can_end = hub != null and hub.state in [&"hub", &"pet", &"game"],
 		paused = paused(), away = App.pause_reasons().has(&"headset"),
 		off = App.pause_reasons().has(&"off_head"),
