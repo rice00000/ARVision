@@ -39,8 +39,11 @@ In [Research mode](staff-page.md#research-mode), staff assign a fixed step and a
 | catching | Both Ways | 4 to 12 butterflies |
 | catching | Butterfly Swarm | 100% moving together to 55% |
 | catching | Busy Swarm | 70% to 20% |
+| ball | [Rolling Ball, Bouncing Ball, Flying Ball](play-ball.md) | 24 cm in 3 seconds to the middle, to 7 cm in 1.2 seconds to either side |
 
 The first ordinary Ready to Study lesson uses one large notebook, then a notebook and pencil. This introduction works even with a head start. A locked step or research assignment uses the chosen step's prop count.
+
+While staff set the ball's size or speed on their page, rounds of Play Ball leave the step where it is.
 
 **Inside a round:** catch-all butterflies also adapt: each catch makes the flock 10% faster, each wrong swing 15% slower.
 

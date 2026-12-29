@@ -49,6 +49,18 @@ Use a practice save. Let the guide finish each line and allow time to respond wi
 - [ ] In the cup game, keep the cup out of view. Allow 2.5 s for the first request and 12 more seconds for one repeat. Show the cup and keep it still for 8 s during a turn. Expect one turn reminder. Rotating the cup should stop it. The shadow choice gets no extra cue.
 - [ ] With Hindi selected, listen for the same toy or real object in both requests. Record any word a local speaker finds unclear.
 
+## Play Ball
+
+Staff page → **Games → Play Ball**. Sit back, hands in the lap, before each level. [What it is](../docs/play-ball.md).
+
+- [ ] The first ball lies within reach without leaning. A hand on it takes it at once. It never jumps to a hand that only passes by.
+- [ ] A gentle push throws it. Carrying it around does not. Try left, right and both hands.
+- [ ] Rolling, bouncing, flying: you see where each will arrive in time to get there. None seems to come at your face. Fastest speed a child could manage: ______ s.
+- [ ] Hands resting on the table: does a rolling ball run into them? ______
+- [ ] **Now → Ball**: set 5 cm, then 30 cm, each colour once. The next ball has it. Which colours are hard to see against the runner and in your room? ______
+- [ ] The rattle tells where the ball is with your eyes closed.
+- [ ] In Hindi: write down any line a local speaker finds odd.
+
 ---
 
 ## 1. Setup

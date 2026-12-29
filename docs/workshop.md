@@ -10,7 +10,8 @@ The games open in this order. The first three start automatically, with or witho
 2. **The Dots** teaches the child to send the ball in the direction the dots move.
 3. **Hidden Shapes** asks the child to find a toy among overlapping 3D objects.
 4. **Butterflies** lets the child catch butterflies with a net.
-5. **Turn to Fit** uses a real cup. It appears when the child has a saved cup setup and the computer vision server is reachable.
+5. **[Play Ball](play-ball.md)** sends a ball to catch and throw at seven stones.
+6. **Turn to Fit** uses a real cup. It appears when the child has a saved cup setup and the computer vision server is reachable.
 
 Playing one game opens the next. A child can reach The Dots before finishing every level of Everyday Objects. Older saves keep their history. The geometric shelf tasks and Odd Color are available through [Research mode](staff-page.md#research-mode) and stay out of the child's menu and ordinary staff game list.
 

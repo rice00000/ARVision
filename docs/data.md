@@ -10,7 +10,7 @@
 
 "Saved" on the page means every byte arrived. Removed saves are still included.
 
-Ordinary play records behaviour automatically, including games the child chooses. Turning **Hand recording** off leaves the round, choice and event logs on. It stops continuous MCAP recordings. All three downloads include `sandwich_views.csv` wherever sandwich observations are available. Use **Everything** for the original events, including game selection and unscored actions.
+Ordinary play records behaviour automatically, including games the child chooses. Turning **Hand recording** off leaves the round, choice and event logs on. It stops continuous MCAP recordings. All three downloads include `sandwich_views.csv` wherever sandwich observations are available, and `balls.csv` wherever a child played ball. Use **Everything** for the original events, including game selection and unscored actions.
 
 ## Research mode
 
@@ -18,6 +18,7 @@ Each [staff-led experiment](staff-page.md#research-mode) belongs to the selected
 
 - **sessions.csv** has one row per experiment. Use `run` to distinguish experiments on the same day. `status` is `active`, `completed` (staff ended it), `restarted` (staff started over), or `interrupted` (no recorded end). A completed experiment can include an early stop.
 - **rounds.csv** and **picks.csv** include `run`, `status` and `group`. Each dispatched group starts its own sequence of rounds. Use the actual `step` on each round. Research day 1 is the first research day for this save.
+- **balls.csv** also has `run`, `status` and `group`.
 - **movement.csv** in the head and hands download includes `run`. Match samples to rounds by `run` and `round_id`.
 - **Everything** includes the original events and recordings under `raw/<save>/research/<run>/`. The events include assignments, manual changes, pauses and stops.
 
@@ -74,6 +75,29 @@ Use `save` and `round_id` to link observations to rounds. In `research/sandwich_
 - `event` marks the initial pose (`start`), a turn request (`turn`), an intermediate change (`head` or `rotation`), the end of a turn (`settled`), the end of the introductory tilt (`tilted`) or a scored release (`answer`). `source` identifies the most recent stand motion (`none`, `demo`, `preset`, `child`). `goal_deg` is the requested turn. `yaw_deg` and `pitch_deg` are actual stand angles in degrees, with yaw zero at the starting orientation.
 - `x_m,y_m,z_m` give head position in metres relative to the stationary sample centre. Positive axes point right, up and out from the front toward the child. `qx,qy,qz,qw` give head orientation in the same frame. The frame stays still as the sample rotates. Head orientation alone does not establish gaze.
 - Intermediate events occur at least 0.18 seconds apart when the head shifts by 2.5 cm, its forward direction changes by 6° or sample yaw changes by 8° since the last record. Start, motion boundaries and answers are recorded separately. These observations remain available with MCAP off. For continuous motion use [Hand recording](trajectory.md).
+
+## balls.csv
+
+One row per ball in [Play Ball](play-ball.md). `round_id` links it to its round, `ball` counts the balls in that round. A ball still on its way when the round was stopped is not in it.
+
+| Column | Meaning |
+|---|---|
+| `kind` | `delivery` = it came to be caught; `warm_up` = the first one, lying in front of the child; `gift` = rolled up after three misses. Use `delivery` for catching |
+| `attempt` | which delivery of the round, 1 to 3. The same path each time |
+| `way` | roll, bounce or air |
+| `size_m`, `colour`, `pattern`, `rattle` | the ball. `rattle` 0 = silent |
+| `set_by_staff` | what staff had fixed for ordinary play (`size seconds colour`...); empty = the game chose. Leave size and speed rows out when you compare steps |
+| `flight_seconds`, `distance_m` | from where it sets off to where it should be met |
+| `from_x_m`, `to_x_m`, `to_height_m` | where it starts and arrives, from the middle of the runner (right is positive), and the height of its centre over the table |
+| `ring` | 1 = the ring showed where it would arrive |
+| `caught`, `hands` | caught or not, and left, right or both. For a miss, the hand that came nearest |
+| `late_seconds` | when a hand met it, or was nearest, against when it should have been met. Below 0 = early |
+| `gap_m` | nearest a hand came to a missed ball's surface. Empty = no hand was seen |
+| `hand_travel_m` | how far that hand was from where it was when the ball first hopped. **Under 0.04 the ball ran into a resting hand:** not a catch the child made |
+| `head_off_deg` | mean angle between where the face pointed and the ball as it came. Not gaze |
+| `throw_...` | the throw of that ball: hand, seconds held, speed, how far the hand pushed, degrees off the stones (right is positive) and allowed, distance, hit, stones left. Empty = not thrown |
+
+In `rounds.csv`, `v_caught_on` is the delivery that was caught, 0 = none.
 
 ## movement.csv
 
